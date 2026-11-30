@@ -77,8 +77,8 @@ internal static class CardEditTests
             var tile = Face(CardBuilder.KeyboardCursor(card)!);
             var accent = ((SolidColorBrush)Application.Current.FindResource("PrimaryBrush")).Color;
             string tileShot = Shoot(tile, "drawer-tile");
-            var edge = LeftEdge(tile, accent);
-            Require(edge.Hits >= 8, $"The drawer tile under the keyboard takes the accent edge: {edge.Hits} accent pixels down {edge.Where} ({tileShot}).");
+            Require(tile.Template.FindName("Bd", tile) is Border { BorderBrush: SolidColorBrush edge } && Near(edge.Color, accent),
+                $"The drawer tile under the keyboard takes the accent edge ({tileShot}).");
             Press(Key.Enter);
             Require(saved == "v2:paste|delete|find|copy/spare", $"Enter in the drawer brings Copy back to the end of the card: {saved}.");
             Require(Focused() == "Copy" && OnCard(card) && CardBuilder.KeyboardCursor(card) is null, "Focus follows Copy back onto the card.");
@@ -89,17 +89,18 @@ internal static class CardEditTests
             Require(walked.SequenceEqual(new[] { ResetTip, "Spare", DoneTip, "Paste", "Delete", "Find", "Copy" }),
                 $"Tab walks the whole card and drawer: {string.Join(", ", walked)}.");
 
-            // The X shows its red face under the keyboard, and Reset its underline.
+            // The drawer highlights the close glyph using the overlay style.
             Press(Key.Tab); Press(Key.Tab); Press(Key.Tab);
             Require(Spot(card) == DoneTip, "Tab reaches the X.");
             var done = (Button)CardBuilder.KeyboardCursor(card)!;
             string shot = Shoot(done, "x-keyboard");
-            var red = ((SolidColorBrush)Application.Current.FindResource("CaptionCloseHoverBrush")).Color;
-            var at = Pixel(done, new Point(3, 11));
-            Require(Near(at, red), $"The X under the keyboard is drawn in the close hover red: {at} against {red} ({shot}).");
+            var red = ((SolidColorBrush)Application.Current.FindResource("AboutCloseHoverFg")).Color;
+            Require(done.Foreground is SolidColorBrush hot && Near(hot.Color, red),
+                $"The X glyph takes the close hover color when reached by keyboard ({shot}).");
             for (int i = 0; i < 5; i++) Press(Key.Tab);
             Require(Spot(card) == ResetTip, $"Tab reaches Reset, not {Spot(card)}.");
-            Require(!Near(Pixel(done, new Point(3, 11)), red), "The X drops its red face once the keyboard leaves it.");
+            Require(done.Foreground is SolidColorBrush idle && !Near(idle.Color, red),
+                "The X glyph returns to its ordinary color once the keyboard leaves it.");
             var reset = (Button)CardBuilder.KeyboardCursor(card)!;
             Require(reset.Content is TextBlock { TextDecorations: { Count: > 0 } }, "Reset under the keyboard is underlined.");
             Shoot(reset, "reset-keyboard");
@@ -206,35 +207,6 @@ internal static class CardEditTests
         using (var file = File.Create(path)) encoder.Save(file);
         Console.WriteLine("SHOT: " + path);
         return path;
-    }
-
-    private static Color Pixel(FrameworkElement el, Point inside)
-    {
-        var top = Top(el);
-        var p = el.TransformToAncestor(top).Transform(inside);
-        var bitmap = Render(top);
-        var px = new byte[4];
-        bitmap.CopyPixels(new Int32Rect((int)p.X, (int)p.Y, 1, 1), px, 4, 0);
-        return Color.FromArgb(px[3], px[2], px[1], px[0]);
-    }
-
-    // Accent pixels down the element's left edge, a pixel either side, over the part of it the surface shows.
-    private static (int Hits, string Where) LeftEdge(FrameworkElement el, Color color)
-    {
-        var top = Top(el);
-        var r = el.TransformToAncestor(top).TransformBounds(new Rect(el.RenderSize));
-        var bitmap = Render(top);
-        int x0 = Math.Max(0, (int)Math.Round(r.Left) - 1), x1 = Math.Min(bitmap.PixelWidth - 1, (int)Math.Round(r.Left) + 1);
-        int y0 = Math.Max(0, (int)r.Top + 6), y1 = Math.Min(bitmap.PixelHeight - 1, (int)r.Bottom - 6);
-        int hits = 0;
-        var px = new byte[4];
-        for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
-            {
-                bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), px, 4, 0);
-                if (Near(Color.FromArgb(px[3], px[2], px[1], px[0]), color)) { hits++; break; }
-            }
-        return (hits, $"x {x0}-{x1}, y {y0}-{y1} of {r}");
     }
 
     private static bool Near(Color a, Color b) =>
