@@ -87,8 +87,13 @@ namespace KillerScan.Shell
             ("Ctrl + Shift + -", "Str_Sc_AppSmaller",       "App"),
             ("Ctrl + Shift + 0", "Str_Sc_AppReset",         "App"),
             ("Alt + Shift + G", "Str_Theme_FilmGrain",      "App"),
+            // Mouse gestures (Controls/AltDrag.cs). They have no keycap, so TryParseGesture
+            // rejects them and the keyboard map skips them; the list still shows them.
+            ("Alt + drag",       "Str_Sc_MoveWindow",       "App"),
+            ("Alt + right-drag", "Str_Sc_ResizeWindow",     "App"),
             ("F1",              "Str_Sc_Help",              "App"),
             ("F12",             "Str_Sc_About",             "App"),
+            ("Ctrl + ,",        "Str_Settings_Title",       "App"),
         ];
 
         /// <summary>
@@ -116,7 +121,10 @@ namespace KillerScan.Shell
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Handled) return;
-            var modifiers = Keyboard.Modifiers;
+            // The What's new card is modal: Esc closes it and the app's shortcuts wait behind it.
+            if (WhatsNewOwnsKey(e)) return;
+            // Keyboard.Modifiers reads the real keyboard; tests set the scan workspace's override.
+            var modifiers = ScanWorkspace.KeyboardModifiersOverride ?? Keyboard.Modifiers;
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (HandleHistorySettingsShortcut(key, modifiers)) { e.Handled = true; return; }
             // Let WPF open the focused rail icon's own menu before history's table
@@ -139,8 +147,15 @@ namespace KillerScan.Shell
             bool ctrl = modifiers.HasFlag(ModifierKeys.Control);
             bool shift = modifiers.HasFlag(ModifierKeys.Shift);
             bool alt = modifiers.HasFlag(ModifierKeys.Alt);
+            // App Settings (AppSettings.cs), the settings key every Killer Tools app shares. A shell
+            // has no use for Ctrl+, so it is taken from a focused terminal or text box too.
+            if (key == Key.OemComma && modifiers == ModifierKeys.Control)
+            {
+                ShowAppSettings();
+                e.Handled = true; return;
+            }
             // A shell in the terminal owns its Ctrl chords (Ctrl+E end of line, Ctrl+T transpose);
-            // only Ctrl+Shift+T, which closes that panel, is taken from it.
+            // only Ctrl+Shift+T, which closes that panel, and Ctrl+, above are taken from it.
             bool inTerminal = Keyboard.FocusedElement is KillerScan.Terminal.TerminalControl;
             if (ctrl && !alt)
             {
@@ -256,7 +271,10 @@ namespace KillerScan.Shell
             // The Locations list owns its keys (Enter, F2, Delete, the menu key); the scan tab would
             // otherwise take F2 and Enter for the selected device first.
             if (LocationsList.IsKeyboardFocusWithin) { LocationList_KeyDown(LocationsList, e); return; }
-            ActiveScan?.HandleKey(e);
+            if (ActiveScan != null) ActiveScan.HandleKey(e);
+            // History and the terminal carry the scan bar, so its keys work there too. A focused
+            // shell returned above and keeps F5, Esc and Ctrl+F for itself.
+            else if (ScanBarRidesAlong && _scanWorkspace!.HandleBarKey(key, modifiers)) e.Handled = true;
         }
 
         // Title-bar "?" button (MainWindow.xaml), matching KillerNotes and KillerPDF.

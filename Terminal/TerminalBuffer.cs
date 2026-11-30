@@ -49,9 +49,15 @@ namespace KillerScan.Terminal
         private void TrimScrollback()
         {
             // Written as a difference: ScrollbackLimit + 512 overflows when the limit is int.MaxValue.
-            if (_scrollback.Count - ScrollbackLimit > 512)
-                _scrollback.RemoveRange(0, _scrollback.Count - ScrollbackLimit);
+            if (_scrollback.Count - ScrollbackLimit <= 512) return;
+            int cut = _scrollback.Count - ScrollbackLimit;
+            _scrollback.RemoveRange(0, cut);
+            TrimmedLines += cut;
         }
+
+        /// <summary>History lines dropped off the top so far. A scrolled-back view or a selection holds a line by
+        /// its index, so it moves up by however many lines were trimmed in between.</summary>
+        public long TrimmedLines { get; private set; }
 
         public int ScrollbackCount => _scrollback.Count;
 
@@ -470,6 +476,10 @@ namespace KillerScan.Terminal
                 if (final == 'h' || final == 'l') { PrivateMode(p, final == 'h'); Version++; }
                 return;
             }
+            // >, = and < mark other commands (xterm's key modes, secondary and tertiary DA), none of
+            // which this terminal implements. Running them as the bare CSI would turn vim's
+            // CSI > 4 ; 1 m into bold underline.
+            if (prefix != '\0') return;
 
             switch (final)
             {
@@ -769,7 +779,14 @@ namespace KillerScan.Terminal
             switch (cmd)
             {
                 case 133:
-                    if (data == "B;" + PromptToken) PromptReady?.Invoke();
+                    if (data == "B;" + PromptToken)
+                    {
+                        // The local prompt never asks for bracketed paste, so a mode a program
+                        // left on (an SSH host, a banner) ends here and multi-line pastes are
+                        // confirmed again.
+                        BracketedPaste = false;
+                        PromptReady?.Invoke();
+                    }
                     else if (data == "KillerScan;SpeedTest;" + PromptToken) SpeedTestRequested?.Invoke();
                     break;
                 case 0: case 2:

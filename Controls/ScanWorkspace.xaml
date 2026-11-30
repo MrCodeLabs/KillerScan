@@ -1,4 +1,4 @@
-<UserControl x:Class="KillerScan.Controls.ScanWorkspace" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ha="clr-namespace:KillerScan.Controls" xmlns:a11y="clr-namespace:KillerFamily.Accessibility" xmlns:cm="clr-namespace:System.ComponentModel;assembly=System" Background="{DynamicResource BackgroundBrush}" UseLayoutRounding="True">
+<UserControl x:Class="KillerScan.Controls.ScanWorkspace" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a11y="clr-namespace:KillerFamily.Accessibility" xmlns:cm="clr-namespace:System.ComponentModel;assembly=System" xmlns:ha="clr-namespace:KillerScan.Controls" xmlns:controls="clr-namespace:KillerScan.Controls" Background="{DynamicResource BackgroundBrush}" UseLayoutRounding="True">
 <Grid>
 <Grid.Resources>
     <ha:HomeAssistantChoiceConverter x:Key="HomeAssistantChoiceConverter"/>
@@ -71,7 +71,7 @@
                             </DataTrigger>
 
                             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type DataGridRow}}}" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource SelectionFg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource GridSelectedTypeTextBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -114,41 +114,42 @@
 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 <Grid x:Name="ScanToolbar">
 <StackPanel Orientation="Horizontal" Margin="0,2">
+<!-- Scan leads the bar (Steve 2026-11-28): the app's main action, the family's filled accent
+     PrimaryButton in bold Killer Sans, split like KillerNotes' New button. Its chevron opens a tile
+     card with Deep scan and Scan settings (ScanWorkspace/ScanMenu.cs). Then what it scans, then
+     the Location the scan belongs to. Scan and Location are 23 tall so they sit 3px clear of the
+     29px title bar above and below. Centered by layout, the labels of Scan and Location sit 1px low,
+     so the shell places them from the font's own metrics at every theme and app size, with Keep
+     Alive's Start and Stop (Shell/Theme.cs CenterLabel); their padding no longer decides that.
+     The arrow sits in its own 21px box, 5.5 down, rather than centered by the button: centered, its
+     five rows landed on a half pixel and rounded 1px high at 100%. In the box it is 9 over and 9
+     under at 100%, 10 and 10 at 110% (Steve 2026-11-29; TitleBarTabsTests.ScanBarCentered). -->
+<Button x:Name="ScanBtn" Content="{DynamicResource Str_Btn_Scan}" Style="{StaticResource PrimaryButton}" Click="ScanBtn_Click"
+        FontFamily="{DynamicResource ChromeFontFamily}" FontSize="14" FontWeight="Bold"
+        Height="23" Padding="12,0,12,2" Margin="0" VerticalAlignment="Center" VerticalContentAlignment="Center">
+<Button.ToolTip><TextBlock><Run Text="{DynamicResource Str_Btn_Scan}"/><Run Text=" (F5)"/></TextBlock></Button.ToolTip>
+</Button>
+<Button x:Name="ScanMenuButton" AutomationProperties.Name="{DynamicResource Str_Btn_ScanMenu}"
+        ToolTip="{DynamicResource Str_Btn_ScanMenu}" Style="{StaticResource PrimaryButton}" Click="ScanMenuButton_Click"
+        FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="23" Padding="0"
+        Margin="1,0,6,0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+    <TextBlock x:Name="ScanMenuArrow" Text="&#xE70D;" Height="21" Padding="0,5.5,0,0"/>
+</Button>
+<TextBox x:Name="SubnetInput" AutomationProperties.Name="{DynamicResource Str_Lbl_Subnet}" Style="{StaticResource DarkTextBox}" Padding="5,0,9,0" FontSize="12" Width="220" MaxWidth="220" Height="23" VerticalAlignment="Center" Margin="0,2,8,2"/>
 <!-- The Location picker: the site this scan belongs to, and a click lists the Locations, this
      Location's saved scans and the Location actions (ScanWorkspace/Location.cs). -->
 <Button x:Name="LocationButton" ToolTip="{DynamicResource Str_Loc_Title}" Style="{StaticResource OutlineButton}"
         Click="LocationButton_Click" ContextMenuOpening="LocationButton_ContextMenuOpening"
-        FontSize="12" Padding="8,3" Margin="0,2,6,2">
+        FontSize="12" Height="23" Padding="8,0,8,1" Margin="0,0,6,0" VerticalAlignment="Center" VerticalContentAlignment="Center">
     <StackPanel Orientation="Horizontal">
         <a11y:Glyph x:Name="LocationGlyph" Text="&#xE707;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
         <TextBlock x:Name="LocationLabel" MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
     </StackPanel>
 </Button>
-<TextBox x:Name="SubnetInput" AutomationProperties.Name="{DynamicResource Str_Lbl_Subnet}" Style="{StaticResource DarkTextBox}" Padding="5,3,9,3" FontSize="12" Width="220" MaxWidth="220" VerticalAlignment="Center" Margin="0,2,8,2"/>
-<!-- The app's main action, so its largest button: the family's filled accent PrimaryButton with
-     the label in the wordmark's Lacquer, like KillerNotes' + New. -->
-<Button x:Name="ScanBtn" Content="{DynamicResource Str_Btn_Scan}" Style="{StaticResource PrimaryButton}" Click="ScanBtn_Click"
-        FontFamily="{DynamicResource WordmarkAccentFont}" FontSize="19" FontWeight="Normal"
-        Height="26" Padding="10,0" Margin="0,0,8,0" VerticalContentAlignment="Center">
-<Button.ContentTemplate>
-    <DataTemplate>
-        <TextBlock Text="{Binding}"><TextBlock.RenderTransform><TranslateTransform Y="-1"/></TextBlock.RenderTransform></TextBlock>
-    </DataTemplate>
-</Button.ContentTemplate>
-<Button.ToolTip><TextBlock><Run Text="{DynamicResource Str_Btn_Scan}"/><Run Text=" (F5)"/></TextBlock></Button.ToolTip>
-</Button>
-
-<Button x:Name="ScanOptionsButton" AutomationProperties.Name="{DynamicResource Str_Options_Title}"
-        ToolTip="{DynamicResource Str_Options_Title}" Style="{StaticResource BareButton}"
-        FontSize="12" Padding="8,3" Margin="0,2,6,2">
-    <StackPanel Orientation="Horizontal">
-        <a11y:Glyph Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-    </StackPanel>
-</Button>
 <Button x:Name="HomeAssistantButton" Content="HA" Click="HomeAssistantAll_Click"
         Style="{StaticResource OutlineButton}" ToolTip="{DynamicResource Str_HA_AllTitle}"
-        AutomationProperties.Name="{DynamicResource Str_HA_AllTitle}" Padding="8,3" Margin="0,2,6,2"/>
-<Button x:Name="DeepScanAllButton" Content="{DynamicResource Str_Btn_DeepScanAll}" Style="{StaticResource BareButton}" Click="DeepScanAll_Click" Visibility="Collapsed" FontSize="12" Padding="8,3" Margin="0,2,10,2"/>
+        AutomationProperties.Name="{DynamicResource Str_HA_AllTitle}" Height="23" VerticalAlignment="Center"
+        Padding="8,0" Margin="0,0,6,0"/>
 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,2">
 <TextBlock Text="{DynamicResource Str_Lbl_Local}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,5,0"/>
 <TextBlock x:Name="LocalIpLabel" Foreground="{DynamicResource TextBrush}" FontFamily="Consolas" FontSize="11"/>
@@ -228,7 +229,7 @@
                                Foreground="{DynamicResource MutedTextBrush}"
                                FontSize="11" VerticalAlignment="Center" Margin="0,2,8,2"/>
                     <Button x:Name="ExportButton"
-                            Click="ExportButton_Click" IsEnabled="False"
+                            Click="ExportButton_Click" ContextMenuOpening="ExportButton_ContextMenuOpening" IsEnabled="False"
                             ToolTip="{DynamicResource Str_TT_Export}" Cursor="Hand"
                             Background="{DynamicResource ExportButtonBackground}" BorderThickness="0"
                             Width="26" Height="26" VerticalAlignment="Center" Margin="0,2,6,2">
@@ -236,6 +237,9 @@
                             <ControlTemplate TargetType="Button">
                                 <Grid>
                                     <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ControlCornerRadius}"/>
+                                    <!-- Grain over the hover fill, under the glyph, as on menu rows and card tiles. -->
+                                    <Border x:Name="ExportGrain" IsHitTestVisible="False" Visibility="Collapsed" CornerRadius="{DynamicResource ControlCornerRadius}"
+                                            Background="{DynamicResource GrainTileBrush}" Opacity="{DynamicResource GrainOpacity}"/>
                                     <Border x:Name="raisedLight" IsHitTestVisible="False"
                                             BorderBrush="{DynamicResource FrameOuterLightBrush}"
                                             BorderThickness="{DynamicResource FrameOuterLightThickness}"/>
@@ -249,6 +253,7 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="bg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                                        <Setter TargetName="ExportGrain" Property="Visibility" Value="Visible"/>
                                         <Setter TargetName="ico" Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
                                     </Trigger>
                                     <Trigger Property="IsEnabled" Value="False">
@@ -264,74 +269,7 @@
                             </ControlTemplate>
                         </Button.Template>
                         <Button.ContextMenu>
-                            <ContextMenu Placement="Bottom" HorizontalOffset="0" VerticalOffset="2"
-                                         PreviewMouseWheel="Menu_ForwardWheelToGrid">
-                                <MenuItem x:Name="ExportCsvItem" Header="{DynamicResource Str_Export_Csv}"
-                                          InputGestureText="Ctrl+E" Click="ExportCsv_Click">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9F9;"/></MenuItem.Icon>
-                                </MenuItem>
-
-                                <MenuItem x:Name="ExportHtmlItem" Header="{DynamicResource Str_Export_Html}"
-                                          InputGestureText="Ctrl+Shift+E" Click="ExportHtml_Click">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE943;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <!-- Keep Alive: the run as a table, as a page, or as a picture of
-                                     the cards. The shell owns that control, so these are requests
-                                     rather than handlers. -->
-                                <MenuItem x:Name="ExportWatchCsvItem" Header="{DynamicResource Str_Export_Csv}"
-                                          InputGestureText="Ctrl+E" Click="ExportWatchCsv_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9F9;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportWatchHtmlItem" Header="{DynamicResource Str_Export_Html}"
-                                          InputGestureText="Ctrl+Shift+E" Click="ExportWatchHtml_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE943;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportWatchTxtItem" Header="{DynamicResource Str_Export_Txt}"
-                                          InputGestureText="Ctrl+Shift+X" Click="ExportWatchTxt_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon>
-                                        <Grid Width="16" Height="16">
-                                            <a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8A5;"/>
-                                            <a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE70B;" FontSize="8"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                                        </Grid>
-                                    </MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportWatchPngItem" Header="{DynamicResource Str_Export_WatchPng}"
-                                          InputGestureText="Ctrl+Shift+G" Click="ExportWatchPng_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xEB9F;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportTerminalTextItem" Header="{DynamicResource Str_Export_TerminalTxt}"
-                                          InputGestureText="Ctrl+Shift+X" Click="ExportTerminalText_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon>
-                                        <Grid Width="16" Height="16">
-                                            <a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8A5;"/>
-                                            <a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE70B;" FontSize="8"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                                        </Grid>
-                                    </MenuItem.Icon>
-                                </MenuItem>
-                                <!-- Topology only, and flat rather than a submenu: these are simply
-                                     the other things you can export while looking at the picture.
-                                     A transparent PNG to drop onto someone else's document, a JPEG
-                                     flattened onto the theme's own surface and grain, and an HTML
-                                     page carrying real SVG. -->
-                                <MenuItem x:Name="ExportTopologyPngItem" Header="{DynamicResource Str_Export_SnapPngAlpha}"
-                                          InputGestureText="Ctrl+Shift+G" Click="ExportSnapshotPngAlpha_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE91B;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportTopologyJpegItem" Header="{DynamicResource Str_Export_SnapJpeg}"
-                                          InputGestureText="Ctrl+Shift+J" Click="ExportSnapshotJpeg_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xEB9F;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportTopologySvgItem" Header="{DynamicResource Str_Export_SnapSvg}"
-                                          InputGestureText="Ctrl+Alt+H" Click="ExportSnapshotSvg_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE943;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem x:Name="ExportServicesCsvItem" Header="{DynamicResource Str_Export_ServicesCsv}"
-                                          InputGestureText="Ctrl+E" Click="ExportServicesCsv_Click" Visibility="Collapsed">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9F9;"/></MenuItem.Icon>
-                                </MenuItem>
-                            </ContextMenu>
+                            <ContextMenu x:Name="ExportCard" Style="{StaticResource CardMenu}" PreviewMouseWheel="Menu_ForwardWheelToGrid"/>
                         </Button.ContextMenu>
                     </Button>
 
@@ -357,8 +295,12 @@
                    TextWrapping="Wrap" VerticalAlignment="Center"/>
     </DockPanel>
 </Border>
+<!-- Trash Polka: the same pinned piece as the shell's content pane under it (MainWindow.xaml
+     DevicesPane), so the opaque face here carries the ink instead of hiding it. The tables show it at screen
+     strength so their rows stay readable; Topology.cs drops Screen while the map is up. -->
 <Border x:Name="DevicesPane"
-                Grid.Row="2" Background="{DynamicResource ScanContentPaneBrush}" BorderBrush="{DynamicResource PaneBorderBrush}"
+                Grid.Row="2" Background="{DynamicResource ScanContentPaneBrush}"
+                controls:ThemeMotif.Part="Window" controls:ThemeMotif.BaseBrush="ScanContentPaneBrush" controls:ThemeMotif.Screen="True" BorderBrush="{DynamicResource PaneBorderBrush}"
                 BorderThickness="0" CornerRadius="{DynamicResource PanelCornerRadius}" Margin="0" Panel.ZIndex="10"
                 >
             <Grid>
@@ -375,7 +317,7 @@
                         Height="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneBottomBrush}"/>
 
 
-                <Border Grid.RowSpan="1" IsHitTestVisible="False" Opacity="0.20" Panel.ZIndex="-1" CornerRadius="{DynamicResource PaneGrainCornerRadius}"
+                <Border Grid.RowSpan="1" IsHitTestVisible="False" Opacity="{DynamicResource ScanPaneGrainOpacity}" Panel.ZIndex="-1" CornerRadius="{DynamicResource PaneGrainCornerRadius}"
                         Visibility="{DynamicResource FilmGrainVisibility}">
                     <Border.Background>
                         <ImageBrush x:Name="GrainBrush" TileMode="Tile"
@@ -424,142 +366,9 @@
                     </DataGrid.Resources>
 
                     <DataGrid.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="{DynamicResource Str_HA_Title}" Click="HomeAssistant_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE80F;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem x:Name="RescanMenuItem" Header="{DynamicResource Str_Ctx_RescanOne}" InputGestureText="Ctrl+R" Click="RescanSelected_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE72C;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <Separator Style="{x:Null}" Background="#3a3a3a" Height="1" Margin="8,4"/>
-
-                            <MenuItem Header="{DynamicResource Str_Ctx_CopyIp}" InputGestureText="Ctrl+C" Click="CopyIp_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_CopyMac}" InputGestureText="Ctrl+Shift+C" Click="CopyMac_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_CopyHost}" InputGestureText="Ctrl+Alt+C" Click="CopyHostname_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <Separator Style="{x:Null}" Background="#3a3a3a" Height="1" Margin="8,4"/>
-                            <MenuItem Header="{DynamicResource Str_Sc_Diagnostics}" InputGestureText="F3" Click="Diagnose_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9D9;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_View_KeepAlive}" InputGestureText="F9" Click="Watch_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9D9;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_Ping}" InputGestureText="Ctrl+P" Click="PingDevice_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE704;"/></MenuItem.Icon>
-                            </MenuItem>
-
-                            <MenuItem Header="{DynamicResource Str_Ctx_OpenBrowser}" InputGestureText="Enter" Click="OpenBrowser_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8A7;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_Rdp}" InputGestureText="Ctrl+D" Click="RdpDevice_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE7F4;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_Ssh}" InputGestureText="Ctrl+S" Click="SshDevice_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE756;"/></MenuItem.Icon>
-                            </MenuItem>
-
-                            <MenuItem Header="{DynamicResource Str_Ctx_SshAs}" InputGestureText="Ctrl+Shift+S" Click="SshAsDevice_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE756;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <!-- Filled when it opens, from what the scan recorded. Opening it sends nothing. -->
-                            <MenuItem x:Name="AccessMenuItem" Header="{DynamicResource Str_Access_Menu}" SubmenuOpened="AccessMenu_Opened">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE71B;"/></MenuItem.Icon>
-                                <MenuItem Header="{DynamicResource Str_Access_None}" IsEnabled="False">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE946;"/></MenuItem.Icon>
-                                </MenuItem>
-                            </MenuItem>
-                            <Separator Style="{x:Null}" Background="#3a3a3a" Height="1" Margin="8,4"/>
-                            <MenuItem Header="{DynamicResource Str_Rename_Title}" InputGestureText="F2" Click="RenameDevice_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE70F;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Rename_Clear}" InputGestureText="Ctrl+Alt+N" Click="ClearDeviceName_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE894;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem x:Name="TrustDeviceMenuItem" Header="{DynamicResource Str_Trust_Device}" InputGestureText="Ctrl+Shift+B"
-                                      Click="TrustDevice_Click">
-                                <MenuItem.Icon><Ellipse Width="10" Height="10"/></MenuItem.Icon>
-                            </MenuItem>
-                            <Separator Style="{x:Null}" Background="#3a3a3a" Height="1" Margin="8,4"/>
-                            <MenuItem Header="{DynamicResource Str_Ctx_SetType}" SubmenuOpened="SetTypeMenu_Opened">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8EC;"/></MenuItem.Icon>
-
-
-                                <MenuItem Header="{DynamicResource Str_Dev_Router}" Click="SetType_Click" Tag="Router">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE965;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_SwitchAP}" Click="SetType_Click" Tag="Switch/AP">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE701;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Network}" Click="SetType_Click" Tag="Network">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE839;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Windows}" Click="SetType_Click" Tag="Windows">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE7F4;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_WindowsServer}" Click="SetType_Click" Tag="Windows Server">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE968;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_LinuxSSH}" Click="SetType_Click" Tag="Linux/SSH">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE756;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Server}" Click="SetType_Click" Tag="Server">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xEDA2;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Printer}" Click="SetType_Click" Tag="Printer">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE749;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_SmartTV}" Click="SetType_Click" Tag="Smart TV">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE7F8;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_AppleTV}" Click="SetType_Click" Tag="Apple TV">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE786;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_MediaStreamer}" Click="SetType_Click" Tag="Media Streamer">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8B2;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_AppleDevice}" Click="SetType_Click" Tag="Apple Device">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE977;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Mobile}" Click="SetType_Click" Tag="Mobile">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8EA;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_IoT}" Click="SetType_Click" Tag="IoT">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9A9;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_NAS}" Click="SetType_Click" Tag="NAS">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8CE;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Camera}" Click="SetType_Click" Tag="Camera">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE714;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Hypervisor}" Click="SetType_Click" Tag="Hypervisor">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE81E;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_HomeAssistant}" Click="SetType_Click" Tag="Home Assistant">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE80F;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_DNSServer}" Click="SetType_Click" Tag="DNS Server">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE12B;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_WebDevice}" Click="SetType_Click" Tag="Web Device">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE774;"/></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="{DynamicResource Str_Dev_Other}" Click="SetType_Click" Tag="Other">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE9CE;"/></MenuItem.Icon>
-                                </MenuItem>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_ClearOverride}" InputGestureText="Ctrl+Alt+T" Click="ClearOverride_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE894;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem x:Name="WhyTypeMenuItem" Header="{DynamicResource Str_Rec_Menu}" InputGestureText="Ctrl+I" Click="WhyType_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE946;"/></MenuItem.Icon>
-                            </MenuItem>
-                        </ContextMenu>
+                        <!-- The device card: KillerUI tile cards (Controls/ScanCards.cs), built as it opens from the
+                             selection (Controls/ScanWorkspace/DeviceCard.cs). -->
+                        <ContextMenu x:Name="DeviceCard" Style="{StaticResource CardMenu}"/>
                     </DataGrid.ContextMenu>
 
                     <DataGrid.ColumnHeaderStyle>
@@ -577,15 +386,25 @@
                                     <ControlTemplate TargetType="DataGridColumnHeader">
                                         <Grid>
 
-                                        <Border IsHitTestVisible="False" Panel.ZIndex="2"
-                                                BorderBrush="{DynamicResource BevelLightBrush}"
-                                                BorderThickness="{DynamicResource BevelLightThickness}"/>
+                                        <!-- The first column's left light line would sit beside the page's own edge and
+                                             double it, so that column slides it out under the clip. -->
+                                        <Border IsHitTestVisible="False" Panel.ZIndex="2" ClipToBounds="True">
+                                            <Border x:Name="hdrLight"
+                                                    BorderBrush="{DynamicResource BevelLightBrush}"
+                                                    BorderThickness="{DynamicResource BevelLightThickness}"/>
+                                        </Border>
                                         <Border IsHitTestVisible="False" Panel.ZIndex="2"
                                                 BorderBrush="{DynamicResource BevelDarkBrush}"
                                                 BorderThickness="{DynamicResource BevelDarkThickness}"/>
                                         <Border x:Name="hdrBg"
                                                 Background="{TemplateBinding Background}"
                                                 BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                SnapsToDevicePixels="True"/>
+                                        <!-- Film grain over the header face and its hover fill, inside the header line, under the label. -->
+                                        <Border x:Name="HeaderGrain" IsHitTestVisible="False" Margin="{TemplateBinding BorderThickness}"
+                                                Background="{DynamicResource GrainTileBrush}" Opacity="{DynamicResource GrainOpacity}"/>
+                                        <Border BorderBrush="Transparent"
                                                 BorderThickness="{TemplateBinding BorderThickness}"
                                                 Padding="{TemplateBinding Padding}"
                                                 SnapsToDevicePixels="True">
@@ -620,6 +439,9 @@
                                         </Thumb>
                                         </Grid>
                                         <ControlTemplate.Triggers>
+                                            <Trigger Property="DisplayIndex" Value="0">
+                                                <Setter TargetName="hdrLight" Property="Margin" Value="-1,0,0,0"/>
+                                            </Trigger>
                                             <Trigger Property="SortDirection" Value="{x:Static cm:ListSortDirection.Ascending}">
                                                 <Setter TargetName="sortGlyph" Property="Visibility" Value="Visible"/>
                                                 <Setter TargetName="sortGlyph" Property="Text" Value="&#x25B2;"/>
@@ -632,8 +454,10 @@
                                                 <Setter TargetName="hdrBg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
                                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                             </Trigger>
+                                            <!-- RowSelectedBrush is see-through on several themes; no grain over it, so it never doubles. -->
                                             <Trigger Property="IsPressed" Value="True">
                                                 <Setter TargetName="hdrBg" Property="Background" Value="{DynamicResource RowSelectedBrush}"/>
+                                                <Setter TargetName="HeaderGrain" Property="Visibility" Value="Collapsed"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -743,46 +567,8 @@
                           Template="{Binding Template, ElementName=ResultsGrid}"
                           CellStyle="{StaticResource DarkDataGridCell}">
                     <DataGrid.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="{DynamicResource Str_Services_CopyEndpoint}" InputGestureText="Ctrl+Shift+C" Tag="CopyEndpoint" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Services_CopyName}" InputGestureText="Ctrl+Shift+Y" Tag="CopyService" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Services_CopyPort}" InputGestureText="Ctrl+Alt+P" Tag="CopyPort" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_HA_Title}" Tag="HomeAssistant" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE80F;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_CopyIp}" Tag="CopyIp" InputGestureText="Ctrl+C" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_CopyHost}" Tag="CopyHost" InputGestureText="Ctrl+Alt+C" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8C8;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <Separator x:Name="ServiceConnectSeparator"/>
-                            <MenuItem Header="{DynamicResource Str_Ctx_OpenBrowser}" Tag="Browser" InputGestureText="Enter" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8A7;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_Ssh}" Tag="Ssh" InputGestureText="Ctrl+S" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE756;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_SshAs}" Tag="SshAs" InputGestureText="Ctrl+Shift+S" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE756;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Ctx_Rdp}" Tag="Rdp" InputGestureText="Ctrl+D" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE7F4;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <Separator/>
-                            <MenuItem Header="{DynamicResource Str_Ctx_SelectAll}" Tag="SelectAll" InputGestureText="Ctrl+A" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8B3;"/></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="{DynamicResource Str_Export_ServicesCsv}" Tag="Export" InputGestureText="Ctrl+E" Click="ServiceMenu_Click">
-                                <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE896;"/></MenuItem.Icon>
-                            </MenuItem>
-                        </ContextMenu>
+                        <!-- The service card: tiles for one open port, built as it opens (ServiceActions.cs). -->
+                        <ContextMenu x:Name="ServiceCard" Style="{StaticResource CardMenu}"/>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="{DynamicResource Str_Services_Service}" Binding="{Binding Service}" Width="160"/>
@@ -796,11 +582,14 @@
 
                 <Grid Grid.Row="0" x:Name="TopologyPane" Visibility="Collapsed"
                       ClipToBounds="True" SizeChanged="TopologyPane_SizeChanged">
-                    <ScrollViewer x:Name="TopologyScrollViewer" Style="{StaticResource ShadowScrollViewer}" HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Auto" PreviewMouseWheel="TopologyScrollViewer_PreviewMouseWheel">
+                    <!-- Transparent so a press anywhere in the pane, past the map's edge too, starts a pan. -->
+                    <ScrollViewer x:Name="TopologyScrollViewer" Style="{StaticResource ShadowScrollViewer}" Background="Transparent" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto" PreviewMouseWheel="TopologyScrollViewer_PreviewMouseWheel"
+                                  MouseRightButtonDown="TopologyBackground_RightClick">
                         <Grid x:Name="TopologyZoomHost">
-                            <Canvas x:Name="TopologyCanvas" Background="Transparent" Focusable="True"
-                                    MouseRightButtonDown="TopologyBackground_RightClick"/>
+                            <!-- The pan past the scroll range, in screen pixels (TopologyZoom.cs). -->
+                            <Grid.RenderTransform><TranslateTransform x:Name="TopologyPanShift"/></Grid.RenderTransform>
+                            <Canvas x:Name="TopologyCanvas" Background="Transparent" Focusable="True"/>
                         </Grid>
                     </ScrollViewer>
                     <!-- The topology's own settings, in the pane's bottom-right corner rather than in
@@ -811,27 +600,9 @@
                             Panel.ZIndex="5" Click="TopologyOrderButton_Click">
                         <Button.ToolTip><TextBlock><Run Text="{DynamicResource Str_Topology_Settings}"/><Run Text=" (Shift+F10)"/></TextBlock></Button.ToolTip>
                         <Button.ContextMenu>
-                            <ContextMenu PreviewMouseWheel="Menu_ForwardWheelToGrid">
-                                <MenuItem Header="{DynamicResource Str_TT_TopologyOrder}">
-                                    <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8CB;"/></MenuItem.Icon>
-                                    <MenuItem x:Name="TopologyRoleItem" Header="{DynamicResource Str_Topology_Role}"
-                                              Tag="Role" InputGestureText="Ctrl+1" IsCheckable="True" Click="TopologyOrderItem_Click">
-                                        <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE902;"/></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem x:Name="TopologyTypeItem" Header="{DynamicResource Str_Col_Type}"
-                                              Tag="Type" InputGestureText="Ctrl+2" IsCheckable="True" Click="TopologyOrderItem_Click">
-                                        <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8EC;"/></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem x:Name="TopologyIpItem" Header="{DynamicResource Str_Col_Ip}"
-                                              Tag="Ip" InputGestureText="Ctrl+3" IsCheckable="True" Click="TopologyOrderItem_Click">
-                                        <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE774;"/></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem x:Name="TopologyVendorItem" Header="{DynamicResource Str_Col_Vendor}"
-                                              Tag="Vendor" InputGestureText="Ctrl+4" IsCheckable="True" Click="TopologyOrderItem_Click">
-                                        <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE8EC;"/></MenuItem.Icon>
-                                    </MenuItem>
-                                </MenuItem>
-                            </ContextMenu>
+                            <!-- The topology card, built in code (TopologySettings.cs): its Order
+                                 segment and the layout groups, then the export strip. -->
+                            <ContextMenu Style="{StaticResource CardMenu}" PreviewMouseWheel="Menu_ForwardWheelToGrid"/>
                         </Button.ContextMenu>
                     </Button>
                 </Grid>

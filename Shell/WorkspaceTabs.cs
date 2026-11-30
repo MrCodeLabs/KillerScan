@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -14,13 +15,28 @@ namespace KillerScan.Shell
         // above it on request (KillerShell's placement choice, same strings and shortcuts). The
         // active tab wears the pane's own fill and edge, open on the side it shares with the pane,
         // so the pane and its tab read as one sheet; the pane squares its corners on that side.
-        private const double TabRadius = 3.0;   // KillerShell Shell/Tabs.cs
+        // The pane's corner on the tab side, beside a tab that is not at an end. The active tab's own tops come from
+        // TabCornerRadius (8px, KillerPDF's tab).
+        private const double TabRadius = 3.0;
         private readonly Dictionary<string, Border> _viewTabs = [];
-        // One row, equal shares: the tabs span the pane's full width, as KillerShell's do.
+        // One row, equal shares: the tabs span the pane's width, as KillerShell's do, until each is ViewTabMaxWidth
+        // wide. Past that a wide window would stretch five tabs into long empty bars, so the strip stops and sits at
+        // the pane's left, with the last tab curving into the pane's top like the others.
+        private const double ViewTabMaxWidth = 200;
         private readonly System.Windows.Controls.Primitives.UniformGrid _viewTabStrip = new()
         {
-            Rows = 1, UseLayoutRounding = true, SnapsToDevicePixels = true
+            Rows = 1, UseLayoutRounding = true, SnapsToDevicePixels = true, HorizontalAlignment = HorizontalAlignment.Left
         };
+        private bool _stripAtRightEdge = true;
+
+        /// <summary>True when the strip runs to the pane's right edge, so the last tab's side drops straight into it.</summary>
+        private bool StripReachesRightEdge()
+        {
+            // In the title bar the strip ends short of the window buttons, well inside the pane's width.
+            if (_tabsInTitle) return false;
+            double reach = _viewTabStrip.ActualWidth + _viewTabStrip.Margin.Left + _viewTabStrip.Margin.Right;
+            return _viewTabBand.ActualWidth <= 0 || reach >= _viewTabBand.ActualWidth - 0.5;
+        }
         private bool _tabsAtBottom = true;
 
         // The strip sits in a band that carries KillerShell's TabBandShadow (Controls/FilePane.xaml):
@@ -44,17 +60,39 @@ namespace KillerScan.Shell
             ends.Freeze();
             _viewTabBandShadow.Background = fall;
             _viewTabBandShadow.OpacityMask = ends;
-            // 0 on a flat theme, so 98SE's strip stays flat.
-            _viewTabBandShadow.SetResourceReference(UIElement.OpacityProperty, "BarShadowOpacity");
+            // 0 on a flat theme, so 98SE's strip stays flat, and 0 on Trash Polka, whose tabs sit on the inked window.
+            _viewTabBandShadow.SetResourceReference(UIElement.OpacityProperty, "TabStripFadeOpacity");
+            // The shadow sits behind the tabs only, so it ends where a capped strip ends.
+            _viewTabBandShadow.HorizontalAlignment = HorizontalAlignment.Left;
             _viewTabBand.Children.Add(_viewTabBandShadow);
             _viewTabBand.Children.Add(_viewTabStrip);
+            _viewTabStrip.SizeChanged += (_, _) => FitTabBand();
+            _viewTabBand.SizeChanged += (_, _) => FitTabBand();
+        }
+
+        /// <summary>Keeps the band shadow under the strip and restyles the end tab and the pane's corner when the
+        /// strip starts or stops reaching the pane's right edge.</summary>
+        private void FitTabBand()
+        {
+            // A left-aligned grid would shrink to its labels, so the strip takes the band's width up to the cap.
+            double room = _viewTabBand.ActualWidth - _viewTabStrip.Margin.Left - _viewTabStrip.Margin.Right;
+            double fit = Math.Min(room, ViewTabMaxWidth * _viewTabStrip.Children.Count);
+            // In the title bar the width comes from the bar's free space (Shell/TitleBarTabs.cs), not the band's.
+            if (_tabsInTitle) { room = 1; fit = _titleTabWidth * _viewTabStrip.Children.Count; }
+            if (room > 0 && (double.IsNaN(_viewTabStrip.Width) || Math.Abs(_viewTabStrip.Width - fit) > 0.01)) _viewTabStrip.Width = fit;
+            _viewTabBandShadow.Margin = new Thickness(_viewTabStrip.Margin.Left, 0, 0, 0);
+            _viewTabBandShadow.Width = _viewTabStrip.ActualWidth;
+            bool atEdge = StripReachesRightEdge();
+            if (atEdge == _stripAtRightEdge) return;
+            _stripAtRightEdge = atEdge;
+            UpdateWorkspaceNavigation();
         }
 
         private void BuildWorkspaceNavigation()
         {
             _tabsAtBottom = App.GetSetting("TabsAtBottom") != "0";
             AddViewTab("scan", "Str_View_Devices", "", "F6 / Ctrl+T", () => ShowScanView("devices"));
-            AddViewTab("services", "Str_Services_Title", "", "F7", () => ServicesButton_Click(this, new RoutedEventArgs()));
+            AddViewTab("services", "Str_Services_Title", "", "F7", () => ShowScanView("services"));
             AddViewTab("topology", "Str_View_Topology", "", "F8", () => ShowScanView("topology"));
             AddViewTab("watch", "Str_View_KeepAlive", "", "F9", () => Watch_Click(this, new RoutedEventArgs()));
             AddViewTab("terminal", "Str_Workspace_Terminal", "", "F10 / Ctrl+Shift+T", NewTerminalView);
@@ -62,20 +100,36 @@ namespace KillerScan.Shell
             // border where the two join.
             BuildTabBandShadow();
             Panel.SetZIndex(_viewTabBand, 12);
-            _viewTabBand.ContextMenu = new ContextMenu();
+            _viewTabBand.ContextMenu = ScanCards.Menu();
             _viewTabBand.ContextMenu.Opened += (_, _) => BuildTabPlacementMenu(_viewTabBand.ContextMenu);
             WorkspaceHost.Children.Add(_viewTabBand);
             BuildTabScrollShadow();
+            BuildTitleBarTabs();
             ApplyTabPlacement();
+            // A theme moves the tabs between the title bar and 98SE's scan bar row (Shell/TitleBarTabs.cs), and
+            // sets every width again, so the widest bar and filter from the old theme are forgotten.
             Services.ThemeManager.ThemeChanged += () => Dispatcher.BeginInvoke(
-                new Action(ApplyTabPlacement), System.Windows.Threading.DispatcherPriority.Loaded);
+                new Action(() => { ResetTitleTabWidths(); UpdateTitleTabs(force: true); }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         private void AddViewTab(string view, string key, string glyph, string shortcut, Action action)
         {
-            var label = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-            label.SetResourceReference(TextBlock.TextProperty, key);
-            label.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            var title = new TextBlock
+            {
+                FontSize = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
+                TextTrimming = TextTrimming.None, TextWrapping = TextWrapping.NoWrap, RenderTransform = new TranslateTransform()
+            };
+            title.SetResourceReference(TextBlock.TextProperty, key);
+            title.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            // A title too long for the tab (a narrow window, a long translation) fades out on the right and scrolls to its
+            // end while the pointer is on the tab, as KillerPDF's do (#528). The horizontal StackPanel lays the title out
+            // at full length so the scroll never runs out of letters. The clip clears the icon on both sides, so the
+            // title stays centred in the whole tab; it is only as wide as the title when the title fits.
+            var label = new Border
+            {
+                ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(20, 0, 20, 0), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { title } }
+            };
             // Icon at the tab's left edge, title centred in the whole tab.
             var content = new Grid { VerticalAlignment = VerticalAlignment.Center };
             content.Children.Add(new Glyph
@@ -93,17 +147,48 @@ namespace KillerScan.Shell
             var shadeLayer = new Border { IsHitTestVisible = false, Margin = grainLayer.Margin, Visibility = Visibility.Collapsed,
                 RenderTransformOrigin = new Point(0.5, 0.5) };
             shadeLayer.SetResourceReference(UIElement.OpacityProperty, "EdgeFadeOpacity");
+            // KillerPDF's accent line on the active tab's foot, fading out at both ends. Last in the body, so the shade
+            // stays Children[1] for UpdateTabScrollShadow. The margins reach past the padding to sit 10px in from each
+            // side, over the two rows just inside the pane's edge.
+            var accentLine = new Border
+            {
+                IsHitTestVisible = false, Height = 2, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(-4, 0, -6, -5), SnapsToDevicePixels = true, Visibility = Visibility.Collapsed,
+                OpacityMask = AccentLineMask
+            };
+            accentLine.SetResourceReference(Border.BackgroundProperty, "TabActiveRingBrush");
+            Panel.SetZIndex(accentLine, 7);
             var body = new Grid();
             body.Children.Add(grainLayer);
             body.Children.Add(shadeLayer);
             body.Children.Add(content);
+            body.Children.Add(accentLine);
+            // KillerShell's tabInk: the active tab's Trash Polka ink. The kit's TabSurfaceBorder never takes a motif
+            // itself (it clears one and resets its face to the menu brush, which left the active tab see-through), so
+            // the ink rides this layer. No background of its own, so on every other theme it draws nothing. Last in
+            // the body for the same index reason as the accent line, and drawn under everything with ZIndex -1.
+            var inkLayer = new Border { IsHitTestVisible = false, Margin = grainLayer.Margin, Visibility = Visibility.Collapsed };
+            Panel.SetZIndex(inkLayer, -1);
+            body.Children.Add(inkLayer);
             var tab = new ViewTab(action, () => _workspaceView == view)
             {
                 Child = body, Padding = new Thickness(14, 6, 16, 6), MinWidth = 0,
                 Cursor = Cursors.Hand, Focusable = true, Tag = view
             };
+            // KillerShell's FilePane.TabFootEdge and TabFootShade: the foot's curves land on the pane's measured edge line
+            // at every app size and take on the strip's shadow where they land.
+            tab.FootEdge = DevicesPane;
+            tab.FootShade = _viewTabBandShadow;
+            // The ink and grain reach out past the tab's sides under its foot's curves (TabSurfaceBorder.FaceBleed), so
+            // the face inside each curve carries the same texture as the tab instead of a flat fill.
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TabSurfaceBorder.FaceBleedProperty, typeof(TabSurfaceBorder))
+                .AddValueChanged(tab, (_, _) => ApplyTabInsets(tab));
+            // A theme's TabStripeThickness can change the outline without a restyle; the padding follows it.
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(Border.BorderThicknessProperty, typeof(TabSurfaceBorder))
+                .AddValueChanged(tab, (_, _) => ApplyTabInsets(tab));
+            Controls.TabTitleScroll.SetHoverSource(label, tab);
             tab.SetResourceReference(TextElement.ForegroundProperty, "MutedTextBrush");
-            tab.SetResourceReference(TabSurfaceBorder.DividerBrushProperty, "PaneEdgeBrush");
+            tab.SetResourceReference(TabSurfaceBorder.DividerBrushProperty, "PaneBorderBrush");
             tab.RenderTransformOrigin = new Point(0.5, 0.5);
             content.RenderTransformOrigin = new Point(0.5, 0.5);
             tab.SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, key);
@@ -123,15 +208,73 @@ namespace KillerScan.Shell
             _viewTabStrip.Children.Add(tab);
         }
 
+        /// <summary>
+        /// The tab's padding and the layers that reach out through it. In the title bar the tab is 2px shorter than
+        /// the bar, 27px at 100%, so it stands clear of the bar's top, and keeps its icon (Steve 2026-11-29). The padding takes the tab's own
+        /// border off the inset, so the icon and title sit at the same spot whether the tab is active (1px outline),
+        /// inactive (right divider) or just left of the active one (no divider): selecting a tab used to push them
+        /// 1px down and right. The grain, shade and ink still reach the face's edges (and past its sides under the
+        /// foot's curves, FaceBleed), and the accent line still sits 10px in from each side, just inside the pane's edge.
+        /// </summary>
+        private const double TitleTabClear = 2, TabTitleHeight = 16;
+
+        private void ApplyTabInsets(TabSurfaceBorder tab)
+        {
+            // The row's tab stays 29px tall with its title where the active one always had it, 7px down. The title bar
+            // grows with the app size to whole pixels (Theme.cs SizeTitleBar) while the band scales exactly, so there the
+            // tab's height is set in screen pixels from the bar's: 27 tall, 6 above the 16px title and 5 below at 100%.
+            var inset = new Thickness(14, 7, 16, 6);
+            // 98SE: a Win98 tab is short. The family's 98SE tab padding (KillerUI TabPadding) sets its height, not the 29px
+            // row; at 29 they stood as tall as the scan bar's row and ran up into the caption (Steve 2026-11-29). In the
+            // scan bar's row and in their own row alike.
+            if (Services.ThemeManager.Current == Services.Theme.SE98)
+            {
+                var family = TryFindResource("TabPadding") is Thickness t ? t : new Thickness(8, 4, 5, 4);
+                inset = new Thickness(14, family.Top, 16, family.Bottom);
+            }
+            else if (_tabsInTitle)
+            {
+                double scale = _viewTabBand.LayoutTransform is ScaleTransform s && s.ScaleX > 0 ? s.ScaleX : 1;
+                double room = Math.Max(2, (_titleBarHeight - TitleTabClear) / scale - TabTitleHeight);
+                inset = new Thickness(14, room / 2 + 0.5, 16, room / 2 - 0.5);
+            }
+            Thickness b = tab.BorderThickness;
+            var pad = new Thickness(Math.Max(0, inset.Left - b.Left), Math.Max(0, inset.Top - b.Top),
+                Math.Max(0, inset.Right - b.Right), Math.Max(0, inset.Bottom - b.Bottom));
+            if (tab.Padding != pad) tab.Padding = pad;
+            var body = (Grid)tab.Child;
+            Thickness bleed = tab.FaceBleed;
+            var reach = new Thickness(-pad.Left + bleed.Left, -pad.Top, -pad.Right + bleed.Right, -pad.Bottom);
+            ((FrameworkElement)body.Children[0]).Margin = reach;
+            // With the tabs on top the shade is the tab's whole colour in the shadow, so it reaches into the feet's curves
+            // like the grain and ink: stopping at the face left each foot light beside a dark tab, a square corner.
+            ((FrameworkElement)body.Children[1]).Margin = _tabsAtBottom ? new Thickness(-pad.Left, -pad.Top, -pad.Right, -pad.Bottom) : reach;
+            ((FrameworkElement)body.Children[3]).Margin = new Thickness(10 - pad.Left, 0, 10 - pad.Right, 1 - pad.Bottom);
+            ((FrameworkElement)body.Children[4]).Margin = reach;
+        }
+
         private static readonly Transform FlipVertical = (Transform)new ScaleTransform(1, -1).GetAsFrozen();
+
+        private static readonly Brush AccentLineMask = BuildAccentLineMask();
+
+        private static Brush BuildAccentLineMask()
+        {
+            var mask = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.3));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0.7));
+            mask.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1));
+            mask.Freeze();
+            return mask;
+        }
 
         private void StyleViewTab(Border border)
         {
-            // KillerShell's tab, on the kit's TabSurfaceBorder (Controls/TabSurfaceBorder.cs). The
-            // active tab is the page's own fill and grain, ringed in TabActiveRingFadeBrush at
-            // TabStripeThickness, with no shadow over the join: accent across the outer edge, fading down the sides into the
-            // pane edge drawn beneath them, so the tab and the page are one sheet. Inactive tabs
-            // are bare, split by a faded PaneEdgeBrush divider, with no hover state. The control
+            // KillerPDF's tab, on the kit's TabSurfaceBorder (Controls/TabSurfaceBorder.cs). The
+            // active tab is the page's own fill and grain, outlined in PaneBorderBrush at
+            // TabStripeThickness with 8px tops, its foot curving out into the pane's border, and a
+            // fading accent line along the foot, so the tab and the page are one sheet. Inactive tabs
+            // are bare, split by TabDividerFadeBrush, with no hover state. The control
             // only knows a top strip, so a bottom strip is the same tab drawn upside down with
             // its contents turned back (KillerShell's TabPlacementTransform).
             var tab = (TabSurfaceBorder)border;
@@ -141,49 +284,88 @@ namespace KillerScan.Shell
             var grain = (Border)grid.Children[0];
             var shade = (UIElement)grid.Children[1];
             var content = (UIElement)grid.Children[2];
+            var accent = (UIElement)grid.Children[3];
+            accent.Visibility = Visibility.Collapsed;
+            var ink = (Border)grid.Children[4];
+            Controls.ThemeMotif.SetPart(ink, Controls.MotifPart.None);
+            ink.Visibility = Visibility.Collapsed;
+            tab.InkBrushKey = null;
             tab.RenderTransform = bottom ? FlipVertical : Transform.Identity;
             content.RenderTransform = bottom ? FlipVertical : Transform.Identity;
             shade.RenderTransform = bottom ? FlipVertical : Transform.Identity;
             int index = _viewTabStrip.Children.IndexOf(tab);
             int last = _viewTabStrip.Children.Count - 1;
+            // A tab on the pane's left or right edge runs its side straight down into the pane's border; there is no
+            // top edge there for its foot to curve into.
+            // In the title bar the strip lands inside the pane's top edge, so the first tab curves out on both sides.
+            tab.FlareLeft = index != 0 || _tabsInTitle;
+            tab.FlareRight = index != last || !_stripAtRightEdge;
+            // 98SE: Win98's own tab control, drawn by RetroTabs (Shell/RetroTabs.cs).
+            bool retro = Services.ThemeManager.Current == Services.Theme.SE98;
+            grain.Opacity = 0;
+            // On top of a table (Devices, Services) the tab joins the column header, not the page, so it takes the
+            // header's colour and the two read as one band.
+            bool onHeader = !bottom && (string)tab.Tag is "scan" or "services";
+            string face = onHeader ? "TableHeaderBrush" : "ScanContentPaneBrush";
+            // 98SE: the selected Terminal tab opens into the terminal's screen, so it wears the screen and its text,
+            // with the tabs above the page or below it.
+            bool retroTerminal = retro && active && (string)tab.Tag == "terminal";
+            RetroTabs.StyleTab((ViewTab)tab, retro, active, bottom, retroTerminal ? "TerminalBackgroundBrush" : face);
+            if (retroTerminal) tab.SetResourceReference(TextElement.ForegroundProperty, "TerminalForegroundBrush");
+            if (retro) { ApplyTabInsets(tab); return; }
             if (active)
             {
-                tab.CornerRadius = new CornerRadius(TabRadius, TabRadius, 0, 0);
-                // On top of a table (Devices, Services) the tab joins the column header, not the
-                // page, so it takes the header's colour and the two read as one band.
-                bool onHeader = !bottom && (string)tab.Tag is "scan" or "services";
-                tab.SetResourceReference(Border.BackgroundProperty, onHeader ? "TableHeaderBrush" : "ScanContentPaneBrush");
-                tab.SetResourceReference(Border.BorderBrushProperty, "TabActiveRingFadeBrush");
+                // KillerPDF's tab: 8px tops (TabCornerRadius), outlined in the pane's own border, which the foot curves
+                // out into, with the accent line along the foot.
+                tab.SetResourceReference(Border.CornerRadiusProperty, "TabCornerRadius");
+                accent.Visibility = Visibility.Visible;
+                tab.SetResourceReference(Border.BackgroundProperty, face);
+                // Trash Polka: a tab on the page paints the page's pinned piece, so the ink runs through the join with
+                // no seam. The column header has no ink, so a tab joined to it stays without ink too.
+                if (!onHeader)
+                {
+                    // The terminal and the two tables (DevicesPane) meet their tab at screen strength, so the tab matches
+                    // them, as KillerShell's tool tabs match their screens.
+                    bool screen = (string)tab.Tag is "terminal" or "scan" or "services";
+                    Controls.ThemeMotif.SetBaseBrush(ink, screen ? "TerminalBackgroundBrush" : face);
+                    Controls.ThemeMotif.SetScreen(ink, screen);
+                    Controls.ThemeMotif.SetPart(ink, Controls.MotifPart.Window);
+                    ink.Visibility = Visibility.Visible;
+                    // The foot's curves fill with the ink's own ground (FilePane.ActiveTabInkBrush).
+                    tab.InkBrushKey = screen ? "TerminalBackgroundBrush" : face;
+                }
+                tab.SetResourceReference(Border.BorderBrushProperty, "PaneBorderBrush");
                 tab.SetResourceReference(Border.BorderThicknessProperty, "TabStripeThickness");
                 tab.SetResourceReference(TextElement.ForegroundProperty, "TextBrush");
-                // The column header is matte, so a tab joined to it is too.
-                if (onHeader) grain.Opacity = 0;
-                else grain.SetResourceReference(UIElement.OpacityProperty, "GrainOpacity");
+                // The column header carries the film grain, so a tab joined to it does too and the two stay one band.
+                grain.SetResourceReference(UIElement.OpacityProperty, "GrainOpacity");
             }
             else
             {
                 tab.CornerRadius = new CornerRadius(0);
                 tab.Background = Brushes.Transparent;
-                tab.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding(nameof(TabSurfaceBorder.FadedDividerBrush)) { Source = tab });
-                tab.BorderThickness = index == last ? new Thickness(0) : new Thickness(0, 0, 1, 0);
+                tab.SetResourceReference(Border.BorderBrushProperty, "TabDividerFadeBrush");
+                // The active tab is the divider on its own sides, so the tab just left of it drops its divider too
+                // (KillerPDF's BeforeActive), as the last tab does at the pane's edge.
+                bool beforeActive = index < last && (string)((Border)_viewTabStrip.Children[index + 1]).Tag == _workspaceView;
+                // A capped strip's last tab ends short of the pane's edge, so it keeps its divider to close the row.
+                tab.BorderThickness = (index == last && _stripAtRightEdge) || beforeActive ? new Thickness(0) : new Thickness(0, 0, 1, 0);
                 tab.SetResourceReference(TextElement.ForegroundProperty, "MutedTextBrush");
                 grain.Opacity = 0;
             }
+            // After the border is set, so the padding can take it off the inset.
+            ApplyTabInsets(tab);
         }
 
         private void BuildTabPlacementMenu(ContextMenu menu)
         {
-            menu.Items.Clear();
-            void AddChoice(bool bottom)
-            {
-                var item = new MenuItem { IsCheckable = true, IsChecked = _tabsAtBottom == bottom,
-                    InputGestureText = bottom ? "Alt+Shift+Down" : "Alt+Shift+Up" };
-                item.SetResourceReference(HeaderedItemsControl.HeaderProperty, bottom ? "Str_Layout_TabsBottom" : "Str_Layout_TabsTop");
-                item.Click += (_, _) => SetTabPlacement(bottom);
-                menu.Items.Add(item);
-            }
-            AddChoice(false);
-            AddChoice(true);
+            // The tabs card: a Top and a Bottom tile two across, no heading, the place in use checked
+            // (Steve 2026-11-28). Rebuilt as it opens.
+            var card = ScanCards.Prepare(menu);
+            card.Items.Add(ScanCards.Grid(card, 2, new[] { false, true }.Select(bottom =>
+                new KillerFamily.Controls.CardTile(bottom ? "" : "", Loc(bottom ? "Str_Layout_Bottom" : "Str_Layout_Top"),
+                    bottom ? "Alt+Shift+Down" : "Alt+Shift+Up", () => SetTabPlacement(bottom))
+                { Id = bottom ? "TabsBottom" : "TabsTop", Checked = bottom == _tabsAtBottom }).ToList()));
         }
 
         internal void SetTabPlacement(bool bottom)
@@ -191,7 +373,8 @@ namespace KillerScan.Shell
             if (_tabsAtBottom == bottom) return;
             _tabsAtBottom = bottom;
             App.SetSetting("TabsAtBottom", bottom ? "1" : "0");
-            ApplyTabPlacement();
+            // Tabs at the bottom leave the title bar; back on top they return to it if it was on.
+            UpdateTitleTabs(force: true);
         }
 
         /// <summary>
@@ -201,10 +384,10 @@ namespace KillerScan.Shell
         /// </summary>
         private void ApplyTabPlacement()
         {
-            Grid.SetRow(_viewTabBand, _tabsAtBottom ? 4 : 2);
-            _viewTabBand.VerticalAlignment = _tabsAtBottom ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+            PlaceTabBand();
             // Darkest against the pane: at the band's foot for a top strip, its head for a bottom one.
             _viewTabBandShadow.RenderTransform = _tabsAtBottom ? FlipVertical : Transform.Identity;
+            RetroTabs.ApplyBand(_viewTabBand, _viewTabStrip, Services.ThemeManager.Current == Services.Theme.SE98, _tabsAtBottom);
             UpdateWorkspaceNavigation();
         }
 
@@ -216,9 +399,10 @@ namespace KillerScan.Shell
         private void ApplyPaneCorners()
         {
             double r = PaneRadius(), t = Math.Min(TabRadius, r);
-            bool left = _workspaceView == (string)((Border)_viewTabStrip.Children[0]).Tag;
-            bool right = _workspaceView == (string)((Border)_viewTabStrip.Children[^1]).Tag;
-            double l = left ? 0 : t, rt = right ? 0 : t;
+            // In the title bar the tabs land inside the pane's top edge, clear of both corners.
+            bool left = !_tabsInTitle && _workspaceView == (string)((Border)_viewTabStrip.Children[0]).Tag;
+            bool right = _stripAtRightEdge && _workspaceView == (string)((Border)_viewTabStrip.Children[^1]).Tag;
+            double l = left ? 0 : _tabsInTitle ? r : t, rt = right ? 0 : _tabsInTitle ? r : t;
             var corners = _tabsAtBottom ? new CornerRadius(r, r, rt, l) : new CornerRadius(l, rt, r, r);
             DevicesPane.CornerRadius = corners;
             DevicesPaneShadow.CornerRadius = corners;
@@ -226,11 +410,33 @@ namespace KillerScan.Shell
             // they are overridden for the pane's subtree and square on the tab side with it.
             TerminalLayout.Resources["PanelCornerRadius"] = corners;
             TerminalLayout.Resources["PaneGrainCornerRadius"] = corners;
-            // The strip overlaps the pane's edge so the active tab's fill covers that line.
-            // 2px, not 1: the strip scales with the app size, and at a fractional size a 1px overlap
-            // lands between device pixels and the pane edge shows through under the active tab.
-            _viewTabBand.Margin = _tabsAtBottom ? new Thickness(0, -2, 0, 0) : new Thickness(0, 0, 0, -2);
+            ApplyTabTuck();
             ClipWorkspaceSurface();
+        }
+
+        /// <summary>
+        /// The strip overlaps the pane's edge so the active tab's fill covers that line. The family
+        /// tab (KillerPDF) tucks 1px: its last row must be the pane's border row, because its foot
+        /// curves out along that row (TabSurfaceBorder.DrawFlare). Off whole device rows, by app size
+        /// and Windows scaling together, it tucks one stroke more, or the pane's border shows as a
+        /// line under the active tab (KillerUI TabTuck, Steve 2026-11-28). 98SE keeps the 2px tuck
+        /// its own edges are cut for. Runs again on app size, Loaded and DpiChanged.
+        /// </summary>
+        private void ApplyTabTuck()
+        {
+            double tuck = 2;
+            if (Services.ThemeManager.Current != Services.Theme.SE98)
+            {
+                double stroke = _tabsAtBottom ? DevicesPane.BorderThickness.Bottom : DevicesPane.BorderThickness.Top;
+                tuck = 1 + KillerFamily.Windowing.TabTuck.Extra(KillerFamily.Windowing.TabTuck.OffWholeRows(_viewTabBand), stroke);
+            }
+            // In the title bar the band sits at the bar's foot, its tabs tucked into the pane's top edge below. In 98SE's
+            // scan bar row the selected tab, the tallest, stands TitleTabClear under the caption, as a title-bar tab stands
+            // under the bar's top; touching, the caption's navy ran straight into it.
+            var margin = TabsInScanRow ? new Thickness(_titleTabLeft, TitleTabClear, 0, -tuck)
+                : _tabsInTitle ? new Thickness(_titleTabLeft, 0, 0, -tuck)
+                : _tabsAtBottom ? new Thickness(0, -tuck, 0, 0) : new Thickness(0, 0, 0, -tuck);
+            if (_viewTabBand.Margin != margin) _viewTabBand.Margin = margin;
         }
 
         private double PaneRadius() => TryFindResource("PaneCornerRadiusValue") is double d && d >= 0 ? d : 6.0;
@@ -271,12 +477,15 @@ namespace KillerScan.Shell
         }
 
         // ── The bottom scroll shadow ─────────────────────────────────────────────────────────
-        // KillerShell's TabScrollShadow (Controls/FilePane.xaml, FilePane.xaml.cs): with the tabs
-        // below, the active tab continues the page, so the shade that says "more below" is ONE
-        // gradient, transparent 28px above the pane's foot and darkest at the active tab's foot,
-        // clipped to the list's foot plus the tab's face. It sits above the band so the tab's
-        // icon and title darken with the rows. The list's own bottom cue steps aside while it
-        // shows, so the two never stack. Hidden at the end of the list and with the tabs on top.
+        // After KillerShell's TabScrollShadow (Controls/FilePane.xaml, FilePane.xaml.cs): with the tabs
+        // below, the shade that says "more below" runs 28px up from the pane's foot, clear at the top and
+        // darkest at the foot, easing out over the active tab's column. The tab carries that darkness
+        // from 7px below the join, faded up into the rows and out at its sides, so it blends instead of
+        // reading as a darker rectangle (Steve 2026-11-28). The
+        // list's own bottom cue steps aside while it shows, so the two never stack. Hidden at the end
+        // of the list. With the tabs on top the list's own top cue does the pane's part, with the
+        // active tab's column eased out of it, and the tab carries the shade up from 7px above the
+        // join the same way (Steve 2026-11-29).
 
         private const double ScrollShadowReach = 28;
         private readonly Border _tabScrollShadow = new()
@@ -315,14 +524,14 @@ namespace KillerScan.Shell
         }
 
         private string? _shadowScrollerView;
-        private (double, double, double, double, double, double, Border?) _shadowShape;
+        // Unchanged geometry keeps the brushes it already has instead of building new ones each pass.
+        private (double, double, double, double, double, double, double, Border?) _shadowShape;
 
         private void UpdateTabScrollShadow()
         {
             // LayoutUpdated fires after every layout pass in the window, so the visual tree is walked
             // for the list's scroller only when the view changed or the one found before left the screen.
-            var scroller = !_tabsAtBottom ? null
-                : _shadowScroller is { IsVisible: true } known && _shadowScrollerView == _workspaceView ? known
+            var scroller = _shadowScroller is { IsVisible: true } known && _shadowScrollerView == _workspaceView ? known
                 : ActiveListScroller();
             _shadowScrollerView = _workspaceView;
             if (!ReferenceEquals(scroller, _shadowScroller))
@@ -331,33 +540,76 @@ namespace KillerScan.Shell
                 {
                     _shadowScroller.ScrollChanged -= ShadowScroller_ScrollChanged;
                     _shadowScroller.Resources.Remove("ScrollBottomCueBrush");
+                    TopCue(_shadowScroller)?.ClearValue(UIElement.OpacityMaskProperty);
                 }
                 _shadowScroller = scroller;
+                _shadowShape = default;
                 if (scroller != null) scroller.ScrollChanged += ShadowScroller_ScrollChanged;
             }
             _viewTabs.TryGetValue(_workspaceView, out var face);
-            bool on = scroller != null && scroller.VerticalOffset < scroller.ScrollableHeight - 0.5
-                && DevicesPane.ActualHeight > 0 && face != null && face.ActualHeight > 0;
+            // Below the list, the shade says "more below"; above it, with the tabs on top, "more above".
+            bool on = scroller != null && DevicesPane.ActualHeight > 0 && face != null && face.ActualHeight > 0
+                && (_tabsAtBottom ? scroller.VerticalOffset < scroller.ScrollableHeight - 0.5 : scroller.VerticalOffset > 0.5);
+            bool below = on && _tabsAtBottom;
+            var topCue = scroller == null ? null : TopCue(scroller);
             if (scroller != null)
             {
                 bool hidden = scroller.Resources.Contains("ScrollBottomCueBrush");
-                if (on && !hidden) scroller.Resources["ScrollBottomCueBrush"] = Brushes.Transparent;
-                else if (!on && hidden) scroller.Resources.Remove("ScrollBottomCueBrush");
+                if (below && !hidden) scroller.Resources["ScrollBottomCueBrush"] = Brushes.Transparent;
+                else if (!below && hidden) scroller.Resources.Remove("ScrollBottomCueBrush");
+                if ((!on || below) && topCue?.ReadLocalValue(UIElement.OpacityMaskProperty) != DependencyProperty.UnsetValue)
+                    topCue?.ClearValue(UIElement.OpacityMaskProperty);
             }
-            var visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            var visibility = below ? Visibility.Visible : Visibility.Collapsed;
             if (_tabScrollShadow.Visibility != visibility) _tabScrollShadow.Visibility = visibility;
             foreach (var each in _viewTabs.Values)
                 if (((Grid)each.Child).Children[1] is Border idle && (!on || !ReferenceEquals(each, face))
                     && idle.Visibility != Visibility.Collapsed) idle.Visibility = Visibility.Collapsed;
             if (!on) { _shadowShape = default; return; }
 
-            // Measured from the real positions, relative to the shadow's own grid row.
+            // Measured from the real positions, relative to the shadow's own grid row. TransformToVisual, since
+            // tabs in the title bar sit outside WorkspaceHost.
             Point origin = new(0, WorkspaceHost.RowDefinitions[0].ActualHeight + WorkspaceHost.RowDefinitions[1].ActualHeight
                 + WorkspaceHost.RowDefinitions[2].ActualHeight);
             Rect pane = DevicesPane.TransformToAncestor(WorkspaceHost).TransformBounds(new Rect(DevicesPane.RenderSize));
-            Rect tab = face!.TransformToAncestor(WorkspaceHost).TransformBounds(new Rect(face.RenderSize));
-            double top = pane.Bottom - ScrollShadowReach, bottom = Math.Max(pane.Bottom, tab.Bottom);
+            Rect tab = face!.TransformToVisual(WorkspaceHost).TransformBounds(new Rect(face.RenderSize));
+            double top = _tabsAtBottom ? pane.Bottom - ScrollShadowReach : pane.Top;
+            var shape = (top, pane.X, pane.Width, tab.X, tab.Top, tab.Width, tab.Height, (Border?)face);
+            if (shape.Equals(_shadowShape)) return;
+            _shadowShape = shape;
+            if (below) ShadeBelowList(origin, pane, tab, top);
+            else if (topCue?.ReadLocalValue(UIElement.OpacityMaskProperty) != DependencyProperty.UnsetValue)
+            {
+                // With the tabs on top, the list's own top cue runs the pane's whole width, under the active tab too:
+                // the tab sits in the shadow and wears its darkest shade, so the cue fades down from the tab's colour.
+                topCue?.ClearValue(UIElement.OpacityMaskProperty);
+            }
+            ShadeActiveTab(face, _tabsAtBottom ? pane.Bottom : pane.Top);
+        }
 
+        /// <summary>The list's own top scroll cue (ScrollTopCue in its template).</summary>
+        private static Border? TopCue(ScrollViewer scroller)
+        {
+            if (scroller.TryFindResource("ScrollTopCue") is not Style style) return null;
+            if (VisualTreeHelper.GetChildrenCount(scroller) == 0 || VisualTreeHelper.GetChild(scroller, 0) is not Panel root) return null;
+            return root.Children.OfType<Border>().FirstOrDefault(border => ReferenceEquals(border.Style, style));
+        }
+
+        /// <summary>A horizontal mask, opaque except over the tab's column, easing out over ColumnEase px each side.</summary>
+        private static Brush ColumnHole(Rect tab, double width)
+        {
+            var mask = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute,
+                StartPoint = new Point(0, 0), EndPoint = new Point(width, 0) };
+            mask.GradientStops.Add(new GradientStop(Colors.Black, Math.Max(0, (tab.X - ColumnEase) / width)));
+            mask.GradientStops.Add(new GradientStop(Colors.Transparent, Math.Max(0, tab.X / width)));
+            mask.GradientStops.Add(new GradientStop(Colors.Transparent, Math.Min(1, tab.Right / width)));
+            mask.GradientStops.Add(new GradientStop(Colors.Black, Math.Min(1, (tab.Right + ColumnEase) / width)));
+            mask.Freeze();
+            return mask;
+        }
+
+        private void ShadeBelowList(Point origin, Rect pane, Rect tab, double top)
+        {
             // The list's part: an overlay over the pane's foot only.
             Thickness stroke = DevicesPane.BorderThickness;
             CornerRadius radius = DevicesPane.CornerRadius;
@@ -367,28 +619,68 @@ namespace KillerScan.Shell
                 new Size(Math.Max(0, radius.BottomRight - stroke.Right / 2), radius.BottomRight),
                 new Size(Math.Max(0, radius.BottomLeft - stroke.Left / 2), radius.BottomLeft));
             clip.Freeze();
-            double span = bottom - top;
-            // Unchanged geometry keeps the brushes it already has instead of building new ones each pass.
-            var shape = (top, span, pane.X, pane.Width, tab.Top, tab.Height, (Border?)face);
-            if (shape.Equals(_shadowShape)) return;
-            _shadowShape = shape;
+            // The fade ends at the pane's foot, and the active tab's column stays clear of it, easing out
+            // over ColumnEase px each side, so the rows run on into the tab as one sheet and the tab keeps
+            // the page's own colour. The cue still shows on the foot either side of the tab.
+            double width = Math.Max(1, WorkspaceHost.ActualWidth);
             var margin = new Thickness(0, top - origin.Y, 0, 0);
             if (_tabScrollShadow.Margin != margin) _tabScrollShadow.Margin = margin;
             if (_tabScrollShadow.Height != ScrollShadowReach) _tabScrollShadow.Height = ScrollShadowReach;
-            if (_tabScrollShadow.Clip?.Bounds != clip.Bounds) _tabScrollShadow.Clip = clip;
-            // The overlay covers only the first part of the one gradient, so its stops are scaled
-            // to end where the pane does; the tab's layer picks up from there.
-            _tabScrollShadow.Background = ShadowSlice(0, ScrollShadowReach, span);
+            // Always: the clip's bounds are the same whichever tab the hole is cut under, so a
+            // bounds check kept the first tab's hole after a view switch.
+            _tabScrollShadow.Clip = clip;
+            _tabScrollShadow.OpacityMask = ColumnHole(tab, width);
+            _tabScrollShadow.Background = ShadowSlice(0, ScrollShadowReach, ScrollShadowReach);
+        }
 
-            // The tab's part: its own layer between the fill and the label, in screen orientation
-            // (it is flipped back like the label), painted with the same gradient in place.
+        /// <summary>
+        /// The tab's part (Steve 2026-11-28): the list's darkness, starting TabShadeInset px past the pane's
+        /// edge and fading into the rows' own colour over that stretch, and easing out at both sides over
+        /// ColumnEase px, so it reads as a soft patch rather than a rectangle. Below the list it runs down
+        /// into the tab from the pane's foot; above it, with the tabs on top, up into the tab from the
+        /// pane's top (Steve 2026-11-29). The layer is flipped back to screen orientation like the label,
+        /// so its coordinates are the screen's either way.
+        /// </summary>
+        private void ShadeActiveTab(Border face, double edge)
+        {
             if (((Grid)face.Child).Children[1] is Border shade)
             {
                 shade.Visibility = Visibility.Visible;
-                Rect layer = shade.TransformToAncestor(WorkspaceHost).TransformBounds(new Rect(shade.RenderSize));
-                shade.Background = ShadowSlice(layer.Top - top, layer.Height, span);
+                // Just shown, the layer has no size until the next pass; build its brushes then.
+                if (shade.RenderSize.Width <= 0) { _shadowShape = default; return; }
+                if (!_tabsAtBottom)
+                {
+                    // Tabs on top: the whole tab is in the shadow, the top cue's darkest shade, flat.
+                    shade.Background = TabInShadow;
+                    shade.ClearValue(UIElement.OpacityMaskProperty);
+                    return;
+                }
+                Rect layer = shade.TransformToVisual(WorkspaceHost).TransformBounds(new Rect(shade.RenderSize));
+                double join = edge - layer.Top;
+                var down = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute,
+                    StartPoint = new Point(0, join), EndPoint = new Point(0, join + (_tabsAtBottom ? TabShadeInset : -TabShadeInset)) };
+                down.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0));
+                down.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0, 0, 0), 1));
+                down.Freeze();
+                double w = Math.Max(1, layer.Width), ease = Math.Min(ColumnEase, w / 2);
+                var sides = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute,
+                    StartPoint = new Point(0, 0), EndPoint = new Point(w, 0) };
+                sides.GradientStops.Add(new GradientStop(Colors.Transparent, 0));
+                sides.GradientStops.Add(new GradientStop(Colors.Black, ease / w));
+                sides.GradientStops.Add(new GradientStop(Colors.Black, 1 - ease / w));
+                sides.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
+                sides.Freeze();
+                shade.Background = down;
+                shade.OpacityMask = sides;
             }
         }
+
+        /// <summary>The top cue's darkest stop (ScrollTopCue in Controls.xaml), which the active tab wears under it.</summary>
+        private static readonly Brush TabInShadow = Frozen(new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)));
+        private static Brush Frozen(Brush brush) { brush.Freeze(); return brush; }
+
+        private const double ColumnEase = 12;
+        private const double TabShadeInset = 7;
 
         /// <summary>
         /// One slice of the scroll shadow's single gradient (KillerShell's stops: clear, 0x38 at
@@ -428,6 +720,32 @@ namespace KillerScan.Shell
             _activate = activate;
             _isActive = isActive;
             FocusVisualStyle = AccessibleControls.FocusStyleFor(this);
+        }
+
+        /// <summary>98SE with the tabs above the page: the Win98 tab RetroTabs.DrawTopEdges
+        /// draws, since the kit's TabSurfaceBorder only knows the bottom strip's edges.</summary>
+        public static readonly DependencyProperty RetroTopEdgesProperty = DependencyProperty.Register(
+            nameof(RetroTopEdges), typeof(bool), typeof(ViewTab),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+        public bool RetroTopEdges
+        {
+            get => (bool)GetValue(RetroTopEdgesProperty);
+            set => SetValue(RetroTopEdgesProperty, value);
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (!RetroTopEdges) { base.OnRender(dc); return; }
+            // The face is clipped to the cut corners first, so the strip shows through them.
+            var clip = RetroTabs.TopEdgesClip(this);
+            if (clip != null) dc.PushClip(clip);
+            base.OnRender(dc);
+            if (clip != null) dc.Pop();
+            // A selected tab that reaches the band's right end stands on the page's right edge, so its right side runs
+            // straight down into the page's instead of stepping into a top edge that is not there.
+            bool flush = Parent is FrameworkElement strip && VisualTreeHelper.GetParent(strip) is FrameworkElement band
+                && Math.Abs(TranslatePoint(new Point(RenderSize.Width, 0), band).X - band.ActualWidth) < 1;
+            RetroTabs.DrawTopEdges(dc, this, _isActive(), flush);
         }
 
         protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new ViewTabPeer(this);

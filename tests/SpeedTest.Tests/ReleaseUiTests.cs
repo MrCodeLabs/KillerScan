@@ -1,608 +1,570 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Markup;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
-using System.Xml;
+using KillerScan.Controls;
+using KillerScan.Engine;
+using KillerScan.Services;
+using KillerScan.Shell;
 
+/// <summary>
+/// The release checks of the whole window, run on the real app (RealAppHost, --demo on a fresh profile) and worked
+/// only through its own doors (AppDoors): the theme menu and its accent pills, the language menu, the view tabs, the
+/// app size keys, Alt+Shift+G, the Menu key for the device and service cards, F2, Enter, Space on a topology card,
+/// the scan chevron and the tiles on every card. Every picture is RealAppHost.Capture of the main window, a popup it
+/// opened or a dialog it owns, saved to KS_SURFACE_SHOTS or a fresh %TEMP%\KillerScan-release-ui-* folder.
+///
+/// Device and service actions are caught before they launch anything (AppDoors.CatchDeviceActions), and no copy
+/// tile or copy key is pressed: the text a copy tile would put on the clipboard is read from the workspace's own
+/// ServiceCopyText instead, so a run never touches the clipboard. The topology exports are read from the
+/// workspace's own writers (BuildTopologySvg, WriteTopologyRaster): their tiles open a save dialog.
+/// </summary>
 internal static class ReleaseUiTests
 {
-    private const BindingFlags Static = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
-    private const BindingFlags Instance = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+    private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    private static MainWindow _window = null!;
+    private static ScanWorkspace _workspace = null!;
+    private static string _output = "";
 
-    private sealed class TestApplication : KillerScan.App
+    internal static void Run(MainWindow window)
     {
-        protected override void OnStartup(StartupEventArgs e) { }
+        Start(window, "release-ui");
+        Section("themes", Themes);
+        Section("film grain", FilmGrainOff);
+        Section("locales", Locales);
+        Section("language menu", LanguageMenu);
+        Section("scan options", () => ScanOptionsUiChecks.Run(_window, _workspace));
+        Section("services", Services);
+        Section("devices", Devices);
+        Section("topology", Topology);
+        Console.WriteLine("PASS: every theme and accent, Film Grain off, 22 locales, the language menu, scan options, service and device cards, and topology on the real app.");
+        Console.WriteLine("Release UI shots: " + _output);
     }
 
-    public static Task Run(bool scanOptionsOnly = false)
+    internal static void RunScanOptions(MainWindow window)
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        Start(window, "scan-options");
+        var chevron = (Button)_workspace.FindName("ScanMenuButton");
+        Section("checks", () => ScanOptionsUiChecks.Run(_window, _workspace));
+        Section("themes", () =>
         {
-            try { Capture(scanOptionsOnly); }
-            catch (Exception ex) { failure = ex; }
-            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            foreach (Theme theme in Enum.GetValues(typeof(Theme)))
+            {
+                AppDoors.Theme(_window, theme);
+                CaptureSettings(theme.ToString(), chevron);
+            }
+            AppDoors.Theme(_window, Theme.Black);
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Require(thread.Join(TimeSpan.FromSeconds(120)), "Offscreen UI checks finish within two minutes.");
-        if (failure != null) throw new InvalidOperationException("Release UI check failed.", failure);
-        return Task.CompletedTask;
-    }
-
-    private static void Capture(bool scanOptionsOnly)
-    {
-        var assembly = typeof(KillerScan.App).Assembly;
-        typeof(Application).GetField("_resourceAssembly", Static)!.SetValue(null, assembly);
-        var app = new TestApplication();
-        KillerScan.Services.AppTheme.Configure();
-        var directory = TestRepository.Find();
-        Require(directory != null, "App resource source exists.");
-        var xml = new XmlDocument();
-        xml.Load(Path.Combine(directory!.FullName, "App.xaml"));
-        string dictionary = xml.DocumentElement!.FirstChild!.FirstChild!.OuterXml
-            .Replace("clr-namespace:KillerScan.Controls", "clr-namespace:KillerScan.Controls;assembly=KillerScan")
-            .Replace("clr-namespace:KillerFamily.Layout\"", "clr-namespace:KillerFamily.Layout;assembly=KillerScan\"")
-            .Replace("clr-namespace:KillerFamily.Controls\"", "clr-namespace:KillerFamily.Controls;assembly=KillerScan\"");
-        // Preserve compiled-XAML glyph references through the .NET Framework loose parser.
-        foreach (char glyph in dictionary.Where(c => c >= 0xE000 && c <= 0xF8FF).Distinct().ToArray())
-            dictionary = dictionary.Replace(glyph.ToString(), "&#x" + ((int)glyph).ToString("X4") + ";");
-        var context = new ParserContext { BaseUri = new Uri("pack://application:,,,/KillerScan;component/") };
-        context.XmlnsDictionary.Add("", "http://schemas.microsoft.com/winfx/2006/xaml/presentation");
-        context.XmlnsDictionary.Add("x", "http://schemas.microsoft.com/winfx/2006/xaml");
-        context.XmlnsDictionary.Add("controls", "clr-namespace:KillerScan.Controls;assembly=KillerScan");
-        context.XmlnsDictionary.Add("snap", "clr-namespace:KillerFamily.Windowing;assembly=KillerScan");
-        context.XmlnsDictionary.Add("kl", "clr-namespace:KillerFamily.Layout;assembly=KillerScan");
-        app.Resources = (ResourceDictionary)XamlReader.Parse(dictionary, context);
-        var manager = assembly.GetType("KillerScan.Services.ThemeManager", true)!;
-        var themeType = assembly.GetType("KillerScan.Services.Theme", true)!;
-        var accentType = assembly.GetType("KillerScan.Services.Accent", true)!;
-        var localeManager = assembly.GetType("KillerScan.Services.LocaleManager", true)!;
-        var localeType = assembly.GetType("KillerScan.Services.Locale", true)!;
-        assembly.GetType("KillerScan.Services.DemoData", true)!.GetField("Enabled", Static)!.SetValue(null, true);
-        void Theme(string theme, string accent)
+        Section("locales", () =>
         {
-            manager.GetField("_current", Static)!.SetValue(null, Enum.Parse(themeType, theme));
-            manager.GetMethod("LoadDict", Static)!.Invoke(null,
-                new[] { Enum.Parse(themeType, theme), Enum.Parse(accentType, accent) });
-        }
-        void Locale(string locale)
-        {
-            object value = Enum.Parse(localeType, locale);
-            localeManager.GetField("_current", Static)!.SetValue(null, value);
-            localeManager.GetMethod("ApplyInternal", Static)!.Invoke(null, new[] { value });
-            ((Action?)localeManager.GetField("LocaleChanged", Static)!.GetValue(null))?.Invoke();
-        }
-        Theme("Black", "Orange");
-        Locale("EnUS");
-        var window = new KillerScan.Shell.MainWindow();
-        var root = (FrameworkElement)window.Content;
-        root.Opacity = 1;
-        ((UIElement)window.FindName("RootGrid")).Opacity = 1;
-        var output = Path.Combine(Path.GetTempPath(), "KillerScan-release-ui-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(output);
-        if (scanOptionsOnly)
-        {
-            var scanWorkspace = (KillerScan.Controls.ScanWorkspace)window.GetType().GetField("_scanWorkspace", Instance)!.GetValue(window)!;
-            Render(root, 1200, 780);
-            ScanOptionsUiChecks.Run(scanWorkspace);
-            var settingsButton = (Button)scanWorkspace.FindName("ScanOptionsButton");
-            void Pump()
+            foreach (Locale locale in Enum.GetValues(typeof(Locale)))
             {
-                var frame = new DispatcherFrame();
-                Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-                    new Action(() => frame.Continue = false));
-                Dispatcher.PushFrame(frame);
-            }
-            void CaptureSettings(string name, int windowWidth = 1200)
-            {
-                Pump();
-                Save(Render(root, windowWidth, 780), Path.Combine(output, name + ".png"));
-                var buttonBounds = settingsButton.TransformToAncestor(root).TransformBounds(new Rect(settingsButton.RenderSize));
-                Require(buttonBounds.Width > 0 && buttonBounds.Left >= 0 && buttonBounds.Right <= windowWidth,
-                    name + ": the complete scan settings button remains inside the window.");
-                settingsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-                var settingsMenu = settingsButton.ContextMenu;
-                settingsMenu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-                Pump();
-                settingsMenu.Measure(new Size(650, 900));
-                // The family menu fades in from 0 when it opens; render its settled state.
-                if (settingsMenu.Template.FindName("MenuRoot", settingsMenu) is UIElement menuRoot)
+                AppDoors.Language(_window, locale);
+                Require(AutomationProperties.GetName(chevron) == Loc("Str_Btn_ScanMenu"),
+                    locale + ": the scan chevron's accessible label follows the language.");
+                var menu = ScanOptionsUiChecks.OpenRealSettings(chevron);
+                foreach (var chip in ScanOptionsUiChecks.Chips(menu))
                 {
-                    menuRoot.BeginAnimation(UIElement.OpacityProperty, null);
-                    menuRoot.Opacity = 1;
-                }
-                int width = (int)Math.Ceiling(settingsMenu.DesiredSize.Width);
-                int height = (int)Math.Ceiling(settingsMenu.DesiredSize.Height);
-                Require(width > 100 && height > 100, "Scan settings menu measures visible content.");
-                Save(Render(settingsMenu, width, height), Path.Combine(output, name + "-menu.png"));
-                settingsMenu.IsOpen = false;
-                Pump();
-            }
-            foreach (string theme in Enum.GetNames(themeType))
-            {
-                Theme(theme, theme == "SE98" ? "Blue" : "Orange");
-                window.GetType().GetMethod("ApplyFlatChrome", Instance)!.Invoke(window, null);
-                CaptureSettings(theme);
-            }
-            Theme("Black", "Orange");
-            foreach (string locale in Enum.GetNames(localeType))
-            {
-                Locale(locale);
-                Pump();
-                Render(root, 1200, 780);
-                Require(System.Windows.Automation.AutomationProperties.GetName(settingsButton)
-                    == (string)app.FindResource("Str_Options_Title"), locale + ": scan settings accessible label follows the language.");
-                settingsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-                foreach (var item in settingsButton.ContextMenu.Items.OfType<MenuItem>().Where(item => item.IsCheckable))
                     // Untagged is the unknown-port choice, which sits outside ScanOptions.Features.
-                    Require(item.Header is string label && label == (string)app.FindResource("Str_Options_" + (item.Tag as string ?? "ProbeUnknownPorts")),
+                    string want = Loc("Str_Options_" + (chip.Tag as string ?? "ProbeUnknownPorts"));
+                    Require(want.Length > 0 && !want.StartsWith("Str_") && AutomationProperties.GetName(chip) == want && chip.Content is string { Length: > 0 },
                         locale + ": every scan setting has a translated label.");
-                settingsButton.ContextMenu.IsOpen = false;
-                if (locale is "SlSI" or "De") CaptureSettings(locale);
-            }
-            Locale("SlSI");
-            CaptureSettings("SlSI-narrow", 800);
-            window.GetType().GetMethod("ApplyAppScale", Instance)!.Invoke(window, new object[] { 1.5, false });
-            CaptureSettings("SlSI-scale150");
-            Console.WriteLine("PASS: scan settings button, menu, profile JSON, defaults, dependencies, 13 themes and 20 locales.");
-            Console.WriteLine("Offscreen scan settings UI: " + output);
-            return;
-        }
-        ForkHaUiChecks.Run(window, (element, name) => Save(Render(element, 1050, 740), Path.Combine(output, name)));
-        SurveyUiChecks.Run((element, name) => Save(Render(element, 1050, 820), Path.Combine(output, name)));
-        var samples = new List<(string Label, BitmapSource Image)>();
-        int states = 0;
-        foreach (string theme in Enum.GetNames(themeType))
-        {
-            string defaultAccent = theme == "SE98" ? "Blue" : "Orange";
-            foreach (string accent in new[] { defaultAccent }.Concat(
-                new[] { "Dark", "Light", "Black", "SE98" }.Contains(theme) ? Enum.GetNames(accentType) : Array.Empty<string>()))
-            {
-                Theme(theme, accent);
-                window.GetType().GetMethod("ApplyFlatChrome", Instance)!.Invoke(window, null);
-                bool flat = theme == "SE98";
-                if (flat)
-                {
-                    var maximize = (Button)window.FindName("MaximizeBtn");
-                    var classicImage = Render(root, 1200, 780);
-                    var toolbarPixel = new byte[4];
-                    classicImage.CopyPixels(new Int32Rect(1100, 32, 1, 1), toolbarPixel, 4, 0);
-                    Require(toolbarPixel[0] == 192 && toolbarPixel[1] == 192 && toolbarPixel[2] == 192,
-                        "The classic client toolbar uses the Windows 98 gray face, without a black gap.");
-                    var captionRoot = (Grid)window.FindName("RootGrid");
-                    var captionBox = maximize.TransformToAncestor(captionRoot).TransformBounds(new Rect(maximize.RenderSize));
-                    var tools = (FrameworkElement)window.FindName("TitleToolbarHost");
-                    Require(tools.TransformToAncestor(captionRoot).TransformBounds(new Rect(tools.RenderSize)).Top >= 18,
-                        "The scan toolbar sits below the original Windows 98 caption instead of being clipped inside it.");
-                    Require(Math.Abs(captionRoot.RowDefinitions[0].ActualHeight - 18) < 0.1 &&
-                        Math.Abs(captionBox.Top - 2) < 0.1 && Math.Abs(captionBox.Bottom - 16) < 0.1,
-                        "Windows 98 has an eighteen-pixel caption with fourteen-pixel buttons inset two pixels above and below.");
-                    Require(maximize.Content is FrameworkElement,
-                        "98SE caption buttons use the established drawn classic glyphs, not modern font glyphs.");
-                    Require(((UIElement)window.FindName("ClassicMinimizeGlyph")).Visibility == Visibility.Visible &&
-                        ((UIElement)window.FindName("ClassicMaximizeGlyph")).Visibility == Visibility.Visible &&
-                        ((UIElement)window.FindName("ClassicCloseGlyph")).Visibility == Visibility.Visible &&
-                        ((UIElement)window.FindName("MaximizeGlyph")).Visibility == Visibility.Collapsed,
-                        "98SE displays its drawn minimize, maximize and close symbols and hides modern glyphs.");
                 }
-                var panel = new StackPanel { Background = (Brush)app.FindResource("BackgroundBrush"), Width = 370 };
-                foreach (string style in new[] { "PrimaryButton", "OutlineButton" })
-                {
-                    foreach (string state in new[] { "normal", "hover", "pressed", "disabled" })
-                    {
-                        var button = new Button { Content = style + " " + state, Style = (Style)app.FindResource(style), Margin = new Thickness(8, 3, 8, 3) };
-                        panel.Children.Add(button);
-                        button.ApplyTemplate();
-                        if (state is "hover" or "pressed")
-                            button.SetValue((DependencyPropertyKey)typeof(UIElement).GetField("IsMouseOverPropertyKey", Static)!.GetValue(null)!, true);
-                        if (state == "pressed")
-                            button.SetValue((DependencyPropertyKey)typeof(ButtonBase).GetField("IsPressedPropertyKey", Static)!.GetValue(null)!, true);
-                        if (state == "disabled") button.IsEnabled = false;
-                        if (style == "PrimaryButton")
-                            Require(flat || button.Background is LinearGradientBrush, theme + "/" + accent + ": primary fill uses a gradient.");
-                        if (style == "OutlineButton" && state == "hover")
-                        {
-                            var border = (Border)button.Template.FindName("border", button);
-                            Require(flat || border.Background is LinearGradientBrush, theme + "/" + accent + ": outline hover uses a gradient.");
-                        }
-                        if (style == "OutlineButton" && state == "pressed")
-                            Require(Equals(button.Foreground, app.FindResource("OutlineHoverTextBrush")), "Pressed outline keeps the accent fill and its text color.");
-                    }
-                }
-                var image = Render(panel, 370, 340);
-                samples.Add((theme + "/" + accent, image));
-                states++;
-                if (accent == defaultAccent)
-                    Save(Render(root, 1200, 780), Path.Combine(output, theme + ".png"));
+                AppDoors.Close(menu);
+                if (locale is Locale.SlSI or Locale.De) CaptureSettings(locale.ToString(), chevron);
             }
-        }
-        Require(states == 45, "All 45 default and explicit theme/accent states render.");
-        Theme("Black", "Orange");
-        foreach (string locale in Enum.GetNames(localeType))
+        });
+        Section("narrow and large", () =>
         {
-            Locale(locale);
-            window.GetType().GetMethod("RefreshWorkspaceLocale", Instance)!.Invoke(window, null);
-            Require(app.FindResource("Str_Btn_Scan") is string text && text.Length > 0, locale + ": scan label resolves.");
-            if (locale is "UkUA" or "NbNO" or "PtBR" or "SlSI")
-                foreach (double scale in new[] { 1.0, 1.5 })
-                {
-                    window.GetType().GetMethod("ApplyAppScale", Instance)!.Invoke(window, new object[] { scale, false });
-                    Save(Render(root, 1200, 780), Path.Combine(output, locale + "-" + scale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ".png"));
-                }
-        }
-        window.GetType().GetMethod("ApplyAppScale", Instance)!.Invoke(window, new object[] { 1.0, false });
-        var menu = new ContextMenu();
-        window.GetType().GetMethod("BuildLanguageMenu", Instance)!.Invoke(window, new object[] { menu });
-        var columnsPanel = (StackPanel)menu.Items[0];
-        var leftColumn = (StackPanel)columnsPanel.Children[0];
-        var rightColumn = (StackPanel)columnsPanel.Children[2];
-        var languages = leftColumn.Children.Cast<RadioButton>().Concat(rightColumn.Children.Cast<RadioButton>()).ToArray();
-        Require(leftColumn.Children.Count == 10 && rightColumn.Children.Count == 10, "Language menu has two balanced columns.");
-        foreach (string locale in new[] { "UkUA", "NbNO", "PtBR", "SlSI" })
-            Require(languages.Any(radio => Equals(radio.Tag, locale)), locale + ": language is selectable in the menu.");
-        Require(languages.Count(radio => radio.IsChecked == true) == 1, "Language menu marks exactly one current locale.");
-        menu.Items.Clear();
-        var menuSurface = new Border { Child = columnsPanel, Background = (Brush)app.FindResource("MenuBackgroundBrush") };
-        Save(Render(menuSurface, 450, 420), Path.Combine(output, "LanguageMenu.png"));
-        var workspace = (KillerScan.Controls.ScanWorkspace)window.GetType().GetField("_scanWorkspace", Instance)!.GetValue(window)!;
-        ScanOptionsUiChecks.Run(workspace);
-        workspace.SetView("services");
-        Render(root, 1200, 780);
-        CheckServiceMenu(workspace, root, output);
-        workspace.SetView("topology");
-        Render(root, 1200, 780);
-        string svg = (string)workspace.GetType().GetMethod("BuildTopologySvg", Instance)!.Invoke(workspace, null)!;
-        Require(svg.Contains("<svg") && svg.Contains("</svg>"), "Topology export contains the full SVG drawing.");
-        File.WriteAllText(Path.Combine(output, "topology.html"), svg);
-        Save(Render(root, 1200, 780), Path.Combine(output, "Topology.png"));
-        var canvas = (Canvas)workspace.FindName("TopologyCanvas");
-        Require(canvas.Width > 0 && canvas.Height > 0 && canvas.Children.Count > 0, "Topology has arranged device content.");
-        CheckTopologySettings(workspace, root, canvas, output, Locale);
-        foreach (string view in new[] { "devices", "services", "topology" })
-        {
-            workspace.SetView(view);
-            CheckFilmGrainOff(root, view);
-        }
-        workspace.SetView("topology");
-        Render(root, 1200, 780);
-        var formatType = workspace.GetType().GetNestedType("SnapshotFormat", BindingFlags.NonPublic)!;
-        foreach (string format in new[] { "PngTransparent", "Jpeg" })
-        {
-            string path = Path.Combine(output, "Topology-export." + (format == "Jpeg" ? "jpg" : "png"));
-            workspace.GetType().GetMethod("WriteTopologyRaster", Instance)!.Invoke(workspace,
-                new object[] { path, Enum.Parse(formatType, format) });
-            using var imageStream = File.OpenRead(path);
-            var image = BitmapDecoder.Create(imageStream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-            Require(image.PixelWidth == (int)Math.Ceiling(canvas.Width) && image.PixelHeight == (int)Math.Ceiling(canvas.Height),
-                format + ": export covers the entire topology canvas.");
-        }
-        window.GetType().GetMethod("DisposeWorkspace", Instance)!.Invoke(window, null);
-        int columns = 5, rows = (samples.Count + columns - 1) / columns;
-        var drawing = new DrawingVisual();
-        using (var dc = drawing.RenderOpen())
-            for (int i = 0; i < samples.Count; i++)
-            {
-                var rect = new Rect(i % columns * 370, i / columns * 370, 370, 370);
-                dc.DrawRectangle(Brushes.White, null, rect);
-                dc.DrawText(new FormattedText(samples[i].Label, System.Globalization.CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight, new Typeface("Segoe UI"), 14, Brushes.Black, 1), new Point(rect.X + 8, rect.Y + 5));
-                dc.DrawImage(samples[i].Image, new Rect(rect.X, rect.Y + 28, 370, 340));
-            }
-        var sheet = new RenderTargetBitmap(columns * 370, rows * 370, 96, 96, PixelFormats.Pbgra32);
-        sheet.Render(drawing);
-        Save(sheet, Path.Combine(output, "ButtonStates.png"));
-        Console.WriteLine("PASS: 45 theme/accent states, 20 locales, new-language scaling, services and topology rendered.");
-        Console.WriteLine("Offscreen release UI: " + output);
+            AppDoors.Language(_window, Locale.SlSI);
+            _window.Width = 800;
+            RealAppHost.Pump(600);
+            CaptureSettings("SlSI-narrow", chevron);
+            _window.Width = 1200;
+            RealAppHost.Pump(600);
+            AppDoors.AppSize(_window, 1.5);
+            CaptureSettings("SlSI-scale150", chevron);
+            AppDoors.AppSize(_window, 1.0);
+            AppDoors.Language(_window, Locale.EnUS);
+        });
+        Console.WriteLine("PASS: scan settings button, card and chips, profile JSON, defaults, dependencies, 14 themes and 22 locales on the real app.");
+        Console.WriteLine("Scan settings shots: " + _output);
     }
 
-    private static void CheckServiceMenu(KillerScan.Controls.ScanWorkspace workspace, FrameworkElement root, string output)
+    private static void Start(MainWindow window, string name)
     {
-        var type = workspace.GetType();
-        var grid = (DataGrid)workspace.FindName("ServicesGrid");
-        var devicesGrid = (DataGrid)workspace.FindName("ResultsGrid");
-        Require(!ReferenceEquals(grid.ContextMenu, devicesGrid.ContextMenu), "Services have their own context menu.");
-        var actions = grid.ContextMenu.Items.OfType<MenuItem>().ToDictionary(item => (string)item.Tag);
-        Require(actions.Keys.OrderBy(value => value).SequenceEqual(new[] { "Browser", "CopyEndpoint", "CopyHost", "CopyIp", "CopyPort",
-            "CopyService", "Export", "HomeAssistant", "Rdp", "SelectAll", "Ssh", "SshAs" }.OrderBy(value => value)),
-            "The service menu contains service actions and excludes device trust, renaming, MAC copying and type overrides.");
-        var original = ((IEnumerable<KillerScan.Engine.NetworkDevice>)type.GetProperty("ScannedDevices", Instance)!.GetValue(workspace)!).ToArray();
-        string originalTarget = workspace.Targets;
-        var actionField = type.GetField("DeviceAction", Instance)!;
-        object? originalHandler = actionField.GetValue(workspace);
-        actionField.SetValue(workspace, null);
-        KillerScan.Controls.ScanDeviceActionEventArgs? raised = null;
-        workspace.DeviceAction += (_, e) => raised = e;
-        var host = new KillerScan.Engine.NetworkDevice
-        {
-            IpAddress = "192.0.2.40", Hostname = "service-test", DeviceType = "Server",
-            OpenPorts = new List<int> { 53, 80, 8443, 22, 3389 }
-        };
-        var unnamed = new KillerScan.Engine.NetworkDevice
-        {
-            IpAddress = "192.0.2.41", MacAddress = "00:11:22:33:44:55", OpenPorts = new List<int> { 53 }
-        };
-        var load = type.GetMethod("LoadSnapshot", Instance)!;
-        var refresh = type.GetMethod("RefreshServices", Instance)!;
-        var prepare = type.GetMethod("ServicesGrid_ContextMenuOpening", Instance)!;
-        var copy = type.GetMethod("ServiceCopyText", Instance)!;
-        object Row(int port, string ip = "192.0.2.40") => grid.Items.Cast<object>().Single(row =>
-            (int)row.GetType().GetProperty("Port")!.GetValue(row)! == port && (string)row.GetType().GetProperty("IpAddress")!.GetValue(row)! == ip);
-        void Select(object row)
-        {
-            grid.SelectedItems.Clear(); grid.SelectedItem = row; grid.CurrentItem = row;
-            prepare.Invoke(workspace, new object?[] { grid, null });
-        }
-        try
-        {
-            // LoadSnapshot's optional scan time must be passed explicitly through reflection.
-            load.Invoke(workspace, new object?[] { "192.0.2.0/24", new[] { host, unnamed }, null });
-            refresh.Invoke(workspace, null);
-            Render(root, 1200, 780);
-            void RightClick(object item)
-            {
-                var row = (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(item);
-                Require(row != null, "The service row is rendered for right-click selection checks.");
-                var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0,
-                    System.Windows.Input.MouseButton.Right) { RoutedEvent = UIElement.PreviewMouseRightButtonDownEvent, Source = row };
-                type.GetMethod("ServicesGrid_RightClick", Instance)!.Invoke(workspace, new object[] { grid, click });
-            }
-            Select(Row(53));
-            grid.SelectedItems.Add(Row(8443));
-            RightClick(Row(8443));
-            Require(grid.SelectedItems.Count == 2 && ReferenceEquals(grid.CurrentItem, Row(8443)),
-                "Right-click preserves a selected group and targets the clicked service.");
-            RightClick(Row(22));
-            Require(grid.SelectedItems.Count == 1 && ReferenceEquals(grid.CurrentItem, Row(22)),
-                "Right-clicking a different service replaces the selection.");
-            Select(Row(53));
-            Require(new[] { "Browser", "Ssh", "SshAs", "Rdp" }.All(action => actions[action].Visibility == Visibility.Collapsed),
-                "DNS services do not show web, SSH or RDP actions.");
-            Require((string)copy.Invoke(workspace, new object[] { "CopyEndpoint" })! == "192.0.2.40:53" &&
-                (string)copy.Invoke(workspace, new object[] { "CopyService" })! == "DNS" &&
-                (string)copy.Invoke(workspace, new object[] { "CopyPort" })! == "53", "Copy actions use the selected service endpoint.");
-            grid.SelectedItems.Add(Row(53, "192.0.2.41"));
-            Require(((string)copy.Invoke(workspace, new object[] { "CopyEndpoint" })!).Split(new[] { Environment.NewLine }, StringSplitOptions.None).Length == 2,
-                "Copy endpoint includes all selected services.");
-            Select(Row(53, "192.0.2.41"));
-            Require(!actions["CopyHost"].IsEnabled && (string)copy.Invoke(workspace, new object[] { "CopyHost" })! == "",
-                "Copy hostname never substitutes a MAC address.");
-            foreach (var entry in new[] { (80, "Browser"), (8443, "Browser"), (22, "Ssh"), (3389, "Rdp") })
-            {
-                Select(Row(entry.Item1));
-                Require(actions[entry.Item2].Visibility == Visibility.Visible, "Matching connection action is visible.");
-                raised = null;
-                actions[entry.Item2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                Require(raised != null && raised.Device == host && raised.Action == entry.Item2 && raised.ServicePort == entry.Item1,
-                    "Connection actions carry the selected service's host and port.");
-            }
-            Select(Row(53));
-            raised = null;
-            type.GetMethod("RaiseDeviceAction", Instance)!.Invoke(workspace, new object[] { "Browser", false });
-            Require(raised == null, "The browser keyboard action cannot open an unrelated service or a stale selected device.");
-            Select(Row(8443));
-            type.GetMethod("RaiseDeviceAction", Instance)!.Invoke(workspace, new object[] { "Browser", false });
-            Require(raised?.ServicePort == 8443, "The browser keyboard action uses the selected service port.");
-            var browserUri = type.GetMethod("ServiceBrowserUri", Static)!;
-            var https = (Uri)browserUri.Invoke(null, new object[] { "192.0.2.40", 8443 })!;
-            var ipv6 = (Uri)browserUri.Invoke(null, new object[] { "2001:db8::40", 8080 })!;
-            Require(https.Scheme == "https" && https.Port == 8443 && ipv6.Scheme == "http" && ipv6.Port == 8080,
-                "Web service URLs preserve HTTP/HTTPS, alternate ports and IPv6 addresses.");
-            Require((string)type.GetMethod("ServiceEndpoint", Static)!.Invoke(null, new object[] { "2001:db8::40", 3389 })! == "[2001:db8::40]:3389",
-                "IPv6 service endpoints are unambiguous.");
-            grid.SelectedItems.Clear();
-            prepare.Invoke(workspace, new object?[] { grid, null });
-            Require(actions.Where(pair => pair.Key.StartsWith("Copy", StringComparison.Ordinal)).All(pair => !pair.Value.IsEnabled),
-                "Empty selections cannot copy a stale service.");
-            Select(Row(8443));
-            var surface = new StackPanel { Background = (Brush)Application.Current.FindResource("MenuBackgroundBrush") };
-            var entries = grid.ContextMenu.Items.Cast<UIElement>().ToArray();
-            grid.ContextMenu.Items.Clear();
-            foreach (var item in entries) surface.Children.Add(item);
-            Save(Render(surface, 350, 340), Path.Combine(output, "ServiceMenu.png"));
-            surface.Children.Clear();
-            foreach (var item in entries) grid.ContextMenu.Items.Add(item);
-            Console.WriteLine("PASS: service-specific menu, selection, copy data and protocol/port actions.");
-        }
-        finally
-        {
-            actionField.SetValue(workspace, originalHandler);
-            load.Invoke(workspace, new object?[] { originalTarget, original, null });
-            refresh.Invoke(workspace, null);
-        }
+        _window = window;
+        _workspace = (ScanWorkspace)typeof(MainWindow).GetField("_scanWorkspace", Any)!.GetValue(window)!;
+        string? shots = Environment.GetEnvironmentVariable("KS_SURFACE_SHOTS");
+        _output = shots is { Length: > 0 } ? shots : Path.Combine(Path.GetTempPath(), "KillerScan-" + name + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_output);
+        window.Width = 1200;
+        window.Height = 780;
+        RealAppHost.Pump(600);
+        AppDoors.Theme(window, Theme.Black);
+        AppDoors.Accent(window, Accent.Orange);
+        AppDoors.Language(window, Locale.EnUS);
+        AppDoors.Tab(window, "scan");
+        Require(((DataGrid)_workspace.FindName("ResultsGrid")).Items.Count >= 2, "--demo opens on its sample network.");
     }
 
-    private static void CheckTopologySettings(KillerScan.Controls.ScanWorkspace workspace, FrameworkElement root,
-        Canvas canvas, string output, Action<string> locale)
+    private static void Section(string name, Action run)
     {
-        var type = workspace.GetType();
-        var options = (Dictionary<string, string>)type.GetField("_topologyOptions", Instance)!.GetValue(workspace)!;
-        var settings = ((Button)workspace.FindName("TopologyOrderButton")).ContextMenu;
-        var reset = type.GetMethod("TopologyReset_Click", Instance)!;
-        reset.Invoke(workspace, new object[] { workspace, new RoutedEventArgs() });
-        Require(settings.Items.Count == 11 && settings.Items.OfType<MenuItem>().Any(item => item.InputGestureText == "Ctrl+Wheel"),
-            "Topology settings expose grouping, appearance, zoom, reset and export.");
-        settings.Visibility = Visibility.Hidden;
-        try
-        {
-            var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0,
-                System.Windows.Input.MouseButton.Right) { RoutedEvent = UIElement.MouseRightButtonDownEvent };
-            canvas.RaiseEvent(click);
-            var viewport = (ScrollViewer)workspace.FindName("TopologyScrollViewer");
-            Require(click.Handled && settings.IsOpen && settings.PlacementTarget == viewport &&
-                settings.Placement == PlacementMode.RelativePoint && settings.PlacementRectangle.TopLeft == click.GetPosition(viewport),
-                "Right-clicking the topology background opens settings at the pointer.");
-        }
-        finally { settings.IsOpen = false; settings.Visibility = Visibility.Visible; }
-        var deviceNode = canvas.Children.OfType<Border>().First(node => node.Tag != null);
-        var deviceClick = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0,
-            System.Windows.Input.MouseButton.Right) { RoutedEvent = UIElement.MouseRightButtonDownEvent, Source = deviceNode };
-        type.GetMethod("TopologyBackground_RightClick", Instance)!.Invoke(workspace, new object[] { canvas, deviceClick });
-        Require(!settings.IsOpen && !deviceClick.Handled, "Background settings leave device right-clicks to the device menu.");
-        var grouping = (MenuItem)settings.Items[0];
-        foreach (MenuItem item in grouping.Items)
-        {
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
-            Require(item.IsChecked && grouping.Items.Cast<MenuItem>().Count(choice => choice.IsChecked) == 1,
-                "Topology grouping choices apply independently of appearance settings.");
-        }
-        var optionItems = settings.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>())
-            .Where(item => item.Tag is string tag && tag.Contains("=")).ToArray();
-        foreach (var item in optionItems)
-        {
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
-            string[] parts = ((string)item.Tag).Split('=');
-            Require(options[parts[0]] == parts[1] && item.IsChecked, "Topology choice applies and stays checked: " + item.Tag);
-            Require(optionItems.Count(other => ((string)other.Tag).StartsWith(parts[0] + "=") && other.IsChecked) == 1,
-                "Each topology setting has one selected choice.");
-        }
-        var links = settings.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "Links"));
-        var positions = (Dictionary<string, Point>)type.GetField("_topologyPositions", Instance)!.GetValue(workspace)!;
-        string ip = (string)deviceNode.Tag.GetType().GetProperty("IpAddress")!.GetValue(deviceNode.Tag)!;
-        positions[ip] = new Point(100, 100);
-        optionItems.Single(item => Equals(item.Tag, "Font=Segoe UI")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Require(positions.ContainsKey(ip), "Changing font family preserves manually positioned devices.");
-        links.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, links));
-        Require(canvas.Children.OfType<System.Windows.Shapes.Line>().All(line => line.Opacity == 0), "Connections can be hidden.");
-        links.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, links));
-        Require(canvas.Children.OfType<System.Windows.Shapes.Line>().All(line => line.Opacity > 0), "Connections can be restored.");
-        Require(positions.ContainsKey(ip), "Toggling connections preserves manually positioned devices.");
-        reset.Invoke(workspace, new object[] { workspace, new RoutedEventArgs() });
-        int combinations = 0;
-        foreach (string pattern in new[] { "Hierarchy", "Radial" })
-            foreach (string orientation in new[] { "Vertical", "Horizontal" })
-                foreach (string scale in new[] { "75", "100", "125", "150", "200" })
-                    foreach (string size in new[] { "10", "11", "12", "14", "16", "18" })
-                    {
-                        options["Pattern"] = pattern;
-                        options["Orientation"] = orientation;
-                        options["NodeScale"] = scale;
-                        options["FontSize"] = size;
-                        type.GetMethod("RefreshTopology", Instance)!.Invoke(workspace, null);
-                        root.Measure(new Size(1200, 780));
-                        root.Arrange(new Rect(0, 0, 1200, 780));
-                        root.UpdateLayout();
-                        var bounds = canvas.Children.OfType<Border>()
-                            .Select(node => new Rect(Canvas.GetLeft(node), Canvas.GetTop(node), node.Width, node.Height)).ToArray();
-                        for (int i = 0; i < bounds.Length; i++)
-                        {
-                            Require(bounds[i].Left >= 0 && bounds[i].Top >= 0 && bounds[i].Right <= canvas.Width + 0.1 &&
-                                bounds[i].Bottom <= canvas.Height + 0.1, "All topology boxes stay within the canvas.");
-                            for (int j = i + 1; j < bounds.Length; j++)
-                                Require(!bounds[i].IntersectsWith(bounds[j]), "Automatic topology boxes do not overlap: " + pattern + "/" + orientation + "/" + scale + "/" + size + " " + bounds[i] + " and " + bounds[j] + ".");
-                        }
-                        foreach (var node in canvas.Children.OfType<Border>())
-                        {
-                            var content = (StackPanel)node.Child;
-                            Require(content.DesiredSize.Height <= node.Height, "Larger topology fonts fit inside the boxes.");
-                        }
-                        if (scale == "100" && size == "11")
-                            Save(Render(root, 1200, 780), Path.Combine(output, "Topology-" + pattern + "-" + orientation + ".png"));
-                        combinations++;
-                    }
-        foreach (string language in Enum.GetNames(typeof(KillerScan.App).Assembly.GetType("KillerScan.Services.Locale", true)!))
-        {
-            locale(language);
-            foreach (string key in new[] { "Settings", "Pattern", "Orientation", "NodeScale", "Font", "FontSize", "Hierarchy",
-                "Radial", "Vertical", "Horizontal", "Default", "Links", "Reset" })
-                Require(Application.Current.FindResource("Str_Topology_" + key) is string text && text.Length > 0,
-                    language + ": topology setting label resolves.");
-        }
-        locale("EnUS");
-        var surface = new StackPanel { Background = (Brush)Application.Current.FindResource("MenuBackgroundBrush") };
-        var entries = settings.Items.Cast<object>().ToArray();
-        settings.Items.Clear();
-        foreach (UIElement entry in entries) surface.Children.Add(entry);
-        Save(Render(surface, 300, 360), Path.Combine(output, "TopologySettings.png"));
-        surface.Children.Clear();
-        foreach (var entry in entries) settings.Items.Add(entry);
-        options["Font"] = "Consolas";
-        type.GetMethod("RefreshTopology", Instance)!.Invoke(workspace, null);
-        Render(root, 1200, 780);
-        string svg = (string)type.GetMethod("BuildTopologySvg", Instance)!.Invoke(workspace, null)!;
-        Require(svg.Contains("font-family=\"Consolas\"") && svg.Contains("font-size=\"18\""), "Topology SVG export follows the selected fonts.");
-        reset.Invoke(workspace, new object[] { workspace, new RoutedEventArgs() });
-        Require(options["Pattern"] == "Hierarchy" && options["Orientation"] == "Vertical" && options["Font"] == "Default" &&
-            options["FontSize"] == "11" && options["NodeScale"] == "100" && options["Links"] == "On", "Topology settings reset to the original appearance.");
-        Render(root, 1200, 780);
-        Console.WriteLine("PASS: " + combinations + " topology layout/size/font combinations and all menu choices.");
+        var clock = Stopwatch.StartNew();
+        run();
+        Console.WriteLine($"  {name}: {clock.Elapsed.TotalSeconds:0.0}s");
     }
 
-    /// <summary>Turns Film Grain off without saving the choice and requires every tiled grain layer in
-    /// the window to stop drawing, then turns it back on.</summary>
-    private static void CheckFilmGrainOff(FrameworkElement root, string view)
+    // Every theme at the accent the theme menu lands on, then each accent on the themes that offer them. Scan is the
+    // window's primary button, so its fill is the primary style's gradient everywhere but 98SE, which is flat.
+    private static void Themes()
     {
-        var grain = typeof(KillerScan.App).Assembly.GetType("KillerScan.Services.FilmGrain", true)!;
-        var enabled = grain.GetProperty("Enabled", Static)!;
-        var publish = grain.GetMethod("Publish", Static)!;
-        static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+        int states = 0, expected = 0;
+        var scan = (Button)_workspace.FindName("ScanBtn");
+        void Check(Theme theme, string state)
         {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            states++;
+            if (theme == Theme.SE98) CheckClassicCaption();
+            else Require(scan.Background is LinearGradientBrush, state + ": Scan's primary fill uses a gradient.");
+        }
+        foreach (Theme theme in Enum.GetValues(typeof(Theme)))
+        {
+            AppDoors.Theme(_window, theme);
+            Require(ThemeManager.Current == theme, "The theme menu switched to " + theme + ".");
+            expected++;
+            Check(theme, theme + "/" + ThemeManager.AccentChoiceFor(theme));
+            Save(RealAppHost.Capture(_window), theme.ToString());
+            if (!ThemeManager.SupportsAccents(theme)) continue;
+            foreach (Accent accent in Enum.GetValues(typeof(Accent)))
             {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                yield return child;
-                foreach (var descendant in Descendants(child)) yield return descendant;
+                AppDoors.Accent(_window, accent);
+                Require(ThemeManager.Current == theme && ThemeManager.AccentChoiceFor(theme) == accent,
+                    theme + ": the " + accent + " pill applied its accent.");
+                expected++;
+                Check(theme, theme + "/" + accent);
             }
         }
-        // IsVisible is false throughout an offscreen window that is never shown, so walk the
-        // layer's own Visibility and Opacity up to the root instead.
-        bool Drawn(Border border)
+        Require(states == expected && expected > Enum.GetValues(typeof(Theme)).Length, "All " + expected + " theme/accent states were checked (" + states + ").");
+        AppDoors.Theme(_window, Theme.Black);
+        AppDoors.Accent(_window, Accent.Orange);
+        Console.WriteLine($"  {states} theme/accent states.");
+    }
+
+    // Windows 98: an eighteen-pixel caption, 16 by 14 drawn caption buttons, and the gray face under the toolbar.
+    private static void CheckClassicCaption()
+    {
+        var maximize = (Button)_window.FindName("MaximizeBtn");
+        var captionRoot = (Grid)_window.FindName("RootGrid");
+        var captionBox = maximize.TransformToAncestor(captionRoot).TransformBounds(new Rect(maximize.RenderSize));
+        var tools = (FrameworkElement)_window.FindName("TitleToolbarHost");
+        var toolsBox = tools.TransformToAncestor(_window).TransformBounds(new Rect(tools.RenderSize));
+        Require(tools.TransformToAncestor(captionRoot).TransformBounds(new Rect(tools.RenderSize)).Top >= 18,
+            "The scan toolbar sits below the original Windows 98 caption instead of being clipped inside it.");
+        var image = RealAppHost.Capture(_window);
+        var face = MostCommon(image, toolsBox);
+        Require(face == Color.FromRgb(192, 192, 192),
+            "The classic client toolbar uses the Windows 98 gray face, without a black gap: " + face + ".");
+        Require(Math.Abs(captionRoot.RowDefinitions[0].ActualHeight - 18) < 0.1 &&
+            Math.Abs(captionBox.Top - 2) < 0.1 && Math.Abs(captionBox.Bottom - 16) < 0.1 && Math.Abs(captionBox.Width - 16) < 0.1,
+            "Windows 98 has an eighteen-pixel caption with 16 by 14 caption buttons 2px in from its top and bottom: caption "
+                + captionRoot.RowDefinitions[0].ActualHeight + ", button " + captionBox.Top + " to " + captionBox.Bottom + ", width " + captionBox.Width + ".");
+        Require(maximize.Content is FrameworkElement, "98SE caption buttons use the established drawn classic glyphs, not modern font glyphs.");
+        Require(((UIElement)_window.FindName("ClassicMinimizeGlyph")).Visibility == Visibility.Visible &&
+            ((UIElement)_window.FindName("ClassicMaximizeGlyph")).Visibility == Visibility.Visible &&
+            ((UIElement)_window.FindName("ClassicCloseGlyph")).Visibility == Visibility.Visible &&
+            ((UIElement)_window.FindName("MaximizeGlyph")).Visibility == Visibility.Collapsed,
+            "98SE displays its drawn minimize, maximize and close symbols and hides modern glyphs.");
+    }
+
+    // Alt+Shift+G turns Film Grain off; then no tiled grain layer may draw on any scan view. It goes back on after.
+    private static void FilmGrainOff()
+    {
+        bool start = FilmGrain.Enabled;
+        void Press(bool want)
         {
-            for (DependencyObject? node = border; node != null; node = VisualTreeHelper.GetParent(node))
-                if (node is UIElement element && (element.Visibility != Visibility.Visible || element.Opacity <= 0))
-                    return false;
-            return true;
+            AppDoors.Key(_window, Key.G, ModifierKeys.Alt | ModifierKeys.Shift);
+            Require(FilmGrain.Enabled == want, "Alt+Shift+G turned Film Grain " + (want ? "on." : "off."));
         }
-        try
+        if (start) Press(false);
+        foreach (string view in new[] { "scan", "services", "topology" })
         {
-            enabled.SetValue(null, false);
-            publish.Invoke(null, null);
-            Render(root, 1200, 780);
-            var drawn = Descendants(root).OfType<Border>()
+            AppDoors.Tab(_window, view);
+            var drawn = AppDoors.Descendants(_window).OfType<Border>()
                 .Where(border => border.Background is ImageBrush { TileMode: TileMode.Tile } && Drawn(border))
                 .Select(border => string.IsNullOrEmpty(border.Name) ? border.TemplatedParent?.GetType().Name ?? "Border" : border.Name)
                 .ToList();
             Require(drawn.Count == 0, view + ": with Film Grain off no grain layer is drawn (" + string.Join(", ", drawn) + ").");
         }
-        finally
+        Press(true);
+        if (!start) Press(false);
+        AppDoors.Tab(_window, "scan");
+    }
+
+    private static bool Drawn(UIElement element)
+    {
+        if (!element.IsVisible) return false;
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+            if (node is UIElement e && e.Opacity <= 0) return false;
+        return true;
+    }
+
+    private static readonly string[] TopologyKeys = ["Settings", "Pattern", "Orientation", "NodeScale", "Font", "FontSize", "Hierarchy",
+        "Radial", "Ring", "Grid", "Vertical", "VerticalUp", "Horizontal", "HorizontalLeft", "Default", "Links", "LinkStyle", "Straight", "Curved", "Reset",
+        "ByRole", "ByType", "ByIp", "ByVendor"];
+
+    private static void Locales()
+    {
+        var chevron = (Button)_workspace.FindName("ScanMenuButton");
+        foreach (Locale locale in Enum.GetValues(typeof(Locale)))
         {
-            enabled.SetValue(null, true);
-            publish.Invoke(null, null);
+            AppDoors.Language(_window, locale);
+            Require(LocaleManager.Current == locale, "The language menu switched to " + locale + ".");
+            Require(Loc("Str_Btn_Scan") is { Length: > 0 } scan && !scan.StartsWith("Str_"), locale + ": the Scan label resolves.");
+            Require(AutomationProperties.GetName(chevron) == Loc("Str_Btn_ScanMenu"), locale + ": the scan chevron's accessible label follows the language.");
+            foreach (string key in TopologyKeys)
+                Require(Application.Current.TryFindResource("Str_Topology_" + key) is string { Length: > 0 }, locale + ": topology label " + key + " resolves.");
+            if (locale is Locale.UkUA or Locale.NbNO or Locale.PtBR or Locale.SlSI)
+                foreach (double scale in new[] { 1.0, 1.5 })
+                {
+                    AppDoors.AppSize(_window, scale);
+                    Save(RealAppHost.Capture(_window), locale + "-" + scale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                }
+        }
+        AppDoors.AppSize(_window, 1.0);
+        AppDoors.Language(_window, Locale.EnUS);
+    }
+
+    private static void LanguageMenu()
+    {
+        var menu = AppDoors.LanguageMenu(_window);
+        var radios = AppDoors.Descendants(menu).OfType<RadioButton>().ToList();
+        var columns = radios.GroupBy(radio => radio.Parent ?? VisualTreeHelper.GetParent(radio)).ToList();
+        Require(columns.Count == 2 && columns.All(column => column.Count() == 11),
+            "The language menu has two balanced columns of 11: " + string.Join(", ", columns.Select(c => c.Count())) + ".");
+        foreach (string locale in new[] { "UkUA", "NbNO", "PtBR", "SlSI", "SvSE", "KoKR" })
+            Require(radios.Any(radio => Equals(radio.Tag, locale)), locale + ": the language is selectable in the menu.");
+        Require(radios.Count(radio => radio.IsChecked == true) == 1 && Equals(radios.Single(r => r.IsChecked == true).Tag, LocaleManager.Current.ToString()),
+            "The language menu marks exactly the current language.");
+        Save(RealAppHost.Capture(menu), "LanguageMenu");
+        AppDoors.Close(menu);
+    }
+
+    // The service card on the services view: its default tiles, what each one does for the service under it, and the
+    // selection a right-press keeps or replaces. Demo scans are random, so Scan re-rolls until a web service, SSH and
+    // DNS all show; Remote Desktop is checked when the roll has one.
+    private static void Services()
+    {
+        AppDoors.Tab(_window, "services");
+        var grid = (DataGrid)_workspace.FindName("ServicesGrid");
+        var scan = (Button)_workspace.FindName("ScanBtn");
+        object? web = null, ssh = null, dns = null;
+        for (int roll = 0; roll < 15 && (web == null || ssh == null || dns == null); roll++)
+        {
+            if (roll > 0) { AppDoors.Click(scan); RealAppHost.Pump(400); }
+            var rows = grid.Items.Cast<object>().ToList();
+            web = rows.FirstOrDefault(row => Value(row, "WebAddress") != null);
+            ssh = rows.FirstOrDefault(row => Port(row) == 22);
+            dns = rows.FirstOrDefault(row => Port(row) == 53);
+        }
+        Require(web != null && ssh != null && dns != null, "A demo scan shows a web service, SSH and DNS.");
+        object? rdp = grid.Items.Cast<object>().FirstOrDefault(row => Port(row) == 3389);
+        if (rdp == null) Console.WriteLine("  (this roll has no Remote Desktop service; its tile check is skipped)");
+        var raised = new List<ScanDeviceActionEventArgs>();
+        using (AppDoors.CatchDeviceActions(_workspace, raised))
+        {
+            AppDoors.RightPress(grid, dns!);
+            Require(grid.SelectedItems.Count == 1 && ReferenceEquals(grid.SelectedItem, dns),
+                "Right-pressing the DNS service selects it: " + grid.SelectedItems.Count + " selected, cells in logical tree "
+                + AppDoors.Descendants((DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(dns)).OfType<DataGridCell>().Count()
+                + ", container of row " + (ItemsControl.ContainerFromElement(grid, (DataGridRow)grid.ItemContainerGenerator.ContainerFromItem(dns)) != null)
+                + ", selection mode " + grid.SelectionMode + "/" + grid.SelectionUnit + ".");
+            var card = OpenCard();
+            var shown = VisibleTiles(card);
+            Require(shown.Keys.OrderBy(id => id).SequenceEqual(new[] { "Browser", "CopyEndpoint", "CopyHost", "CopyIp", "CopyPort",
+                "Export", "Rdp", "SelectAll", "Ssh" }.OrderBy(id => id)),
+                "The service card shows its default tiles (SSH as and Copy service name start in the drawer): " + string.Join(", ", shown.Keys) + ".");
+            Require(new[] { "Browser", "Ssh", "Rdp" }.All(id => !shown[id].IsEnabled), "DNS services dim the web, SSH and RDP tiles.");
+            AppDoors.Close(card);
+            Require(grid.SelectedItems.Count == 1 && ReferenceEquals(grid.SelectedItem, dns), "Right-clicking the DNS service selects only it: " + grid.SelectedItems.Count + " selected, "
+                + string.Join(", ", grid.SelectedItems.Cast<object>().Select(r => Ip(r) + ":" + Port(r))) + ", wanted " + Ip(dns!) + ":53, "
+                + (grid.Items.Contains(dns!) ? "still listed" : "no longer listed") + ".");
+            Require(CopyText("CopyEndpoint") == ScanWorkspace.ServiceEndpoint(Ip(dns!), 53) && CopyText("CopyService") == (string)Value(dns!, "Service")!
+                    && CopyText("CopyPort") == "53",
+                "Copy actions use the selected service endpoint: '" + CopyText("CopyEndpoint") + "', '" + CopyText("CopyService") + "', '"
+                    + CopyText("CopyPort") + "'.");
+
+            AppDoors.AddToSelection(grid, grid.Items.IndexOf(web!));
+            AppDoors.RightPress(grid, web!);
+            Require(grid.SelectedItems.Count == 2 && ReferenceEquals(grid.CurrentItem, web), "Right-click keeps a selected group and targets the clicked service.");
+            Require(CopyText("CopyEndpoint").Split(new[] { Environment.NewLine }, StringSplitOptions.None).Length == 2, "Copy endpoint includes all selected services.");
+            AppDoors.RightPress(grid, ssh!);
+            Require(grid.SelectedItems.Count == 1 && ReferenceEquals(grid.CurrentItem, ssh), "Right-clicking a different service replaces the selection.");
+
+            if (grid.Items.Cast<object>().FirstOrDefault(row => string.IsNullOrWhiteSpace(Value(row, "Hostname") as string)) is { } unnamed)
+            {
+                AppDoors.RightPress(grid, unnamed);
+                card = OpenCard();
+                Require(!VisibleTiles(card)["CopyHost"].IsEnabled && CopyText("CopyHost") == "", "Copy hostname never substitutes a MAC address.");
+                AppDoors.Close(card);
+            }
+
+            var connections = new List<(object Row, string Action)> { (web!, "Browser"), (ssh!, "Ssh") };
+            if (rdp != null) connections.Add((rdp, "Rdp"));
+            foreach (var (row, action) in connections)
+            {
+                AppDoors.RightPress(grid, row);
+                card = OpenCard();
+                var tile = VisibleTiles(card)[action];
+                Require(tile.IsEnabled, action + " is live on a port " + Port(row) + " service.");
+                raised.Clear();
+                AppDoors.Click(tile);
+                Require(raised.Count == 1 && raised[0].Device.IpAddress == Ip(row) && raised[0].Action == action && raised[0].ServicePort == Port(row),
+                    action + " carries the selected service's host and port.");
+                if (card.IsOpen) AppDoors.Close(card);
+            }
+
+            AppDoors.RightPress(grid, dns!);
+            raised.Clear();
+            AppDoors.Key(_window, Key.Enter);
+            Require(raised.Count == 0, "Enter on a DNS service opens nothing, not an unrelated service or a stale device.");
+            AppDoors.RightPress(grid, web!);
+            AppDoors.Key(_window, Key.Enter);
+            Require(raised.Count == 1 && raised[0].Action == "Browser" && raised[0].ServicePort == Port(web!), "Enter opens the selected web service on its port.");
+
+            var https = ScanWorkspace.ServiceBrowserUri("192.0.2.40", 8443)!;
+            var ipv6 = ScanWorkspace.ServiceBrowserUri("2001:db8::40", 8080)!;
+            Require(https.Scheme == "https" && https.Port == 8443 && ipv6.Scheme == "http" && ipv6.Port == 8080,
+                "Web service URLs preserve HTTP/HTTPS, alternate ports and IPv6 addresses.");
+            Require(ScanWorkspace.ServiceEndpoint("2001:db8::40", 3389) == "[2001:db8::40]:3389", "IPv6 service endpoints are unambiguous.");
+
+            AppDoors.ClearSelection(grid);
+            card = OpenCard();
+            Require(VisibleTiles(card).Where(pair => pair.Key.StartsWith("Copy", StringComparison.Ordinal)).All(pair => !pair.Value.IsEnabled),
+                "An empty selection cannot copy a stale service.");
+            AppDoors.Close(card);
+
+            AppDoors.RightPress(grid, web!);
+            card = OpenCard();
+            Save(RealAppHost.Capture(card), "ServiceMenu");
+            AppDoors.Close(card);
         }
     }
 
-    private static BitmapSource Render(FrameworkElement element, int width, int height)
+    // The device card from the Menu key: nothing live with no device, the device's name and live tiles with one, the
+    // Copy flyout's rows and shortcuts, a name and a type set by hand bringing their clear tiles, Ping raising Ping, and
+    // a selection counted in the title.
+    private static void Devices()
     {
-        element.Measure(new Size(width, height));
-        element.Arrange(new Rect(0, 0, width, height));
-        element.UpdateLayout();
-        var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        image.Render(element);
-        var pixels = new byte[width * height * 4];
-        image.CopyPixels(pixels, width * 4, 0);
-        int painted = 0;
-        for (int i = 0; i < pixels.Length; i += 4)
-            if (pixels[i + 3] > 0 && (pixels[i] > 0 || pixels[i + 1] > 0 || pixels[i + 2] > 0)) painted++;
-        Require(painted > width * height / 100, "Rendered content must contain visible colored pixels.");
-        return image;
+        AppDoors.Tab(_window, "scan");
+        var grid = (DataGrid)_workspace.FindName("ResultsGrid");
+        var devices = grid.Items.OfType<NetworkDevice>().ToList();
+        int namedAt = devices.FindIndex(d => !string.IsNullOrWhiteSpace(d.Hostname) && !string.IsNullOrWhiteSpace(d.MacAddress));
+        Require(namedAt >= 0, "The demo scan has a device with a name and a MAC address.");
+        var named = devices[namedAt];
+        string[] keyed = ["Browser", "Ping", "Diagnose", "Watch", "Rdp", "Ssh", "SshAs", "Rename", "Trust", "WhyType"];
+        string[] live = [.. keyed, "Copy"];
+        var raised = new List<ScanDeviceActionEventArgs>();
+        using (AppDoors.CatchDeviceActions(_workspace, raised))
+        {
+            AppDoors.Focus(grid);
+            AppDoors.ClearSelection(grid);
+            var card = OpenCard();
+            var tiles = VisibleTiles(card);
+            Require(keyed.All(id => tiles.TryGetValue(id, out var b) && !string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(b))),
+                "The device card has a tile with its shortcut for every device action: " + string.Join(", ", tiles.Keys) + ".");
+            Require(!tiles.Keys.Any(id => id is "CopyIp" or "CopyMac" or "CopyHost") && tiles.ContainsKey("Copy"),
+                "Copying lives on one Copy tile, not three: " + string.Join(", ", tiles.Keys) + ".");
+            Require(live.All(id => !tiles[id].IsEnabled), "With no device selected, no device tile is live.");
+            Require(!tiles.ContainsKey("ClearName") && !tiles.ContainsKey("ClearOverride"), "With no device selected, the clear tiles are not on the card.");
+            AppDoors.Close(card);
+
+            AppDoors.SelectRow(grid, namedAt);
+            card = AppDoors.MenuKey(_window, grid);
+            tiles = VisibleTiles(card);
+            Require(HeaderText(card) == named.Hostname && live.All(id => tiles[id].IsEnabled),
+                "The card is titled with the device's name and its tiles are live: '" + HeaderText(card) + "', dead: "
+                + string.Join(", ", live.Where(id => !tiles[id].IsEnabled)));
+            Require(!tiles.ContainsKey("ClearName") && !tiles.ContainsKey("ClearOverride"), "A device with no hand-set name or type has no clear tiles.");
+            Require(CopyGestures(tiles["Copy"]).SequenceEqual(new[] { "Ctrl+C", "Ctrl+Shift+C", "Ctrl+Alt+C" }),
+                "The Copy tile offers the IP address, MAC address and hostname with their shortcuts.");
+            var trust = AppDoors.CardTiles(card).First(t => t.Tile.Id == "Trust").Tile;
+            string Light() => ((System.Windows.Media.SolidColorBrush)trust.GlyphColor!).Color.ToString();
+            bool approved = trust.Checked == true;
+            Require(Light() == (approved ? "#FF3FA95F" : "#FFFFD600"), "The Approved tile's dot is yellow until approval and green after: " + Light() + ".");
+            AppDoors.Close(card);
+            foreach (var (scale, suffix) in new[] { (1.0, ""), (1.25, "-125"), (1.1, "-110") })
+            {
+                AppDoors.AppSize(_window, scale);
+                card = AppDoors.MenuKey(_window, grid);
+                Save(RealAppHost.Capture(card), "DeviceCard" + suffix);
+                AppDoors.Click(VisibleTiles(card)["Copy"]);
+                var copy = AppDoors.OpenMenus().LastOrDefault(menu => !ReferenceEquals(menu, card))
+                    ?? throw new InvalidOperationException("The Copy tile opened no card.");
+                Save(RealAppHost.Capture(copy), "DeviceCardCopy" + suffix);
+                foreach (var open in AppDoors.OpenMenus().Reverse().ToList()) AppDoors.Close(open);
+            }
+            AppDoors.AppSize(_window, 1.0);
+
+            int bareAt = devices.FindIndex(d => string.IsNullOrWhiteSpace(d.Hostname) && !string.IsNullOrWhiteSpace(d.MacAddress));
+            if (bareAt >= 0)
+            {
+                AppDoors.SelectRow(grid, bareAt);
+                card = AppDoors.MenuKey(_window, grid);
+                Require(CopyGestures(VisibleTiles(card)["Copy"]).SequenceEqual(new[] { "Ctrl+C", "Ctrl+Shift+C" }),
+                    "A device with no hostname offers its IP and MAC addresses to copy, and its hostname tile is dimmed.");
+                AppDoors.Close(card);
+            }
+
+            // A name typed into F2's dialog, and a type picked from the Set Device Type flyout, each bring a clear tile.
+            AppDoors.SelectRow(grid, namedAt);
+            AppDoors.Focus(grid);
+            AppDoors.Dialog<InputDialog>(() => AppDoors.Key(_window, Key.F2), dialog =>
+            {
+                var box = (TextBox)dialog.FindName("ValueBox");
+                ((IValueProvider)UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Value)).SetValue("release-ui-name");
+                AppDoors.Click((Button)dialog.FindName("OkButton"));
+            });
+            card = AppDoors.MenuKey(_window, grid);
+            AppDoors.Click(VisibleTiles(card)["SetType"]);
+            var types = AppDoors.OpenMenus().LastOrDefault(menu => !ReferenceEquals(menu, card))
+                ?? throw new InvalidOperationException("Set Device Type opened no card.");
+            var typeTiles = AppDoors.CardTiles(types).ToList();
+            Require(typeTiles.Count == 21 && typeTiles.Max(t => Grid.GetRow(t.Button)) == 6,
+                "Set Device Type is 21 tiles, seven rows of three: " + typeTiles.Count + ".");
+            Save(RealAppHost.Capture(types), "DeviceCardTypes");
+            AppDoors.Click(typeTiles.First(t => t.Tile.Id == "TypePrinter").Button);
+            foreach (var open in AppDoors.OpenMenus().Reverse().ToList()) AppDoors.Close(open);
+            card = AppDoors.MenuKey(_window, grid);
+            tiles = VisibleTiles(card);
+            Require(tiles.TryGetValue("ClearName", out var clearName) && clearName.IsEnabled && tiles.TryGetValue("ClearOverride", out var clearType) && clearType.IsEnabled,
+                "A hand-set name and type each bring their clear tile, live: " + string.Join(", ", tiles.Keys) + ".");
+            AppDoors.Click(tiles["ClearName"]);
+            if (card.IsOpen) AppDoors.Close(card);
+            card = AppDoors.MenuKey(_window, grid);
+            AppDoors.Click(VisibleTiles(card)["ClearOverride"]);
+            if (card.IsOpen) AppDoors.Close(card);
+            card = AppDoors.MenuKey(_window, grid);
+            tiles = VisibleTiles(card);
+            Require(!tiles.ContainsKey("ClearName") && !tiles.ContainsKey("ClearOverride"), "Clearing the name and type takes their tiles off the card.");
+
+            raised.Clear();
+            AppDoors.Click(tiles["Ping"]);
+            Require(raised.Count == 1 && ReferenceEquals(raised[0].Device, named) && raised[0].Action == "Ping", "The Ping tile runs Ping on the selected device.");
+            if (card.IsOpen) AppDoors.Close(card);
+
+            AppDoors.AddToSelection(grid, namedAt == 0 ? 1 : 0);
+            card = AppDoors.MenuKey(_window, grid);
+            Require(HeaderText(card) == string.Format(Loc("Str_Card_Devices"), 2), "A multiple selection is counted in the card's title: '" + HeaderText(card) + "'.");
+            AppDoors.Close(card);
+        }
+        Console.WriteLine("  device card header, shortcuts, enabled state, clear tiles and actions.");
     }
 
-    private static void Save(BitmapSource image, string path)
+    private static void Topology()
     {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(image));
-        using (var stream = File.Create(path)) encoder.Save(stream);
+        AppDoors.Tab(_window, "topology");
+        Save(RealAppHost.Capture(_window), "Topology");
+        var canvas = (Canvas)_workspace.FindName("TopologyCanvas");
+        Require(canvas.Width > 0 && canvas.Height > 0 && canvas.Children.Count > 0, "Topology has arranged device content.");
+        string svg = (string)typeof(ScanWorkspace).GetMethod("BuildTopologySvg", Any)!.Invoke(_workspace, null)!;
+        Require(svg.Contains("<svg") && svg.Contains("</svg>"), "Topology export contains the full SVG drawing.");
+        File.WriteAllText(Path.Combine(_output, "topology.html"), svg);
+        var format = typeof(ScanWorkspace).GetNestedType("SnapshotFormat", BindingFlags.NonPublic)!;
+        foreach (string kind in new[] { "PngTransparent", "Jpeg" })
+        {
+            string path = Path.Combine(_output, "Topology-export." + (kind == "Jpeg" ? "jpg" : "png"));
+            typeof(ScanWorkspace).GetMethod("WriteTopologyRaster", Any)!.Invoke(_workspace, new object[] { path, Enum.Parse(format, kind) });
+            using var stream = File.OpenRead(path);
+            var image = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            Require(image.PixelWidth == (int)Math.Ceiling(canvas.Width) && image.PixelHeight == (int)Math.Ceiling(canvas.Height),
+                kind + ": the export covers the entire topology canvas.");
+        }
+        var node = canvas.Children.OfType<TopologyNode>().First(n => n.Tag is NetworkDevice);
+        AppDoors.Focus(node);
+        Require(AppDoors.Key(_window, Key.Space) && node.Selected, "Space selects the focused topology card.");
+        Require(ReferenceEquals(node.StripBrush, Application.Current.FindResource("PrimaryBrush")), "A selected topology card's bottom strip is the accent.");
+        Save(RealAppHost.Capture(_window), "TopologySelected");
+        AppDoors.Tab(_window, "scan");
     }
+
+    // Shows the services or devices card for the selection, as the Menu key does where focus already is.
+    private static ContextMenu OpenCard()
+    {
+        Require(AppDoors.Key(_window, Key.Apps), "The Menu key opened the card.");
+        return AppDoors.OpenMenus().LastOrDefault() ?? throw new InvalidOperationException("The Menu key opened no card.");
+    }
+
+    private static Dictionary<string, Button> VisibleTiles(ContextMenu card) =>
+        AppDoors.CardTiles(card).Where(t => t.Button.IsVisible && t.Tile.Id is { Length: > 0 })
+            .GroupBy(t => t.Tile.Id!).ToDictionary(g => g.Key, g => g.First().Button);
+
+    // The Copy flyout's live tiles, by shortcut; the service addresses are its list above them.
+    private static string[] CopyGestures(Button copy) =>
+        CardMenuTestHelpers.FlyoutTiles(copy).Where(tile => tile.Enabled).Select(tile => tile.Keys ?? "").ToArray();
+
+    /// <summary>The title on a tile card's header (ScanCards.Header: the first TextBlock in the header slot after its icon).</summary>
+    private static string HeaderText(ContextMenu menu)
+    {
+        if (menu.Items.Count == 0 || menu.Items[0] is not MenuItem head || head.Header is not DependencyObject root) return "";
+        var pending = new Stack<object>(); pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (current is TextBlock text && text.FontFamily?.Source != "Segoe MDL2 Assets") return text.Text;
+            if (current is DependencyObject d and not TextBlock)
+                foreach (var child in LogicalTreeHelper.GetChildren(d).Cast<object>().Reverse()) pending.Push(child);
+        }
+        return "";
+    }
+
+    // Read only: the text a copy tile would put on the clipboard, so the run never touches it.
+    private static string CopyText(string action) =>
+        (string)typeof(ScanWorkspace).GetMethod("ServiceCopyText", Any)!.Invoke(_workspace, new object[] { action })!;
+
+    private static object? Value(object row, string property) => row.GetType().GetProperty(property, Any)!.GetValue(row);
+    private static int Port(object row) => (int)Value(row, "Port")!;
+    private static string Ip(object row) => (string)Value(row, "IpAddress")!;
+
+    private static void CaptureSettings(string name, Button chevron)
+    {
+        Save(RealAppHost.Capture(_window), name);
+        var bounds = chevron.TransformToAncestor(_window).TransformBounds(new Rect(chevron.RenderSize));
+        Require(bounds.Width > 0 && bounds.Left >= 0 && bounds.Right <= _window.ActualWidth,
+            name + ": the complete scan settings button remains inside the window.");
+        var card = ScanOptionsUiChecks.OpenScanCard(chevron);
+        Save(RealAppHost.Capture(card), name + "-scan-card");
+        AppDoors.Close(card);
+        var menu = ScanOptionsUiChecks.OpenRealSettings(chevron);
+        Save(RealAppHost.Capture(menu), name + "-menu");
+        AppDoors.Close(menu);
+    }
+
+    // The most common color in a box of the window's picture (DIPs scaled to the picture's pixels).
+    private static Color MostCommon(BitmapSource image, Rect box)
+    {
+        double scale = image.PixelWidth / _window.ActualWidth;
+        int x = Math.Max(0, (int)(box.Left * scale)), y = Math.Max(0, (int)(box.Top * scale));
+        int w = Math.Min(image.PixelWidth - x, (int)(box.Width * scale)), h = Math.Min(image.PixelHeight - y, (int)(box.Height * scale));
+        Require(w > 0 && h > 0, "The toolbar has an area on the picture.");
+        var pixels = new int[w * h];
+        image.CopyPixels(new Int32Rect(x, y, w, h), pixels, w * 4, 0);
+        int top = pixels.GroupBy(p => p).OrderByDescending(g => g.Count()).First().Key;
+        return Color.FromRgb((byte)(top >> 16), (byte)(top >> 8), (byte)top);
+    }
+
+    private static string Loc(string key) => Application.Current.TryFindResource(key) as string ?? key;
+
+    private static void Save(BitmapSource image, string name) => RealAppHost.Save(image, _output, name);
 
     private static void Require(bool condition, string message)
     {

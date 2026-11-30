@@ -31,19 +31,30 @@ internal static partial class HistoryUiTests
         var app = Application.Current;
         var menus = new Dictionary<string, ContextMenu>();
         var history = new HistoryWorkspace();
-        menus.Add("History", ((DataGrid)history.FindName("HistoryChangesGrid")).ContextMenu);
+        var historyGrid = (DataGrid)history.FindName("HistoryChangesGrid");
+        // Tile cards are built as they open; build each the way its right-click does.
+        history.PrepareHistoryCard(historyGrid.ContextMenu, historyGrid);
+        menus.Add("History", historyGrid.ContextMenu);
         var terminal = (FrameworkElement)Activator.CreateInstance(assembly.GetType("KillerScan.Terminal.TerminalControl", true)!)!;
+        // The terminal card is filled as it opens; fill it the way the Menu key does.
+        Call(terminal, "FillContextMenu");
         menus.Add("Terminal", terminal.ContextMenu);
         var watch = (FrameworkElement)Activator.CreateInstance(assembly.GetType("KillerScan.Controls.NetworkToolsWindow", true)!,
             Instance, null, new object[] { "", 1.0 }, null)!;
         menus.Add("KeepAlive", ((FrameworkElement)((DataTemplate)watch.FindResource("WatchCardTemplate")).LoadContent()).ContextMenu);
         var scan = (ScanWorkspace)Field(window, "_scanWorkspace")!;
         var topology = ((Button)scan.FindName("TopologyOrderButton")).ContextMenu;
-        if (topology.Items.Count == 1) Call(scan, "LoadTopologySettings");
-        Require(topology.Items.OfType<MenuItem>().Count() >= 10, "Topology includes its Loaded-built settings, zoom and export groups.");
+        // The XAML card is empty until Loaded fills it; the offscreen host never loads it.
+        if (topology.Items.Count == 0) Call(scan, "LoadTopologySettings");
+        Require(CardMenuTestHelpers.TileIds(topology).Length >= 14
+                && new[] { "Png", "Jpeg", "Svg" }.All(id => CardMenuTestHelpers.Tile(topology, id) != null),
+            "Topology includes its Loaded-built settings tiles and the PNG, JPG and HTML export tiles.");
         menus.Add("Topology", topology);
+        scan.PrepareDeviceContextMenu();
         menus.Add("Devices", ((DataGrid)scan.FindName("ResultsGrid")).ContextMenu);
+        scan.PrepareServiceCard();
         menus.Add("Services", ((DataGrid)scan.FindName("ServicesGrid")).ContextMenu);
+        scan.PrepareExportCard("devices");
         menus.Add("Export", ((Button)scan.FindName("ExportButton")).ContextMenu);
 
         // Load the actual Sort menu without navigating user directories; its styles are the family Controls.xaml.
@@ -111,7 +122,16 @@ internal static partial class HistoryUiTests
                 surface.Children.Add(row);
             }
             Render(surface, 440, Math.Max(60, rows.Length * 34));
-            foreach (var item in rows.OfType<MenuItem>())
+            // A card's header, quick strip and chip rows are CardSlots with no icon of their own;
+            // their quick buttons carry the glyphs, and each must exist in the icon font.
+            foreach (var button in CardMenuTestHelpers.CardButtons(rows)
+                .OfType<Button>().Where(button => ReferenceEquals(button.Style, app.TryFindResource("CardQuickButton"))))
+            {
+                string glyph = (string)button.Content;
+                int codepoint = char.ConvertToUtf32(glyph, 0);
+                Require(font.CharacterToGlyphMap.ContainsKey(codepoint), name + "/" + button.Tag + "/" + theme + " quick button glyph exists: U+" + codepoint.ToString("X4"));
+            }
+            foreach (var item in rows.OfType<MenuItem>().Where(item => !CardMenuTestHelpers.IsCardSlot(item)))
             {
                 string label = name + "/" + item.Header + "/" + theme;
                 Require(item.Icon is FrameworkElement, label + " has an icon.");

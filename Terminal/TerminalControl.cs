@@ -117,7 +117,13 @@ namespace KillerScan.Terminal
             LoadFontPreference();
             LoadFont();
             Loaded += (_, _) => Focus();
+            // The palette is read once, so the screen follows every theme change itself: a switch made anywhere but
+            // the Theme menu left it in the old theme's colors, Dark's gray under 98SE's black tab.
+            Loaded += (_, _) => { Services.ThemeManager.ThemeChanged -= OnThemeChanged; Services.ThemeManager.ThemeChanged += OnThemeChanged; RefreshTheme(); };
+            Unloaded += (_, _) => Services.ThemeManager.ThemeChanged -= OnThemeChanged;
         }
+
+        private void OnThemeChanged() => Dispatcher.BeginInvoke(new Action(RefreshTheme), DispatcherPriority.Render);
 
         public double WidthForColumns(int cols) => LeftInset + cols * _cellW;
 
@@ -269,6 +275,7 @@ namespace KillerScan.Terminal
         private void Drain(bool complete = false)
         {
             int previousHistory = _buf.ScrollbackCount;
+            long previousTrimmed = _buf.TrimmedLines;
             int budget = complete ? int.MaxValue : 262144;
             while (budget > 0)
             {
@@ -283,8 +290,33 @@ namespace KillerScan.Terminal
                 _parser.Feed(chunk, chunk.Length);
                 budget -= chunk.Length;
             }
-            if (_scroll > 0) _scroll += _buf.ScrollbackCount - previousHistory;
+            FollowHistory(previousHistory, previousTrimmed);
             if (_buf.Version != _drawnVersion) InvalidateVisual();
+        }
+
+        /// <summary>
+        /// The scroll offset that keeps a scrolled-back view on the same line after output or a resize. The line's index
+        /// drops by the lines trimmed off the top, so the offset grows by the net change plus the trim. A view whose line
+        /// was trimmed away rests at the oldest line left; a live view (0) stays live.
+        /// </summary>
+        internal static int Rebase(int scroll, int countBefore, long trimmedBefore, TerminalBuffer buf)
+        {
+            if (scroll <= 0) return 0;
+            long moved = (long)scroll + buf.ScrollbackCount - countBefore + (buf.TrimmedLines - trimmedBefore);
+            return (int)Math.Max(0, Math.Min(buf.ScrollbackCount, moved));
+        }
+
+        /// <summary>A buffer line index after <paramref name="trimmed"/> lines left the top, never above the first line.</summary>
+        internal static int ShiftLine(int line, long trimmed) => (int)Math.Max(0, line - trimmed);
+
+        // Moves the scroll offset and the selection with the text they point at after the buffer changed.
+        private void FollowHistory(int countBefore, long trimmedBefore)
+        {
+            _scroll = Rebase(_scroll, countBefore, trimmedBefore, _buf);
+            long trimmed = _buf.TrimmedLines - trimmedBefore;
+            if (trimmed <= 0) return;
+            _selAnchorLine = ShiftLine(_selAnchorLine, trimmed);
+            _selHeadLine = ShiftLine(_selHeadLine, trimmed);
         }
 
         /// <summary>
@@ -397,8 +429,9 @@ namespace KillerScan.Terminal
             if (cols != _buf.Cols || rows != _buf.Rows)
             {
                 int previousHistory = _buf.ScrollbackCount;
+                long previousTrimmed = _buf.TrimmedLines;
                 _buf.Resize(cols, rows);
-                if (_scroll > 0) _scroll += _buf.ScrollbackCount - previousHistory;
+                FollowHistory(previousHistory, previousTrimmed);
                 _pty?.Resize((short)cols, (short)rows);
                 InvalidateVisual();
             }
@@ -411,9 +444,15 @@ namespace KillerScan.Terminal
             _drawnVersion = _buf.Version;
 
             var rect = new Rect(0, 0, ActualWidth, ActualHeight);
-            var bg = new SolidColorBrush(_palette.Background);
-            bg.Freeze();
-            dc.DrawRectangle(bg, null, rect);
+            // Trash Polka: the screen leaves its fill off so the shell pane's pinned ink under it (MainWindow.xaml
+            // DevicesPane) shows in every blank cell, as KillerShell's terminal does. Its palette background is the pane's
+            // own color there, so cell backgrounds and the cursor hole still match.
+            if (!ShowsInk())
+            {
+                var bg = new SolidColorBrush(_palette.Background);
+                bg.Freeze();
+                dc.DrawRectangle(bg, null, rect);
+            }
 
             if (TryFindResource("GrainTileBrush") is Brush grain)
             {
@@ -446,6 +485,14 @@ namespace KillerScan.Terminal
             if (_palette.Scanlines) DrawScanlines(dc);
         }
 
+        /// <summary>True when the default screen sits on Trash Polka ink. The LCD skin keeps its own phosphor black,
+        /// and high contrast keeps the plain fill, as ThemeMotif itself does.</summary>
+        private bool ShowsInk()
+        {
+            if (_palette.Skin != TerminalSkin.Default || TryFindResource("ThemeMotif") is not true || SystemParameters.HighContrast) return false;
+            return !KillerFamily.Accessibility.HighContrastResources.GetIsActive(this);
+        }
+
         private void DrawBackgrounds(DrawingContext dc, Cell[] line, double y)
         {
             int c = 0;
@@ -475,8 +522,7 @@ namespace KillerScan.Terminal
             if ((cell.Flags & CellFlags.Hidden) != 0) return CellBg(cell);
             bool inv = (cell.Flags & CellFlags.Inverse) != 0;
             var fg = _palette.Resolve(inv ? cell.Bg : cell.Fg, inv);
-
-            return _palette.Readable(fg, CellBg(cell));
+            return _palette.Readable(fg, CellBg(cell), cell.Ch);
         }
 
         private void DrawGlyphs(DrawingContext dc, Cell[] line, double y)
@@ -820,6 +866,7 @@ namespace KillerScan.Terminal
         {
             if (!ctrl && !alt && (key == Key.Apps && !shift || key == Key.F10 && shift))
             {
+                FillContextMenu();
                 ContextMenu.PlacementTarget = this;
                 ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
                 ContextMenu.IsOpen = true;

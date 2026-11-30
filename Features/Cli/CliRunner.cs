@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -141,7 +142,8 @@ namespace KillerScan.Features.Cli
             "/vendor-filter", "--vendor-filter", "/ports", "--ports", "/limit", "--limit",
             "/timeout", "--timeout", "/theme", "--theme", "/count", "--count",
             "/interval", "--interval", "/max-hops", "--max-hops", "/location", "--location", "/skip", "--skip",
-            "/adapter", "--adapter"
+            "/max-seconds", "--max-seconds",
+            "/adapter", "--adapter", "/log", "--log"
         ];
 
         /// <summary>
@@ -224,9 +226,10 @@ namespace KillerScan.Features.Cli
             IReadOnlyList<NetworkDevice> devices, bool quick, TextWriter err, bool quiet, bool keyed, ScanOptions? scanOptions = null,
             string adapter = "", ScanNetwork? network = null)
         {
-            // A quick scan checks no ports, so it never becomes the baseline for a full one.
+            // A quick scan never probes a host, so it runs none of the probe checks and never
+            // becomes the baseline for a full one that skips only some of them.
             var options = scanOptions ?? new ScanOptions();
-            if (quick) options = options.Without("ports,http,tls,ssh");
+            if (quick) options = options.Without("ports,http,tls,ssh,snmp,netbios");
             var history = location.History;
             if (!history.Record(caption, targets, devices, ScanCompletion.Complete, options, deep: false, adapter, network).Saved)
                 err.WriteLine(PaintErr("Warning: the scan could not be saved to history - " + Flatten(history.SaveError), AnsiBad));
@@ -250,7 +253,7 @@ namespace KillerScan.Features.Cli
 
         private static readonly string[] FlagOptions =
         [
-            "/terminal-progress",
+            "/terminal-progress", "/compare", "--compare",
             "/quick", "--quick", "/full", "--full", "/quiet", "--quiet",
             "/progress", "--progress", "/descending", "--descending", "/desc", "--desc",
             "/no-header", "--no-header", "/fail-empty", "--fail-empty", "/demo", "--demo",
@@ -260,7 +263,7 @@ namespace KillerScan.Features.Cli
         private static readonly string[] HtmlThemes =
         [
             "dark", "light", "black", "98se", "blood", "greed", "cyanotic", "ectoplasm",
-            "decay", "malaise", "sepulchre", "delirium", "mourning"
+            "decay", "malaise", "sepulchre", "delirium", "mourning", "trashpolka"
         ];
 
         /// <summary>
@@ -279,11 +282,11 @@ namespace KillerScan.Features.Cli
             exitCode = 0;
             if (args is null || args.Length == 0) return false;
             args = KillerFamily.CommandLine.CommandLineEntry.GetArguments(args,
-                ["scan", "probe", "network", "locations", "vendor", "ping", "trace", "diagnose", "watch", "speedtest", "version"], "--") ?? args;
+                ["scan", "probe", "network", "locations", "history", "vendor", "ping", "trace", "diagnose", "watch", "speedtest", "version"], "--") ?? args;
             string? command = args.FirstOrDefault(a => IsHelp(a) || IsVersion(a) ||
                 Eq(a, "/scan") || Eq(a, "--scan") || Eq(a, "/probe") || Eq(a, "--probe") ||
                 Eq(a, "/network") || Eq(a, "--network") || Eq(a, "/locations") || Eq(a, "--locations") ||
-                Eq(a, "/vendor") || Eq(a, "--vendor") ||
+                Eq(a, "/vendor") || Eq(a, "--vendor") || Eq(a, "/history") || Eq(a, "--history") ||
                 Eq(a, "/ping") || Eq(a, "--ping") || Eq(a, "/trace") || Eq(a, "--trace") ||
                 Eq(a, "/diagnose") || Eq(a, "--diagnose") || Eq(a, "/watch") || Eq(a, "--watch") ||
                 Eq(a, "/speedtest") || Eq(a, "--speedtest"));
@@ -303,9 +306,27 @@ namespace KillerScan.Features.Cli
             if (IsHelp(command)) { @out.WriteLine(HelpText()); return true; }
             if (IsVersion(command)) { @out.WriteLine(AppInfo.Version); return true; }
 
+            // Disposed after the catch below, so an error that escapes a command still reaches the log.
+            LogWriter? log = null;
             try
             {
                 var (positionals, options, parseError) = ParseArgs(args, command);
+                // Read straight from args too, so a usage error still lands in the log.
+                int logAt = Array.FindLastIndex(args, a => Eq(a, "/log") || Eq(a, "--log"));
+                string? logPath = Value(options, "/log", "--log")
+                    ?? (logAt >= 0 && logAt + 1 < args.Length ? args[logAt + 1] : null);
+                options.Remove("/log"); options.Remove("--log");
+                // "/log /json" names no file: the next option is not a path.
+                if (logPath != null && (logPath.StartsWith("/", StringComparison.Ordinal) || logPath.StartsWith("--", StringComparison.Ordinal)))
+                {
+                    parseError ??= "/log needs a file path.";
+                    logPath = null;
+                }
+                if (logPath != null)
+                {
+                    try { log = new LogWriter(err, logPath); err = log; }
+                    catch (Exception ex) { parseError ??= "cannot write the log " + logPath + ": " + Flatten(ex.Message); }
+                }
                 if (parseError != null) { err.WriteLine(PaintErr("Error: " + parseError, AnsiBad)); exitCode = 2; }
                 else if (Eq(command, "/network") || Eq(command, "--network"))
                     exitCode = RunNetwork(positionals, options, @out, err);
@@ -313,6 +334,8 @@ namespace KillerScan.Features.Cli
                     exitCode = RunLocations(positionals, options, @out, err);
                 else if (Eq(command, "/vendor") || Eq(command, "--vendor"))
                     exitCode = RunVendor(positionals, options, @out, err);
+                else if (Eq(command, "/history") || Eq(command, "--history"))
+                    exitCode = RunHistory(positionals, options, @out, err);
                 else if (Eq(command, "/ping") || Eq(command, "--ping"))
                     exitCode = RunPing(positionals, options, @out, err);
                 else if (Eq(command, "/trace") || Eq(command, "--trace"))
@@ -328,15 +351,25 @@ namespace KillerScan.Features.Cli
                         probe: Eq(command, "/probe") || Eq(command, "--probe"));
             }
             catch (Exception ex) { err.WriteLine(PaintErr("Error: " + Flatten(ex.Message), AnsiBad)); exitCode = 1; }
+            finally { log?.Dispose(); }
             return true;
         }
 
-        private static int RunNetwork(List<string> positionals, Dictionary<string, string> options,
+        internal static int RunNetwork(List<string> positionals, Dictionary<string, string> options,
                                       TextWriter @out, TextWriter err)
         {
-            if (positionals.Count > 0 || options.Count > 0) return Usage(err, "/network takes no options or targets.");
+            if (positionals.Count > 0 || !Only(options, "/json", "--json")) return Usage(err, "/network takes no targets and accepts /json.");
             var net = LocalNetwork.Detect();
             if (net is null) return Usage(err, "no active IPv4 network was found.", 1);
+            if (Has(options, "/json", "--json"))
+            {
+                @out.WriteLine(JsonSerializer.Serialize(new
+                {
+                    @interface = net.InterfaceLabel, adapter = net.AdapterName, localIp = net.LocalIp, subnet = net.Subnet,
+                    gateway = net.Gateway, dns = net.Dns, wireless = net.Wireless, linkSpeed = net.LinkSpeed
+                }));
+                return 0;
+            }
             @out.WriteLine("INTERFACE  " + TerminalText.Escape(net.InterfaceLabel));
             @out.WriteLine("LOCAL IP   " + net.LocalIp);
             @out.WriteLine("SUBNET     " + net.Subnet);
@@ -375,16 +408,210 @@ namespace KillerScan.Features.Cli
             return 0;
         }
 
-        private static int RunVendor(List<string> positionals, Dictionary<string, string> options,
+        internal static int RunVendor(List<string> positionals, Dictionary<string, string> options,
                                      TextWriter @out, TextWriter err)
         {
-            if (options.Count > 0 || positionals.Count != 1) return Usage(err, "/vendor needs exactly one MAC address.");
+            if (!Only(options, "/json", "--json") || positionals.Count != 1) return Usage(err, "/vendor needs exactly one MAC address and accepts /json.");
             string normalized = new([.. positionals[0].Where(Uri.IsHexDigit)]);
             if (normalized.Length != 12) return Usage(err, "the MAC address must contain 12 hex digits.");
             OuiLookup.Load();
             string vendor = OuiLookup.GetVendor(positionals[0]);
-            @out.WriteLine(vendor.Length == 0 ? "Unknown" : TerminalText.Escape(vendor));
+            if (Has(options, "/json", "--json"))
+            {
+                string mac = string.Join(":", Enumerable.Range(0, 6).Select(i => normalized.Substring(i * 2, 2).ToUpperInvariant()));
+                @out.WriteLine(JsonSerializer.Serialize(new { mac, vendor, known = vendor.Length > 0 }));
+            }
+            else @out.WriteLine(vendor.Length == 0 ? "Unknown" : TerminalText.Escape(vendor));
             return vendor.Length == 0 ? 3 : 0;
+        }
+
+        /// <summary>A saved run and the Location it came from, for the history command.</summary>
+        private sealed record HistoryRun(ScanHistoryEntry Entry, string Location, HistoryStore Store);
+
+        /// <summary>
+        /// Lists the saved runs, newest first, or shows one by its number in that list or its scannedAt, in any
+        /// scan output format or as a comparison with its baseline. Every Location is read unless /location names
+        /// one. Nothing is written: retention the app would apply on load is applied here in memory only.
+        /// </summary>
+        internal static int RunHistory(List<string> positionals, Dictionary<string, string> options,
+                                       TextWriter @out, TextWriter err)
+        {
+            if (Has(options, "/demo", "--demo")) return Usage(err, "history does not work with /demo.");
+            if (positionals.Count > 1 || !Only(options, "/location", "--location", "/compare", "--compare", "/json", "--json",
+                    "/csv", "--csv", "/html", "--html", "/table", "--table", "/format", "--format", "/export", "--export",
+                    "/output", "--output", "/theme", "--theme", "/no-header", "--no-header", "/quiet", "--quiet"))
+                return Usage(err, "/history takes at most one run, /location and /json, or with a run /compare and the scan output options.");
+            bool compare = Has(options, "/compare", "--compare");
+            if (positionals.Count == 0 && (compare || options.Keys.Any(name => !Eq(name, "/json") && !Eq(name, "--json") && !Eq(name, "/location") && !Eq(name, "--location"))))
+                return Usage(err, "/compare and the export options need a run: killerscan history <run>.");
+
+            var items = LocationCatalog.ReadExisting(LocationService.Root, out string? catalogError);
+            if (catalogError != null) return Usage(err, "Locations are unavailable - " + Flatten(catalogError), 1);
+            var catalog = new LocationCatalog(LocationService.Root);
+            var sources = new List<(string Name, string Path)>();
+            if (Value(options, "/location", "--location") is { } locationText)
+            {
+                var info = ResolveLocation(locationText, items, out string? resolveError);
+                if (info == null) return Usage(err, resolveError!);
+                sources.Add((info.Name, Path.Combine(catalog.DirectoryFor(info), "history.json")));
+            }
+            else if (items.Count > 0) sources.AddRange(items.Select(info => (info.Name, Path.Combine(catalog.DirectoryFor(info), "history.json"))));
+            // Before the first start moves it into Unassigned, the history is the app-wide file.
+            else sources.Add(("", Path.Combine(LocationService.Root, "history.json")));
+
+            var runs = new List<HistoryRun>();
+            foreach (var (name, path) in sources)
+            {
+                var store = new HistoryStore(path);
+                store.LoadReadOnly();
+                if (store.LoadError is { } loadError)
+                    return Usage(err, "the history " + (name.Length > 0 ? "of \"" + name + "\" " : "") + "could not be read - " + Flatten(loadError), 1);
+                runs.AddRange(store.Entries.Select(entry => new HistoryRun(entry, name, store)));
+            }
+            runs = [.. runs.OrderByDescending(run => run.Entry.ScannedAt)];
+            static string When(DateTimeOffset at) => at.ToString("o", CultureInfo.InvariantCulture);
+
+            if (positionals.Count == 0)
+            {
+                if (Has(options, "/json", "--json"))
+                {
+                    @out.WriteLine(JsonSerializer.Serialize(runs.Select((run, index) => new
+                    {
+                        number = index + 1, scannedAt = When(run.Entry.ScannedAt), location = run.Location, target = run.Entry.Target,
+                        name = run.Entry.Name, devices = run.Entry.Devices.Count, completion = run.Entry.Completion.ToString(), adapter = run.Entry.Adapter
+                    })));
+                    return 0;
+                }
+                if (runs.Count == 0) { @out.WriteLine("No saved scans yet."); return 0; }
+                var rows = runs.Select((run, index) => new[]
+                {
+                    (index + 1).ToString(CultureInfo.InvariantCulture),
+                    run.Entry.ScannedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    TerminalText.Escape(run.Location), TerminalText.Escape(run.Entry.DisplayName),
+                    run.Entry.Devices.Count.ToString(CultureInfo.InvariantCulture), run.Entry.Completion.ToString()
+                }).ToList();
+                string[] headers = ["#", "SCANNED", "LOCATION", "SCAN", "DEVICES", "STATUS"];
+                var width = headers.Select((header, c) => Math.Max(header.Length, rows.Max(row => row[c].Length))).ToArray();
+                string Line(string[] cells) => string.Join("  ", cells.Select((cell, c) => c == cells.Length - 1 ? cell : cell.PadRight(width[c]))).TrimEnd();
+                @out.WriteLine(Line(headers));
+                @out.WriteLine(Line([.. width.Select(w => new string('-', w))]));
+                foreach (var row in rows) @out.WriteLine(Line(row));
+                return 0;
+            }
+
+            // A run is its number in the list or the scannedAt from /json, which stays put when a new scan lands.
+            string wanted = positionals[0];
+            HistoryRun? found;
+            bool byNumber = int.TryParse(wanted, NumberStyles.None, CultureInfo.InvariantCulture, out int number);
+            if (byNumber)
+                found = number >= 1 && number <= runs.Count ? runs[number - 1] : null;
+            else if (DateTimeOffset.TryParseExact(wanted, "o", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at))
+            {
+                var matches = runs.Where(run => run.Entry.ScannedAt == at).ToList();
+                if (matches.Select(run => run.Location).Distinct().Count() > 1)
+                    return Usage(err, "runs in more than one Location were saved at " + wanted + ". Add /location to pick one.");
+                found = matches.FirstOrDefault();
+            }
+            else return Usage(err, "a run is its number from killerscan history or its scannedAt from history /json.");
+            if (found == null) return Usage(err, "no saved scan is " + (byNumber ? "number " + wanted : "from " + wanted) + ".", 3);
+            var entry = found.Entry;
+            static object Saved(HistoricalDevice device) => new
+            {
+                ipAddress = device.IpAddress, hostname = device.Hostname, macAddress = device.MacAddress,
+                vendor = device.Vendor, deviceType = device.DeviceType, openPorts = device.OpenPorts
+            };
+
+            if (compare)
+            {
+                if (!Only(options, "/location", "--location", "/compare", "--compare", "/json", "--json"))
+                    return Usage(err, "/compare accepts /location and /json.");
+                var comparison = found.Store.Compare(entry);
+                // Without a baseline every device would come back as added, which a script would read as change.
+                var baseline = comparison.Previous;
+                IReadOnlyList<HistoricalDevice> added = baseline == null ? Array.Empty<HistoricalDevice>() : comparison.Added;
+                var before = baseline?.Devices.GroupBy(device => device.Identity, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.Last(), StringComparer.OrdinalIgnoreCase)
+                    ?? new Dictionary<string, HistoricalDevice>(StringComparer.OrdinalIgnoreCase);
+                if (Has(options, "/json", "--json"))
+                {
+                    @out.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        scannedAt = When(entry.ScannedAt), location = found.Location, target = entry.Target, completion = entry.Completion.ToString(),
+                        baseline = baseline == null ? null : new { scannedAt = When(baseline.ScannedAt), target = baseline.Target },
+                        added = added.Select(Saved), removed = comparison.Removed.Select(Saved),
+                        changed = comparison.Changed.Select(device => new
+                        {
+                            ipAddress = device.IpAddress, hostname = device.Hostname, macAddress = device.MacAddress,
+                            vendor = device.Vendor, deviceType = device.DeviceType, openPorts = device.OpenPorts,
+                            before = before.TryGetValue(device.Identity, out var old) ? Saved(old) : null
+                        })
+                    }));
+                    return 0;
+                }
+                string Stamp(ScanHistoryEntry run) => run.ScannedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                if (baseline == null)
+                {
+                    @out.WriteLine($"{Stamp(entry)} {TerminalText.Escape(entry.DisplayName)} has no earlier complete run of the same targets and checks to compare with.");
+                    return 0;
+                }
+                @out.WriteLine($"{Stamp(entry)} {TerminalText.Escape(entry.DisplayName)} against {Stamp(baseline)} {TerminalText.Escape(baseline.DisplayName)}");
+                if (entry.Completion != ScanCompletion.Complete) @out.WriteLine("This run did not finish, so nothing is counted as removed.");
+                string Describe(HistoricalDevice device) => TerminalText.Escape(string.Join("  ", new[] { device.IpAddress, device.MacAddress, device.Hostname }
+                    .Where(part => !string.IsNullOrEmpty(part))));
+                string Ports(HistoricalDevice device) => device.OpenPorts.Count == 0 ? "none" : string.Join(",", device.OpenPorts);
+                foreach (var device in added) @out.WriteLine("ADDED    " + Describe(device));
+                foreach (var device in comparison.Removed) @out.WriteLine("REMOVED  " + Describe(device));
+                foreach (var device in comparison.Changed)
+                    @out.WriteLine("CHANGED  " + Describe(device) + (before.TryGetValue(device.Identity, out var old)
+                        ? "  ports " + Ports(old) + " -> " + Ports(device) : ""));
+                if (added.Count + comparison.Removed.Count + comparison.Changed.Count == 0) @out.WriteLine("No changes.");
+                return 0;
+            }
+
+            bool quiet = Has(options, "/quiet", "--quiet"), noHeader = Has(options, "/no-header", "--no-header");
+            string? exportPath = Value(options, "/export", "--export", "/output", "--output");
+            if (exportPath != null && exportPath.Length == 0) return Usage(err, "/export needs a file path.");
+            var (format, formatFromExtension) = ResolveFormat(options, Value(options, "/format", "--format"), exportPath);
+            if (format.Length == 0) return Usage(err, "format must be table, csv, json, or html, with only one format selected.");
+            string theme = Value(options, "/theme", "--theme") ?? "dark";
+            if (!HtmlThemes.Contains(theme, StringComparer.OrdinalIgnoreCase))
+                return Usage(err, "/theme must name one of: " + string.Join(", ", HtmlThemes) + ".");
+            var devices = entry.Devices.Select(saved => new NetworkDevice
+            {
+                IpAddress = saved.IpAddress, Hostname = saved.Hostname, MacAddress = saved.MacAddress,
+                Vendor = saved.Vendor, DeviceType = saved.DeviceType, OpenPorts = [.. saved.OpenPorts]
+            }).OrderBy(device => device.IpSortKey).ToList();
+            string body = format switch
+            {
+                "json" => JsonSerializer.Serialize(new
+                {
+                    scannedAt = When(entry.ScannedAt), location = found.Location, target = entry.Target, name = entry.Name,
+                    completion = entry.Completion.ToString(), adapter = entry.Adapter,
+                    devices = entry.Devices.Select(Saved)
+                }, new JsonSerializerOptions { WriteIndented = true }),
+                // The report is dated when the run happened, the way History's own HTML export is.
+                "html" => ReportExport.BuildSnapshotHtml(devices, entry.Target, theme.Equals("98se", StringComparison.OrdinalIgnoreCase) ? "se98" : theme.ToLowerInvariant(),
+                    entry.ScannedAt, entry.Completion, location: found.Location, adapter: entry.Adapter),
+                _ => Render(format, devices, entry.Target, theme, noHeader)
+            };
+            if (!quiet)
+            {
+                bool showTable = _outAnsi && (format == "table" || formatFromExtension);
+                @out.WriteLine(showTable ? Table(devices, !noHeader, ansi: true) : _outAnsi ? ConsoleSafe(body) : body);
+            }
+            if (exportPath != null)
+            {
+                try
+                {
+                    string full = Path.GetFullPath(exportPath);
+                    string? dir = Path.GetDirectoryName(full);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    ExportFile.WriteText(full, body, new UTF8Encoding(false));
+                    if (!quiet) err.WriteLine(PaintErr("Wrote " + full, AnsiGood));
+                }
+                catch (Exception ex) { err.WriteLine(PaintErr("Error: could not write the export - " + Flatten(ex.Message), AnsiBad)); return 1; }
+            }
+            return 0;
         }
 
         private sealed class PingSample
@@ -449,6 +676,20 @@ namespace KillerScan.Features.Cli
             return hops.Any(hop => hop.Arrived) ? 0 : 3;
         }
 
+        /// <summary>The reverse DNS name, or empty when the lookup fails or outlasts <paramref name="timeout"/>. An unreachable
+        /// DNS server, the case diagnose exists for, would otherwise hold the command through the resolver's retries.</summary>
+        internal static string ReverseName(IPAddress address, Func<IPAddress, Task<IPHostEntry>> lookup, TimeSpan timeout)
+        {
+            Task<IPHostEntry> pending;
+            try { pending = lookup(address); } catch { return ""; }
+            try
+            {
+                if (!pending.Wait(timeout)) { _ = pending.ContinueWith(t => _ = t.Exception, TaskScheduler.Default); return ""; }
+                return pending.Result.HostName ?? "";
+            }
+            catch { return ""; }
+        }
+
         private static int RunDiagnose(List<string> positionals, Dictionary<string, string> options,
                                        TextWriter @out, TextWriter err)
         {
@@ -457,8 +698,7 @@ namespace KillerScan.Features.Cli
             if (!TryResolveIPv4(positionals[0], out var address)) return Usage(err, "the diagnostic target could not be resolved.");
             int[] ports = ParsePorts(Value(options, "/ports", "--ports")) ?? [22, 80, 443, 445, 3389];
             if (ports.Length == 0) return Usage(err, "/ports must be comma-separated numbers from 1 to 65535.");
-            string reverse = "";
-            try { reverse = Dns.GetHostEntry(address).HostName; } catch { }
+            string reverse = ReverseName(address, Dns.GetHostEntryAsync, TimeSpan.FromSeconds(3));
             long? ping = ConnectionChecks.PingAsync(address).GetAwaiter().GetResult();
             var route = ConnectionChecks.Route(address);
             var checks = ports.Select(port => new { port, open = ConnectionChecks.TcpAsync(address, port, CancellationToken.None).GetAwaiter().GetResult() }).ToArray();
@@ -479,28 +719,40 @@ namespace KillerScan.Features.Cli
         private static int RunWatch(List<string> positionals, Dictionary<string, string> options,
                                     TextWriter @out, TextWriter err)
         {
-            if (positionals.Count == 0 || !Only(options, "/count", "--count", "/interval", "--interval", "/json", "--json"))
-                return Usage(err, "/watch needs one to 16 IPv4 addresses and accepts /count, /interval, and /json.");
+            if (positionals.Count == 0 || !Only(options, "/count", "--count", "/interval", "--interval", "/json", "--json", "/max-seconds", "--max-seconds"))
+                return Usage(err, "/watch needs one to 16 IPv4 addresses and accepts /count, /interval, /max-seconds and /json.");
             if (!ConnectionChecks.TryTargets(string.Join(",", positionals), out var targets))
                 return Usage(err, "/watch needs one to 16 IPv4 addresses.");
             int count = ParsePositive(options, "/count", "--count");
             int interval = ParsePositive(options, "/interval", "--interval");
+            int maximumSeconds = ParsePositive(options, "/max-seconds", "--max-seconds");
             if (count == -1 || count > 60) return Usage(err, "/count must be from 1 to 60.");
             if (interval == -1 || interval > 60) return Usage(err, "/interval must be from 1 to 60 seconds.");
+            if (maximumSeconds == -1 || maximumSeconds > 600) return Usage(err, "/max-seconds must be from 1 to 600 seconds.");
             if (count == 0) count = 4;
             if (interval == 0) interval = 1;
             var samples = new List<PingSample>();
+            using var deadline = new CancellationTokenSource();
+            if (maximumSeconds > 0) deadline.CancelAfter(TimeSpan.FromSeconds(maximumSeconds));
+            bool stoppedEarly = false;
             for (int sequence = 1; sequence <= count; sequence++)
             {
                 foreach (var target in targets)
                 {
-                    long? latency = ConnectionChecks.PingAsync(target).GetAwaiter().GetResult();
+                    if (deadline.IsCancellationRequested) { stoppedEarly = true; break; }
+                    // A ping still waiting on its timeout when the cap runs out is dropped, so
+                    // /max-seconds is a hard limit rather than one ping's timeout late.
+                    var ping = ConnectionChecks.PingAsync(target);
+                    if (Task.WaitAny(ping, Task.Delay(Timeout.Infinite, deadline.Token)) != 0) { stoppedEarly = true; break; }
+                    long? latency = ping.GetAwaiter().GetResult();
                     samples.Add(new PingSample { Sequence = sequence, Address = target.ToString(), Success = latency.HasValue, LatencyMs = latency });
                 }
-                if (sequence < count) Thread.Sleep(TimeSpan.FromSeconds(interval));
+                if (stoppedEarly) break;
+                if (sequence < count && deadline.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(interval))) { stoppedEarly = true; break; }
             }
-            if (Has(options, "/json", "--json")) @out.WriteLine(JsonSerializer.Serialize(new { count, intervalSeconds = interval, samples }));
-            else foreach (var sample in samples) @out.WriteLine($"{sample.Sequence,2}  {sample.Address,-15}  {(sample.Success ? sample.LatencyMs + " ms" : "no reply")}");
+            if (Has(options, "/json", "--json")) @out.WriteLine(JsonSerializer.Serialize(new { count, intervalSeconds = interval, stoppedEarly, samples }));
+            else if (stoppedEarly) err.WriteLine($"Stopped at the /max-seconds limit after {samples.Count} sample(s).");
+            if (!Has(options, "/json", "--json")) foreach (var sample in samples) @out.WriteLine($"{sample.Sequence,2}  {sample.Address,-15}  {(sample.Success ? sample.LatencyMs + " ms" : "no reply")}");
             return samples.Any(sample => sample.Success) ? 0 : 3;
         }
 
@@ -539,6 +791,11 @@ namespace KillerScan.Features.Cli
         private static bool Only(Dictionary<string, string> options, params string[] allowed) =>
             options.Keys.All(key => allowed.Any(name => Eq(key, name)));
 
+        /// <summary>How long one startup step of a command-line scan may take before the run
+        /// gives up and names it. Generous: the slowest normal step, a Locations load from a
+        /// network share, takes a few seconds.</summary>
+        internal static readonly TimeSpan StartupStallLimit = TimeSpan.FromSeconds(60);
+
         private static int RunDevices(List<string> positionals, Dictionary<string, string> options,
                                       TextWriter @out, TextWriter err, bool probe)
         {
@@ -562,6 +819,22 @@ namespace KillerScan.Features.Cli
             bool demo = Has(options, "/demo", "--demo");
             if (demo && probe) return Usage(err, "/demo works with /scan only.");
             DemoScan? demoScan = demo ? DemoData.Generate(new Random()) : null;
+
+            // One scan in fifty once sat for minutes before printing anything, with no CPU and no
+            // sockets. Until the scan reports its first status, each step must finish within
+            // StartupStallLimit, or the run ends with a message naming the step instead of hanging
+            // the RMM job that started it.
+            using var watchdog = new StallWatchdog(StartupStallLimit, step =>
+            {
+                try
+                {
+                    err.WriteLine(PaintErr($"KillerScan stalled for {StartupStallLimit.TotalSeconds:0} seconds while {step}. Run it again, and if it stalls again, send this line.", AnsiBad));
+                    err.Flush();
+                }
+                catch { }
+                Environment.Exit(3);
+            });
+            watchdog.Step("detecting the local network");
 
             string targetText = string.Join(",", positionals);
             ScanTargetResult? parsed = null;
@@ -613,6 +886,7 @@ namespace KillerScan.Features.Cli
             if (locationText != null)
             {
                 if (demo) return Usage(err, "/location does not work with /demo.");
+                watchdog.Step("loading Locations");
                 if (!LocationService.Loaded) LocationService.Load("Unassigned");
                 if (LocationService.LoadError is { } locationError)
                     return Usage(err, "Locations are unavailable - " + Flatten(locationError), 1);
@@ -621,6 +895,7 @@ namespace KillerScan.Features.Cli
                 location = LocationService.Get(info);
             }
 
+            watchdog.Step("loading the vendor list");
             OuiLookup.Load();
             using var cts = new CancellationTokenSource();
             if (timeout > 0) cts.CancelAfter(TimeSpan.FromSeconds(timeout));
@@ -633,27 +908,8 @@ namespace KillerScan.Features.Cli
                 Completed = device => { location?.Devices.Apply(device); device.LocationId = location?.Info?.Id; device.LocationName = location?.Info?.Name; },
                 Binding = binding
             };
-            if (terminalProgress)
-            {
-                int found = 0;
-                scanner.DeviceFound += _ => err.WriteLine("Devices: " + Interlocked.Increment(ref found));
-            }
-            int lastProgress = -1;
-            if (progress && !quiet)
-            {
-                // The in-app terminal reads key|argument lines and localizes them itself.
-                scanner.StatusChanged += s => err.WriteLine(terminalProgress ? ScanStatusText.Protocol(s) : s.ToString());
-                scanner.ProgressChanged += p =>
-                {
-                    if (p == 100 || p >= lastProgress + 5)
-                    {
-                        lastProgress = p;
-                        string percent = $"{p}%";
-                        if (_errAnsi && !terminalProgress) percent = "\x1b[94m" + percent + AnsiReset;
-                        err.WriteLine("Progress: " + percent);
-                    }
-                };
-            }
+            AttachProgress(scanner, err, terminalProgress, progress && !quiet);
+            scanner.StatusChanged += _ => watchdog.Disarm();
             string target = probe ? positionals[0] : demo ? demoScan!.Subnet : parsed!.Summary;
             string suffix = probe ? "..." : $" ({(demo ? 254 : parsed!.Addresses.Count):N0} addresses)...";
             string verb = probe ? "deep-probing " : "scanning ";
@@ -675,6 +931,7 @@ namespace KillerScan.Features.Cli
             {
                 // A short beat so the spinner is visible (and screenshottable), then the
                 // fabricated device list - nothing on the wire.
+                watchdog.Disarm();
                 if (spinner != null) Thread.Sleep(1500);
                 spinner?.Dispose(); spinner = null;
                 try { Console.CancelKeyPress -= OnCancel; } catch { }
@@ -683,9 +940,11 @@ namespace KillerScan.Features.Cli
             else
             try
             {
+                watchdog.Step(probe ? "starting the probe" : "flushing the DNS cache and starting the scan");
                 Task<List<NetworkDevice>> operation = probe
                     ? ProbeAsListAsync(scanner, probeIp!.ToString(), scanOptions, cts.Token)
                     : scanner.ScanSubnetAsync(targetText, cts.Token, scanOptions, fullScan: !quick);
+                watchdog.Disarm();
                 if (timeout > 0)
                 {
                     var deadline = Task.Delay(TimeSpan.FromSeconds(timeout));
@@ -698,6 +957,14 @@ namespace KillerScan.Features.Cli
                     }
                 }
                 devices = operation.GetAwaiter().GetResult();
+                // What each discovery phase found, so a report of a wrong count says which pass
+                // lost the hosts. Stderr, so it never lands in an exported or piped result.
+                if (!quiet && !probe && scanner.DiscoverySummary.Length > 0)
+                {
+                    err.WriteLine("Discovery: " + scanner.DiscoverySummary + ".");
+                    if (scanner.DiscoveryDetail.Length > 0)
+                        err.WriteLine("Discovery detail: " + scanner.DiscoveryDetail + ".");
+                }
             }
             catch (OperationCanceledException)
             {
@@ -763,7 +1030,7 @@ namespace KillerScan.Features.Cli
                 err.WriteLine($"{devices.Count} matching device{(devices.Count == 1 ? "" : "s")}.");
                 err.WriteLine(PaintErr("KillerScan complete.", AnsiGood));
                 // Interactive consoles only.
-                if (_errAnsi) err.WriteLine(PaintErr("Press ENTER to exit", AnsiDim));
+                if (_errAnsi) (err is LogWriter log ? log.Console : err).WriteLine(PaintErr("Press ENTER to exit", AnsiDim));
             }
             return devices.Count == 0 && failEmpty ? 3 : 0;
         }
@@ -909,15 +1176,17 @@ namespace KillerScan.Features.Cli
             "  killerscan probe <IPv4>          deep-probe one host, including ports 1-1024",
             "  killerscan network               show the detected interface, subnet, gateway, and DNS",
             "  killerscan locations             list saved Locations and their IDs; changes nothing",
+            "  killerscan history [run]         list saved scans, or show, export or compare one; changes nothing",
             "  killerscan vendor <MAC>          look up a MAC address in the offline OUI database",
             "  killerscan ping <target>         send a bounded set of ICMP checks",
             "  killerscan trace <target>        trace the network path to an IPv4 target",
-            "  killerscan diagnose <target>     check DNS, ping, route, and TCP ports",
+            "  killerscan diagnose <target>     check name resolution, reverse DNS, ping, route, and TCP ports",
             "  killerscan watch <targets>       sample up to 16 IPv4 targets for availability",
             "  killerscan speedtest             run the native KillerSpeed test",
             "  killerscan version               print the version             /help  show this text", "",
             "SCAN AND PROBE OPTIONS",
             "  /quick                 discovery only; skip fingerprinting and the full port pass",
+            "  /full                  the default: fingerprinting and the full port pass",
             "  /progress              write status and progress every 5% to stderr",
             "  /timeout <seconds>     cancel the operation after a deadline",
             "  /filter <text>         keep rows matching any displayed or fingerprint field",
@@ -925,7 +1194,7 @@ namespace KillerScan.Features.Cli
             "  /vendor-filter <text>  keep matching vendors",
             "  /ports <p,p,...>       keep devices with any listed open port",
             "  /sort <field>          ip, hostname, mac, vendor, type, or ports",
-            "  /descending            reverse the selected sort",
+            "  /descending            reverse the selected sort (or /desc)",
             "  /limit <count>         keep the first N rows after filtering and sorting",
             "  /fail-empty            return exit code 3 when no rows remain",
             "  /demo                  fabricated network for screenshots; scans nothing (with /scan)",
@@ -934,13 +1203,25 @@ namespace KillerScan.Features.Cli
             "                        probe: changes neither history nor the Known list",
             "                        without /location, nothing saved is read or written",
             "  /skip <check,...>      turn checks off: " + string.Join(", ", ScanOptions.Features),
-            "  /adapter <name|ip>     send every probe from one adapter; only its own network is reachable", "", "OUTPUT OPTIONS",
+            "  /adapter <name|ip>     send every probe from one adapter; only its own network is reachable", "",
+            "PING, TRACE, DIAGNOSE AND WATCH OPTIONS",
+            "  /count <n>             ping: 1 to 20 checks (default 4); watch: 1 to 60 rounds (default 4)",
+            "  /interval <seconds>    watch: 1 to 60 seconds between rounds (default 1)",
+            "  /max-hops <n>          trace: 1 to 64 hops (default 30)",
+            "  /ports <p,p,...>       diagnose: the TCP ports to try (default 22,80,443,445,3389)",
+            "  /max-seconds <n>       stop watch after 1 to 600 seconds and keep the samples so far", "", "HISTORY OPTIONS",
+            "  [run]                  its number in the list (1 is newest) or its scannedAt from /json",
+            "  /location <name|id>    only that Location's runs; without it, every Location",
+            "  /compare               what changed since the run's baseline, the last complete run like it",
+            "                        a run also takes /format, /export, /theme and /no-header", "", "OUTPUT OPTIONS",
             "  /format <kind>         table, csv, json, or html",
             "  /table | /csv | /json | /html   shorthand for /format",
-            "  /export <path>         write output; extension selects format unless overridden",
+            "  /export <path>         write output; extension selects format unless overridden (or /output)",
             "  /no-header             omit table and CSV headings",
-            "  /theme <name>          HTML theme (dark, light, black, 98se, or a grunge theme)",
-            "  /quiet                 suppress stdout and status; normally paired with /export", "", "TARGET EXAMPLES",
+            "  /theme <name>          HTML theme (dark, light, black, 98se, trashpolka, or a grunge theme)",
+            "  /quiet                 suppress stdout and status; normally paired with /export",
+            "  /log <path>            also write status, progress and errors to a file; use it from",
+            "                        PowerShell, which never hands a GUI app its 2> redirect", "", "TARGET EXAMPLES",
             "  192.168.1.0/24   192.168.1.7   192.168.1.10-50",
             "  killerscan uiscan 192.168.1.10-50",
             "  killerscan scan 10.0.0.0/24,10.0.1.0/24 /json /ports 22,443 /sort vendor",
@@ -950,7 +1231,10 @@ namespace KillerScan.Features.Cli
             "  killerscan trace 1.1.1.1 /max-hops 20 /json",
             "  killerscan diagnose 192.168.1.20 /ports 22,80,443 /json",
             "  killerscan watch 192.168.1.1 192.168.1.20 /count 6 /interval 2 /json",
-            "  killerscan speedtest /json", "",
+            "  killerscan speedtest /json",
+            "  killerscan network /json   killerscan vendor 00:11:22:33:44:55 /json",
+            "  killerscan history /location Office /json",
+            "  killerscan history 1 /compare   killerscan history 2 /export run.html /theme trashpolka", "",
             $"Several targets may be separate or comma-delimited; overlaps are deduplicated and the ceiling is {ScanTargets.MaxAddresses:N0} addresses.",
             "Ctrl+C cancels. Exit codes: 0 success, 1 failure/cancel/timeout, 2 usage, 3 empty/not found.",
             "Because this is a GUI-subsystem EXE, cmd scripts should use `start /wait`; PowerShell",
@@ -961,9 +1245,12 @@ namespace KillerScan.Features.Cli
         {
             var positionals = new List<string>();
             var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            int start = Array.FindIndex(args, a => Eq(a, command)) + 1;
-            for (int i = start; i < args.Length; i++)
+            // Options and targets may come before the command as well as after it: the window
+            // accepts /demo anywhere, and an option placed first must never be dropped silently.
+            int commandAt = Array.FindIndex(args, a => Eq(a, command));
+            for (int i = 0; i < args.Length; i++)
             {
+                if (i == commandAt) continue;
                 string a = args[i];
                 if (a.StartsWith("/", StringComparison.Ordinal) || a.StartsWith("-", StringComparison.Ordinal))
                 {
@@ -1005,6 +1292,106 @@ namespace KillerScan.Features.Cli
             if (errRedirected) set(StdErrorHandle, savedErr);
         }
 
+        /// <summary>
+        /// Wires the scanner's progress events to the error stream. The scanner raises these from
+        /// many threads at once, so the writer is synchronized and the percent step check is atomic.
+        /// </summary>
+        internal static void AttachProgress(NetworkScanner scanner, TextWriter err, bool terminalProgress, bool showProgress)
+        {
+            err = TextWriter.Synchronized(err);
+            if (terminalProgress)
+            {
+                int found = 0;
+                scanner.DeviceFound += _ => err.WriteLine("Devices: " + Interlocked.Increment(ref found));
+            }
+            int lastProgress = -1;
+            if (showProgress)
+            {
+                // The in-app terminal reads key|argument lines and localizes them itself.
+                scanner.StatusChanged += s => err.WriteLine(terminalProgress ? ScanStatusText.Protocol(s) : s.ToString());
+                scanner.ProgressChanged += p =>
+                {
+                    if (ClaimProgress(ref lastProgress, p))
+                    {
+                        string percent = $"{p}%";
+                        if (_errAnsi && !terminalProgress) percent = "\x1b[94m" + percent + AnsiReset;
+                        err.WriteLine("Progress: " + percent);
+                    }
+                };
+            }
+        }
+        /// <summary>True for exactly one caller per reported step; 100 always reports.</summary>
+        private static bool ClaimProgress(ref int last, int p)
+        {
+            while (true)
+            {
+                int seen = Volatile.Read(ref last);
+                if (p != 100 && p < seen + 5) return false;
+                if (Interlocked.CompareExchange(ref last, p, seen) == seen) return true;
+            }
+        }
+        /// <summary>
+        /// The status stream for /log: everything still reaches the console, and a plain copy
+        /// goes to the file. PowerShell starts a GUI-subsystem exe without waiting and without
+        /// passing its 2> redirect, so a file the app writes itself is the only capture that
+        /// works there. Colors are stripped and spinner frames, which redraw with a carriage
+        /// return, are left out of the file.
+        /// </summary>
+        internal sealed class LogWriter : TextWriter
+        {
+            private static readonly System.Text.RegularExpressions.Regex Ansi =
+                new("\u001b\\[[0-9;?]*[A-Za-z]", System.Text.RegularExpressions.RegexOptions.Compiled);
+            private readonly TextWriter _console;
+            private readonly StreamWriter _file;
+            private readonly object _gate = new();
+
+            public LogWriter(TextWriter console, string path)
+            {
+                _console = console;
+                _file = new StreamWriter(Path.GetFullPath(path), append: false, new UTF8Encoding(false)) { AutoFlush = true };
+            }
+
+            public override Encoding Encoding => _file.Encoding;
+
+            /// <summary>The console alone, for prompts that mean nothing in a log file.</summary>
+            internal TextWriter Console => _console;
+
+            public override void Write(char value) => Write(value.ToString());
+
+            // A buffer arrives whole, so the spinner and ANSI filters see the complete text
+            // instead of the base class's one-character-at-a-time fallback.
+            public override void Write(char[] buffer, int index, int count) => Write(new string(buffer, index, count));
+
+            public override void Write(string? value)
+            {
+                if (value is null) return;
+                lock (_gate)
+                {
+                    _console.Write(value);
+                    if (value.IndexOf('\r') < 0) _file.Write(Ansi.Replace(value, ""));
+                }
+            }
+
+            public override void WriteLine(string? value)
+            {
+                lock (_gate)
+                {
+                    _console.WriteLine(value);
+                    if (value is null || value.IndexOf('\r') < 0) _file.WriteLine(Ansi.Replace(value ?? "", ""));
+                }
+            }
+
+            public override void WriteLine() => WriteLine("");
+
+            public override void Flush() { lock (_gate) { _console.Flush(); _file.Flush(); } }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) lock (_gate) _file.Dispose();
+                base.Dispose(disposing);
+            }
+        }
+
         private static (TextWriter, TextWriter) OpenConsole()
         {
             try
@@ -1013,8 +1400,8 @@ namespace KillerScan.Features.Cli
                     () => AttachConsole(AttachParentProcess));
                 _outAnsi = TryEnableVt(StdOutputHandle);
                 _errAnsi = TryEnableVt(StdErrorHandle);
-                var @out = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
-                var err = new StreamWriter(Console.OpenStandardError()) { AutoFlush = true };
+                var @out = TextWriter.Synchronized(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+                var err = TextWriter.Synchronized(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
                 Console.SetOut(@out);
                 Console.SetError(err);
                 return (@out, err);

@@ -14,6 +14,8 @@ namespace KillerScan.Controls
 
         private void ResultsGrid_RightClick(object sender, MouseButtonEventArgs e)
         {
+            // A right-click on the header row opens the column card and leaves the selection alone.
+            if (HeaderAt(e.OriginalSource as DependencyObject) != null) return;
             var row = ItemsControl.ContainerFromElement(ResultsGrid, e.OriginalSource as DependencyObject) as DataGridRow;
             if (row?.Item is not NetworkDevice device) { ResultsGrid.UnselectAll(); return; }
             if (!ResultsGrid.SelectedItems.Contains(device))
@@ -36,9 +38,12 @@ namespace KillerScan.Controls
         private void CopyHostname_Click(object sender, RoutedEventArgs e)
         { if (_showServices) { CopyServiceText("CopyHost"); return; } var d = GetSelectedDevice(); if (d != null) CopyDeviceText(d.Hostname); }
 
-        private async void CopyDeviceText(string? text)
+        private void CopyDeviceText(string? value) => CopyToClipboard(ReportExport.ClipboardText(value));
+
+        // The text is already clean: one stripped value, or stripped values one per line.
+        private async void CopyToClipboard(string text)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (text.Length == 0) return;
             for (int attempt = 0; attempt < 5; attempt++)
             {
                 try { Clipboard.SetText(text); return; }
@@ -93,7 +98,7 @@ namespace KillerScan.Controls
                 if (d.Identification != null) d.Identification = d.Identification with { ManualType = type };
                 _filteredView?.Refresh();
                 if (_showTopology) RefreshTopology();
-                StatusText.Text = string.Format(Loc("Str_St_OverrideSet"), d.MacAddress, type);
+                StatusText.Text = string.Format(Loc("Str_St_OverrideSet"), d.MacAddress, DeviceTypeConverter.Display(type));
             }
         }
 
@@ -125,41 +130,6 @@ namespace KillerScan.Controls
             var show = ShowRecognition ?? ((heading, detail) =>
                 new ConfirmDialog(heading, detail, Loc("Str_Sys_Close"), string.Empty) { Owner = Window.GetWindow(this) }.ShowDialog());
             show(RecognitionText.Heading(d), RecognitionText.Detail(d));
-        }
-
-        /// <summary>
-        /// Lists the selected device's endpoints from what the scan recorded. Opening the menu
-        /// sends nothing; clicking an endpoint opens it with the existing browser, SSH or Remote
-        /// Desktop action, or copies the address when no app handles the protocol.
-        /// </summary>
-        private void AccessMenu_Opened(object sender, RoutedEventArgs e)
-        {
-            if (!ReferenceEquals(e.OriginalSource, AccessMenuItem)) return;
-            AccessMenuItem.Items.Clear();
-            var d = GetSelectedDevice();
-            var endpoints = d == null ? [] : DeviceAccess.ForDevice(d);
-            if (d == null || endpoints.Count == 0)
-            {
-                AccessMenuItem.Items.Add(new MenuItem { Header = Loc("Str_Access_None"), IsEnabled = false, Icon = MenuGlyph.Create(0xE946) });
-                return;
-            }
-            foreach (var endpoint in endpoints)
-            {
-                string? action = AccessAction(endpoint);
-                var item = new MenuItem { Header = AccessWording.Item(endpoint), ToolTip = AccessWording.Tooltip(endpoint, action != null), Icon = MenuGlyph.Create(AccessGlyph(endpoint)) };
-                item.Click += (_, _) => OpenAccess(d, endpoint);
-                AccessMenuItem.Items.Add(item);
-            }
-            var copy = new MenuItem { Header = Loc("Str_Access_CopyMenu"), Icon = MenuGlyph.Create(0xE8C8) };
-            foreach (var endpoint in endpoints)
-            {
-                string? address = DeviceAccess.Address(d.IpAddress, endpoint);
-                if (address == null) continue;
-                var item = new MenuItem { Header = address, Icon = MenuGlyph.Create(0xE8C8) };
-                item.Click += (_, _) => CopyDeviceText(address);
-                copy.Items.Add(item);
-            }
-            AccessMenuItem.Items.Add(copy);
         }
 
         // The same glyphs the device menu uses for Open in Browser, SSH and Remote Desktop.
@@ -222,8 +192,6 @@ namespace KillerScan.Controls
         {
             var d = GetSelectedDevice(); if (d == null) return;
             PersistenceFeedback.Check(_location.Devices.SetTrusted(d, !_location.Devices.IsTrusted(d)), _location.Devices.Retry, () => _location.Devices.SaveError);
-            ((System.Windows.Shapes.Ellipse)TrustDeviceMenuItem.Icon).Fill = (System.Windows.Media.Brush)_trustMark.Convert(
-                d, typeof(System.Windows.Media.Brush), null!, System.Globalization.CultureInfo.CurrentCulture);
             // Trust is not a property of the device, so nothing notifies the row that its gutter
             // marker has changed color. Re-reading the items is what re-runs the converter; the
             // selection is restored afterwards because refreshing the view drops it.

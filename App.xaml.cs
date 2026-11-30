@@ -49,6 +49,15 @@ namespace KillerScan
         // Startup
         // ============================================================
 
+        // Card header lines fade, scroll once after the card opens and again under the pointer, like a tab title
+        // (KillerUI's CardBuilder.LineScroll). Set here, before any card is built, rather than in OnStartup, so a
+        // test that creates the App gets the same cards.
+        static App() => KillerFamily.Controls.CardBuilder.LineScroll = clip =>
+        {
+            Controls.TabTitleScroll.SetHoverSource(clip, clip);
+            Controls.TabTitleScroll.PlayWhenShown(clip);
+        };
+
         protected override void OnStartup(StartupEventArgs e)
         {
             KillerFamily.Accessibility.AccessibleControls.Initialize();
@@ -56,6 +65,13 @@ namespace KillerScan
             Controls.AltDrag.Register();   // Alt+drag moves any window (Controls/AltDrag.cs)
             Services.AppTheme.Configure();
             base.OnStartup(e);
+            // The motif cache builder: a windowless child the main window starts at idle priority
+            // (Controls/ThemeMotif.cs). It runs first, so the child never opens a window or a prompt.
+            if (Controls.ThemeMotif.TryRunCacheBuilder(e.Args, Services.AppInfo.DisplayName) is int builderExit)
+            {
+                Shutdown(builderExit);
+                return;
+            }
             if (e.Args.Length > 0 && string.Equals(e.Args[0], "/apply-verified-update", StringComparison.OrdinalIgnoreCase))
             {
                 Shutdown(Services.TrustedUpdate.Apply(e.Args));
@@ -79,15 +95,12 @@ namespace KillerScan
             // Startup prompts can close before the main window exists.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            // Force CPU (software) rendering. WPF composites through the GPU by default, and
-            // console-session screen scrapers (ScreenConnect, LiveConnect, VNC, TeamViewer) can't
+            // Console-session screen scrapers (ScreenConnect, LiveConnect, VNC, TeamViewer) can't
             // capture GPU-composited surfaces, so the window renders black in the remote view while
             // looking fine on the physical machine. Those tools aren't Terminal Services sessions,
-            // so SM_REMOTESESSION is false and WPF never auto-falls-back on its own. Software
-            // rendering lands every surface in the normal desktop framebuffer they can capture.
-            // Cost is negligible for an app this light (static shadows/grain, short opacity fades).
-            System.Windows.Media.RenderOptions.ProcessRenderMode =
-                System.Windows.Interop.RenderMode.SoftwareOnly;
+            // so SM_REMOTESESSION is false and WPF never falls back on its own. Software rendering
+            // runs only when one is found; everywhere else the GPU draws (RenderModeService).
+            Services.RenderModeService.Apply();
 
             // Silent install: KillerScan.exe /silent
             // No UI. With admin rights (winget/choco/RMM) it installs machine-wide to Program
@@ -161,6 +174,9 @@ namespace KillerScan
             ShutdownMode = ShutdownMode.OnLastWindowClose;
             MainWindow = new Shell.MainWindow(uiScanTarget, startUiScan);
             MainWindow.Show();
+            // Fills the motif disk cache in the background so a first switch to Trash Polka decodes
+            // instead of rendering.
+            Controls.ThemeMotif.PrewarmWhenIdle(MainWindow);
         }
 
         // ============================================================
@@ -223,7 +239,13 @@ namespace KillerScan
                 {
                     using var p = Process.Start(new ProcessStartInfo(current, "/remove-machine-conflict")
                     { UseShellExecute = true, Verb = "runas" });
-                    p?.WaitForExit();
+                    if (p == null) return;
+                    p.WaitForExit();
+                    // The elevated copy's reason went to a console nobody sees; say what happened here.
+                    string? failed = Services.UninstallCompletion.ConflictRemovalMessage(p.ExitCode, key => L(key, key == "Str_Conflict_Busy"
+                        ? "The all-users copy of KillerScan is open in another window or session, so it was not removed. Close it and start KillerScan again."
+                        : "The all-users copy of KillerScan could not be removed (error {0})."));
+                    if (failed != null) Controls.ConfirmDialog.ShowNotice(failed);
                 }
                 catch { /* declining UAC leaves both copies in place */ }
             }
@@ -231,7 +253,7 @@ namespace KillerScan
 
         private static void RemoveMachineInstallConflict()
         {
-            using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName);
+            using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName, MachineInstallDir);
             Services.UninstallCompletion.RemoveOwned(machine: true);
             Services.InstallationFiles.RemoveEmpty(MachineInstallDir);
         }
@@ -298,7 +320,7 @@ namespace KillerScan
         private static void RemovePerUserInstall()
         {
             if (!Directory.Exists(InstallDir)) return;
-            using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName);
+            using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName, InstallDir);
             Services.UninstallCompletion.RemoveOwned(machine: false);
             Services.InstallationFiles.RemoveEmpty(InstallDir);
         }
@@ -365,7 +387,10 @@ namespace KillerScan
         {
             try
             {
-                using var installLease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName);
+                // The same per-folder lease the update helpers take, so an install and an update of
+                // one folder never publish over each other. With admin rights it is the machine folder.
+                using var installLease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName,
+                    KillerFamily.Deployment.InstallerExitCodes.IsElevated() ? MachineInstallDir : InstallDir);
 
                 // An unsigned or tampered exe must not be able to write itself into
                 // Program Files, least of all while elevated.
@@ -392,8 +417,9 @@ namespace KillerScan
                 string startMenuLnk = Path.Combine(startMenuDir, $"{AppName}.lnk");
 
                 Directory.CreateDirectory(installDir);
-                string src = Process.GetCurrentProcess().MainModule!.FileName;
-                Services.ExecutableDeployment.Install(src, installExe);
+                // Copy the image this process actually mapped, not whatever now sits at its start
+                // path, which another user may be able to swap while this runs elevated.
+                Services.ExecutableDeployment.InstallRunningImage(installExe, requireSignature: true);
                 AddToPath(installDir, EnvironmentVariableTarget.Machine);
 
                 Directory.CreateDirectory(startMenuDir);
@@ -434,7 +460,7 @@ namespace KillerScan
         {
             try
             {
-                using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName);
+                using var lease = KillerFamily.Deployment.InstallerExitCodes.Acquire(AppName, InstallDir);
                 Directory.CreateDirectory(InstallDir);
                 string src = Process.GetCurrentProcess().MainModule!.FileName;
                 Services.ExecutableDeployment.Install(src, InstallExe);
@@ -506,11 +532,19 @@ namespace KillerScan
 
         private static int ConfirmUninstall()
         {
-            var confirm = new Controls.ConfirmDialog(
-                L("Str_Uninstall_Confirm", "Uninstall KillerScan from this computer?"), string.Empty,
-                L("Str_Uninstall_Title", "Uninstall"), L("Str_Btn_Cancel", "Cancel"));
-            confirm.ShowDialog();
-            return confirm.Confirmed ? 0 : KillerFamily.Deployment.InstallerExitCodes.Cancelled;
+            using var self = Process.GetCurrentProcess();
+            return Services.UninstallCompletion.ConfirmInteractive(self.MainModule!.FileName,
+                Services.UninstallCompletion.OtherRunningCopies,
+                () => Ask(L("Str_Uninstall_Confirm", "Uninstall KillerScan from this computer?"), L("Str_Uninstall_Title", "Uninstall")),
+                () => Ask(L("Str_Uninstall_CloseFirst", "KillerScan is still open. Close every KillerScan window, then choose Try again."),
+                    L("Str_Btn_TryAgain", "Try again")));
+
+            static bool Ask(string question, string confirmText)
+            {
+                var confirm = new Controls.ConfirmDialog(question, string.Empty, confirmText, L("Str_Btn_Cancel", "Cancel"));
+                confirm.ShowDialog();
+                return confirm.Confirmed;
+            }
         }
 
         private static int Uninstall(bool silent)

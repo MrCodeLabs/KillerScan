@@ -3,6 +3,7 @@ using System.Net;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using KillerScan.Services;
 
 namespace KillerScan.Controls
 {
@@ -52,20 +53,54 @@ namespace KillerScan.Controls
             ServicesGrid.Focus();
         }
 
-        private void ServicesGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        private void ServicesGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e) => PrepareServiceCard();
+
+        /// <summary>
+        /// Rebuilds the service card (Controls/ScanCards.cs) for the selected services: the ways in, the copy
+        /// variants, then Select all and Export. A way in that this service does not offer stays in its place,
+        /// dimmed, so the tiles never shift.
+        /// </summary>
+        internal void PrepareServiceCard()
         {
+            if (ServiceCard == null) return;
+            var card = ScanCards.Prepare(ServiceCard);
             var row = ServicesGrid.CurrentItem as ServiceRow ?? ServicesGrid.SelectedItem as ServiceRow;
             bool selected = row != null && ServicesGrid.SelectedItems.Contains(row);
-            foreach (var item in ServicesGrid.ContextMenu.Items.OfType<MenuItem>())
+            bool Allowed(string action) => action is "SelectAll" or "Export" ? ServicesGrid.Items.Count > 0
+                : selected && (action != "CopyHost" || ServicesGrid.SelectedItems.Cast<ServiceRow>().Any(service => !string.IsNullOrWhiteSpace(service.Hostname)));
+            bool Offered(string action) => selected && CanOpenService(row!, action);
+            int count = ServicesGrid.SelectedItems.Count;
+            string title = count > 1 ? string.Format(Loc("Str_Card_Services"), count) : selected ? row!.Service : Loc("Str_Services_Title");
+            // One service: its endpoint, then the device it runs on with that device's type icon, as the device card shows it.
+            bool single = count == 1 && selected;
+            string meta = single ? ServiceEndpoint(row!.IpAddress, row.Port) : "";
+            string host = single ? string.Join("  ·  ", new[] { row!.DeviceName, row.DeviceTypeDisplay }.Where(part => !string.IsNullOrWhiteSpace(part))) : "";
+            card.Items.Add(ScanCards.Header(card, title, meta, icon: single ? DeviceHeaderIcon(row!.DeviceType) : null, detail: host));
+            KillerFamily.Controls.CardTile Tile(string id, string glyph, string caption, string? keys, bool enabled, string? shown = null, bool mirror = false) =>
+                new(glyph, caption, keys, () => RunServiceMenuAction(id, this, new RoutedEventArgs()), mirror, enabled) { Id = id, Shown = shown };
+            var open = new[]
             {
-                string action = item.Tag as string ?? "";
-                if (action is "Browser" or "Ssh" or "SshAs" or "Rdp")
-                    item.Visibility = selected && CanOpenService(row!, action) ? Visibility.Visible : Visibility.Collapsed;
-                item.IsEnabled = action is "SelectAll" or "Export" ? ServicesGrid.Items.Count > 0
-                    : selected && (action != "CopyHost" || ServicesGrid.SelectedItems.Cast<ServiceRow>().Any(service => !string.IsNullOrWhiteSpace(service.Hostname)));
-            }
-            ServiceConnectSeparator.Visibility = selected && new[] { "Browser", "Ssh", "Rdp" }.Any(action => CanOpenService(row!, action))
-                ? Visibility.Visible : Visibility.Collapsed;
+                Tile("Browser", "", Loc("Str_Ctx_OpenBrowser"), "Enter", Offered("Browser"), Loc("Str_Card_Browser")),
+                Tile("Ssh", "", Loc("Str_Ctx_Ssh"), "Ctrl+S", Offered("Ssh")),
+                Tile("Rdp", "", Loc("Str_Ctx_Rdp"), "Ctrl+D", Offered("Rdp")),
+                Tile("SshAs", "", Loc("Str_Ctx_SshAs"), "Ctrl+Shift+S", Offered("SshAs")),
+                Tile("HomeAssistant", "\uE80F", Loc("Str_HA_Title"), null, single),
+            };
+            var copy = new[]
+            {
+                Tile("CopyEndpoint", "", Loc("Str_Services_CopyEndpoint"), "Ctrl+Shift+C", Allowed("CopyEndpoint"), Loc("Str_Card_Endpoint")),
+                Tile("CopyService", "", Loc("Str_Services_CopyName"), "Ctrl+Shift+Y", Allowed("CopyService"), Loc("Str_Services_Service"), mirror: true),
+                Tile("CopyPort", "", Loc("Str_Services_CopyPort"), "Ctrl+Alt+P", Allowed("CopyPort"), Loc("Str_Card_Port")),
+                Tile("CopyIp", "", Loc("Str_Ctx_CopyIp"), "Ctrl+C", Allowed("CopyIp")),
+                Tile("CopyHost", "", Loc("Str_Ctx_CopyHost"), "Ctrl+Alt+C", Allowed("CopyHost")),
+            };
+            var list = new[]
+            {
+                Tile("SelectAll", "", Loc("Str_Ctx_SelectAll"), "Ctrl+A", Allowed("SelectAll")),
+                Tile("Export", "", Loc("Str_Export_ServicesCsv"), "Ctrl+E", Allowed("Export")),
+            };
+            // Customizable: SSH as and Copy service name start in the drawer, so the default card is three full rows.
+            card.Items.Add(ScanCards.Editable(card, "Service", ["Browser", "SelectAll"], ["SshAs", "CopyService"], open, copy, list));
         }
 
         private string ServiceCopyText(string action) => string.Join(Environment.NewLine,
@@ -78,13 +113,12 @@ namespace KillerScan.Controls
                     "CopyIp" => row.IpAddress,
                     "CopyHost" => row.Hostname,
                     _ => ""
-                }).Where(text => !string.IsNullOrWhiteSpace(text)).Distinct(StringComparer.Ordinal));
+                }).Select(ReportExport.ClipboardText).Where(text => !string.IsNullOrWhiteSpace(text)).Distinct(StringComparer.Ordinal));
 
-        private void CopyServiceText(string action) => CopyDeviceText(ServiceCopyText(action));
+        private void CopyServiceText(string action) => CopyToClipboard(ServiceCopyText(action));
 
-        private void ServiceMenu_Click(object sender, RoutedEventArgs e)
+        private void RunServiceMenuAction(string action, object sender, RoutedEventArgs e)
         {
-            if (sender is not MenuItem { Tag: string action }) return;
             if (action.StartsWith("Copy", StringComparison.Ordinal)) CopyServiceText(action);
             else if (action == "HomeAssistant")
             {

@@ -13,37 +13,41 @@ namespace KillerScan.Terminal
     /// </summary>
     internal sealed partial class TerminalControl
     {
-        private MenuItem? _copyItem;
-
+        /// <summary>
+        /// The terminal card: the five clipboard and screen verbs as quick buttons, with Font as
+        /// the one list row. Rebuilt as it opens, so the captions follow the current language and
+        /// Copy is settled from whether anything is selected.
+        /// </summary>
         private void BuildContextMenu()
         {
-            var menu = new ContextMenu();
-
-            _copyItem = Entry("Str_Term_Copy", "Ctrl+Shift+C", 0xE8C8, () => { CopySelection(); ClearSelection(); });
-            menu.Items.Add(_copyItem);
-            menu.Items.Add(Entry("Str_Term_Paste", "Ctrl+Shift+V", 0xE77F, Paste));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Entry("Str_Term_SelectAll", "Ctrl+Shift+A", 0xE8B3, SelectAll));
-            menu.Items.Add(Entry("Str_Term_CopyAll", "Ctrl+Shift+Y", 0xE8C8, CopyAll));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Entry("Str_Term_Clear", "Ctrl+Shift+L", 0xE894, ClearScreen));
-            menu.Items.Add(Entry("Str_Term_Font", null, 0xE8D2, ChooseFont));
-
-            // Copy is only meaningful with a selection, and Paste only with text on the clipboard,
-            // so both are settled as the menu opens rather than left permanently enabled.
-            menu.Opened += (_, _) =>
-            {
-                _copyItem?.IsEnabled = _hasSelection;
-            };
-            ContextMenu = menu;
+            ContextMenu = KillerScan.Controls.ScanCards.Menu();
+            ContextMenuOpening += (_, _) => FillContextMenu();
         }
 
-        private static MenuItem Entry(string key, string? gesture, int glyph, Action action)
+        /// <summary>Fills the card for the pointer and for the Menu key, which opens it directly.</summary>
+        private void FillContextMenu()
         {
-            var item = new MenuItem { InputGestureText = gesture ?? string.Empty, Icon = MenuGlyph.Create(glyph) };
-            item.SetResourceReference(HeaderedItemsControl.HeaderProperty, key);
-            item.Click += (_, _) => action();
-            return item;
+            string L(string key) => TryFindResource(key) as string ?? key;
+            var card = KillerScan.Controls.ScanCards.Prepare(ContextMenu);
+            // The Terminal tab's icon: the card is for the terminal that was right-clicked.
+            card.Items.Add(KillerScan.Controls.ScanCards.Header(card, L("Str_Workspace_Terminal"),
+                icon: KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush")));
+            KillerFamily.Controls.CardTile Tile(string id, string glyph, string key, string? keys, Action run, bool enabled = true, string? shown = null) =>
+                new(glyph, L(key), keys, run, false, enabled) { Id = id, Shown = shown == null ? null : L(shown) };
+            // Customizable: Copy and Paste always show; Select all, Copy all and Font start in the drawer.
+            card.Items.Add(KillerScan.Controls.ScanCards.Editable(card, "Terminal", ["Copy", "Paste"], ["SelectAll", "CopyAll", "Font"],
+                new[]
+                {
+                    Tile("Copy", "", "Str_Term_Copy", "Ctrl+Shift+C", () => { CopySelection(); ClearSelection(); }, _hasSelection, "Str_Ctx_Copy"),
+                    Tile("Paste", "", "Str_Term_Paste", "Ctrl+Shift+V", Paste, true, "Str_Ctx_Paste"),
+                    Tile("SelectAll", "", "Str_Term_SelectAll", "Ctrl+Shift+A", SelectAll, true, "Str_Ctx_SelectAll"),
+                },
+                new[]
+                {
+                    Tile("CopyAll", "", "Str_Term_CopyAll", "Ctrl+Shift+Y", CopyAll, true, "Str_Card_CopyAll"),
+                    Tile("Clear", "", "Str_Term_Clear", "Ctrl+Shift+L", ClearScreen, true, "Str_Card_Clear"),
+                    Tile("Font", "", "Str_Term_Font", null, ChooseFont),
+                }));
         }
 
         /// <summary>The whole session on the clipboard, scrollback included.</summary>

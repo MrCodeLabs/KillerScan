@@ -75,14 +75,22 @@ namespace KillerScan.Shell
         {
             bool flat = ThemeManager.Current == Theme.SE98;
 
-            if (FindName("DevicesPaneShadow") is System.Windows.Controls.Border pane)
-                pane.Effect = flat ? null : TryFindResource("PaneShadow") as System.Windows.Media.Effects.Effect;
+            RaisePageBevel(flat);
 
             // The About card's shadow layer. Collapsed rather than Effect-nulled: its inline
             // DropShadowEffect could not be restored after a null, and collapsing the whole layer
             // also removes the second background it paints.
             if (FindName("AboutShadow") is UIElement sh)
                 sh.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
+            // The What's new card follows the About card: no shadow on 98SE, and its caption band
+            // with the close X shows only there, where the card has a title bar.
+            if (FindName("WhatsNewShadow") is UIElement wsh)
+                wsh.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
+            if (FindName("WhatsNewCaption") is UIElement wcap)
+                wcap.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
+            // The caption band names the card there, so the header row drops its icon and wordmark.
+            if (FindName("WhatsNewLogo") is UIElement wlogo)
+                wlogo.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
             // AboutInfoShadow is NOT collapsed here any more: it now carries the info panel's
             // opaque fill (KillerShell construction), and its shadow opacity is the
             // FlyoutShadowOpacity theme token, which 98SE already zeroes.
@@ -99,13 +107,345 @@ namespace KillerScan.Shell
                 icon.Margin = new Thickness(0, 0, flat ? 5 : 7, 0);
             }
 
-            double h = flat ? 18 : 32;
+            SizeTitleBar();
+            PlaceClassicToolbar(flat);
+            SnapScanBarButtons();
+            UpdateCaptionGlyphs();
+        }
+
+        private double _titleBarHeight = 29;
+
+        /// <summary>
+        /// The family's 29px bar (TitleBarHeight) everywhere but the 18px Win98 caption. Outside 98SE the scan bar
+        /// and the view tabs ride in the bar and grow with the app size, so the bar grows with them, to whole pixels
+        /// (Steve 2026-11-29: at 125% Scan was 28.75px tall in a 29px bar and the address box touched both edges).
+        /// 98SE moves both to their own rows, so its caption stays fixed. The row, the draggable caption and the
+        /// window buttons move together, or the strip you can drag stops matching the bar you can see.
+        /// </summary>
+        private const double Win98CaptionButtonWidth = 16, Win98CaptionButtonHeight = 14;
+
+        private void SizeTitleBar()
+        {
+            bool flat = ThemeManager.Current == Theme.SE98;
+            double bar = TryFindResource("TitleBarHeight") is double b && b > 0 ? b : 29;
+            // The view bar's tallest control, the address box, always keeps at least a pixel over and under it: touching the
+            // bar's edge it ran over the pane's border below (Steve 2026-11-29). At 70% the plain 29 times the size is short.
+            // The view bar's own height times the size, since layout rounds the scaled host down past the box's last fraction.
+            double scale = _appScale > 0 ? _appScale : 1;
+            double content = !flat && TitleToolbarHost.IsVisible && _workspaceToolbar.ActualHeight > 0
+                ? Math.Ceiling(_workspaceToolbar.ActualHeight * scale - 0.01) + 2 : 0;
+            double h = flat ? 18 : Math.Max(Math.Round(bar * scale), content);
+            // Trash Polka pins its ink to the window and repaints a surface only when its size changes. A taller bar moves
+            // everything under it down without resizing some of it, like the active tab in its own row, whose ink then
+            // sat 7px off the page's at 124%. So every surface repaints once the new bar is laid out.
+            if (h != _titleBarHeight && IsLoaded)
+                Dispatcher.BeginInvoke(new Action(Controls.ThemeMotif.Retune), System.Windows.Threading.DispatcherPriority.Loaded);
+            bool changed = h != _titleBarHeight;
+            _titleBarHeight = h;
+            // The title bar's tabs are sized from the bar (WorkspaceTabs.cs ApplyTabInsets).
+            if (changed && _tabsInTitle)
+                foreach (var tab in _viewTabs.Values) ApplyTabInsets((Controls.TabSurfaceBorder)tab);
             if (FindName("RootGrid") is System.Windows.Controls.Grid root && root.RowDefinitions.Count > 0)
                 root.RowDefinitions[0].Height = new GridLength(h);
             var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
             chrome?.CaptionHeight = h;
-            PlaceClassicToolbar(flat);
-            UpdateCaptionGlyphs();
+            // The window's own value outranks the theme's. Win98's caption buttons are 16x14, 2px in from the top and
+            // bottom of its 18px caption (ScanCaptionButtonsMargin), where the kit's 20x18 fill it edge to edge.
+            if (flat)
+            {
+                Resources["CaptionButtonHeight"] = Win98CaptionButtonHeight;
+                Resources["CaptionButtonWidth"] = Win98CaptionButtonWidth;
+            }
+            else
+            {
+                Resources["CaptionButtonHeight"] = h;
+                Resources.Remove("CaptionButtonWidth");
+            }
+        }
+
+        /// <summary>
+        /// 98SE's push buttons draw their bevel on whole device pixels, so a button scaled to a fractional height (23px
+        /// at 110% is 25.3) shows 25 rows while its text centers on 25.3, and Scan and Location read a row low. On 98SE the
+        /// scan bar's buttons take the nearest whole height at the app size instead. Layout rounding works in the bar's own
+        /// units, under its scale, and would round that height straight back to 23, so those buttons go without it there.
+        /// The other themes have no bevel there and keep their 23px.
+        /// </summary>
+        private void SnapScanBarButtons()
+        {
+            bool flat = ThemeManager.Current == Theme.SE98;
+            double scale = _appScale > 0 ? _appScale : 1;
+            var labelled = new List<Control>();
+            foreach (string name in new[] { "ScanBtn", "ScanMenuButton", "LocationButton" })
+                if (_scanWorkspace?.FindName(name) is Control button)
+                {
+                    button.Height = flat ? Math.Round(ScanBarButtonHeight * scale) / scale : ScanBarButtonHeight;
+                    if (flat && scale != 1) button.UseLayoutRounding = false;
+                    else button.ClearValue(UseLayoutRoundingProperty);
+                    labelled.Add(button);
+                }
+            // Keep Alive's Start and Stop sit in the same bar and stretch to its height, 22px on 98SE. Their bevel needs whole
+            // device rows as the scan bar's does, or at 125% its bottom edge lands on half a row and smears, so on 98SE at a
+            // fractional size CenterLabel trims the stretched height to whole rows once layout has made it.
+            foreach (string name in new[] { "StartButton", "StopButton" })
+                if (_watchWorkspace?.FindName(name) is Control button)
+                {
+                    button.ClearValue(HeightProperty);
+                    button.ClearValue(VerticalAlignmentProperty);
+                    if (flat && scale != 1) { button.UseLayoutRounding = false; _wholeRowHeights.Add(button); }
+                    else { button.ClearValue(UseLayoutRoundingProperty); _wholeRowHeights.Remove(button); }
+                    labelled.Add(button);
+                }
+            QueueCenterLabels(labelled);
+            if (_scanWorkspace == null) return;
+            // 98SE puts the filter at the scan bar's right end, so it takes the bar's 23px square. In the other themes it
+            // stays the caption's 26px button.
+            double filterHeight = flat ? Math.Round(ScanBarButtonHeight * scale) / scale : 26;
+            if (_scanWorkspace.FindName("FilterToggleButton") is FrameworkElement filter)
+            {
+                filter.Height = filterHeight;
+                filter.Width = filterHeight;
+                filter.Margin = flat ? new Thickness(0) : new Thickness(0, 2, 6, 2);
+                filter.VerticalAlignment = VerticalAlignment.Center;
+            }
+            if (_scanWorkspace.FindName("FilterBox") is FrameworkElement box)
+            {
+                box.Height = filterHeight;
+                box.Margin = flat ? new Thickness(4, 0, 0, 0) : new Thickness(0, 2, 6, 2);
+            }
+            // On 98SE the filter's right edge lines up with the page's, as Win98 lines a dialog's buttons up with its tab
+            // page, rather than standing on the frame, where its edge and the frame's read as one zebra stripe.
+            double pageInset = flat && ScaleHost.TryFindResource("DevicesPaneMargin") is Thickness inset ? inset.Right : 0;
+            TitleTools.Margin = flat ? new Thickness(0, 0, pageInset, 0) : new Thickness(0, 0, 6, 0);
+        }
+
+        // Controls/ScanWorkspace.xaml: the scan bar's buttons.
+        private const double ScanBarButtonHeight = 23;
+
+        /// <summary>
+        /// A text label centered in a button's face sits low, because the font's line box carries its leading over the
+        /// capitals, and at a fractional app size the line box lands on part of a device row and rounds either way. So the
+        /// label is placed from the font's own metrics instead: its baseline goes on a whole device row, chosen so the
+        /// capitals have as much face over them as under, or one row more under, never less (Steve 2026-11-29, told twice;
+        /// TitleBarTabsTests.ScanBarCentered). Any padding only moves the label before this places it. It runs after each
+        /// layout pass, since a new label, theme, app size or bar height all move the face, and the move is a render
+        /// transform, which never starts another layout pass. The scan bar's arrow is placed the same way.
+        /// </summary>
+        private readonly HashSet<Control> _centeredLabels = new(), _wholeRowHeights = new();
+        private readonly Dictionary<Control, string> _labelPlacedFor = new();
+
+        private void QueueCenterLabels(IEnumerable<Control> buttons)
+        {
+            foreach (var button in buttons)
+                if (_centeredLabels.Add(button))
+                {
+                    void Center(object? sender, EventArgs e) => CenterLabel(button);
+                    button.LayoutUpdated += Center;
+                }
+            foreach (var button in _centeredLabels) CenterLabel(button);
+        }
+
+        private void CenterLabel(Control button)
+        {
+            if (Content is not Visual root || !button.IsVisible || !root.IsAncestorOf(button)) return;
+            if (_wholeRowHeights.Contains(button) && double.IsNaN(button.Height) && button.ActualHeight > 0)
+            {
+                // The stretched height to whole device rows, held at the slot's top, which the bar keeps on a whole row.
+                var place = button.TransformToVisual(root);
+                double rows = (place.Transform(new Point(0, button.ActualHeight)).Y - place.Transform(new Point()).Y)
+                    * (PresentationSource.FromVisual(root)?.CompositionTarget?.TransformToDevice.M22 ?? 1);
+                button.VerticalAlignment = VerticalAlignment.Top;
+                button.Height = button.ActualHeight * Math.Round(rows) / rows;
+                return;
+            }
+            var label = FindLabel(button);
+            if (label == null || string.IsNullOrEmpty(label.Text)) return;
+            var presenter = FindPresenter(button);
+            if (presenter == null || !presenter.IsAncestorOf(label)) return;
+            if (presenter.RenderTransform is not TranslateTransform shift || shift.IsFrozen)
+            {
+                // A new transform only reaches the drawn label at the next arrange, and both the outlines and the render
+                // below read the drawn one, so the label is placed on the pass after it is installed.
+                presenter.RenderTransform = new TranslateTransform();
+                _labelPlacedFor.Remove(button);
+                presenter.InvalidateArrange();
+                return;
+            }
+
+            double device = PresentationSource.FromVisual(root)?.CompositionTarget?.TransformToDevice.M22 ?? 1;
+            // Presenter units to device rows: the app size and the screen's own scale together.
+            var toRoot = presenter.TransformToVisual(root);
+            double k = (toRoot.Transform(new Point(0, 1)).Y - toRoot.Transform(new Point(0, 0)).Y) * device;
+            if (k <= 0) return;
+            // Layout passes run all over the app, a live scan's grid among them, so the text is measured again only when
+            // something that moves it has changed: the face, the size, the label, its font or the presenter's place.
+            var faceNow = button.TransformToVisual(root).TransformBounds(new Rect(button.RenderSize));
+            var at = toRoot.Transform(new Point());
+            string key = $"{faceNow.Top:0.###},{faceNow.Bottom:0.###},{k:0.####},{at.Y - shift.Y * k / device:0.###},"
+                + $"{label.Text},{label.FontFamily},{label.FontSize},{label.FontWeight},{TextOptions.GetTextFormattingMode(label)}";
+            if (_labelPlacedFor.TryGetValue(button, out var placed) && placed == key) return;
+            _labelPlacedFor[button] = key;
+
+            // Where a text's outline sits in its own line box, measured on the font the text actually renders with, so a
+            // fallback font is measured as itself, and in the text's own formatting mode, since Display mode lays a line
+            // out on the font's GDI metrics and puts the baseline elsewhere than Ideal does. The label's ink runs from the
+            // top of its own letters, a round S's overshoot included, down to the baseline, so a descender such as Stop's p
+            // never lifts it; an icon glyph beside it, like Location's pin, counts whole.
+            FormattedText Line(TextBlock text, string s) => new(s, System.Globalization.CultureInfo.CurrentUICulture,
+                text.FlowDirection, new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+                text.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(text), VisualTreeHelper.GetDpi(text).PixelsPerDip);
+            // Device rows with the current shift taken back out.
+            double Row(Visual part, double y) =>
+                (part.TransformToVisual(root).Transform(new Point(0, y)).Y * device) - shift.Y * k;
+            var labelLine = Line(label, label.Text);
+            // Measured against renders on every theme from 100% to 125%: the capitals' band, a capital H's top down to the
+            // baseline, places the label best everywhere except Display-mode text drawn at a fractional size, where the
+            // letters' own outlines, a round S's overshoot included, do.
+            bool capsBand = TextOptions.GetTextFormattingMode(label) != TextFormattingMode.Display
+                || Math.Abs(k - Math.Round(k)) < 0.001;
+            var letters = (capsBand ? Line(label, "H") : labelLine).BuildGeometry(new Point()).Bounds;
+            double baseline = Row(label, label.Padding.Top + labelLine.Baseline);
+            double inkTop = Row(label, label.Padding.Top + letters.Top);
+            double inkBottom = capsBand ? baseline : Math.Min(Row(label, label.Padding.Top + letters.Bottom), baseline);
+            foreach (var icon in Descendants<KillerFamily.Accessibility.Glyph>(presenter))
+            {
+                if (!icon.IsVisible || string.IsNullOrEmpty(icon.Text)) continue;
+                var bounds = Line(icon, icon.Text).BuildGeometry(new Point()).Bounds;
+                if (bounds.IsEmpty) continue;
+                inkTop = Math.Min(inkTop, Row(icon, icon.Padding.Top + bounds.Top));
+                inkBottom = Math.Max(inkBottom, Row(icon, icon.Padding.Top + bounds.Bottom));
+            }
+
+            double top = Math.Round(faceNow.Top * device), bottom = Math.Round(faceNow.Bottom * device);
+            // The label's baseline goes on a whole device row; of those, the one whose ink has as much face over it as
+            // under, or one row more under, and closest to where layout put it. With outlines, a smoothed edge that covers
+            // a quarter of a row or more reads as ink on that row.
+            double best = double.NaN, bestScore = double.MaxValue;
+            for (double row = Math.Round(baseline) - 8; row <= Math.Round(baseline) + 8; row++)
+            {
+                double d = row - baseline;
+                double over = (capsBand ? Math.Round(inkTop + d) : Math.Floor(inkTop + d + 0.25)) - top;
+                double under = bottom - (capsBand ? Math.Round(inkBottom + d) : Math.Ceiling(inkBottom + d - 0.25));
+                double score = Math.Abs(under - over - 0.5) * 100 + Math.Abs(d);
+                if (score < bestScore) { bestScore = score; best = d; }
+            }
+            if (double.IsNaN(best)) return;
+            // A symbol such as the scan bar's arrow has no capitals or baseline to place it by, so it starts where layout
+            // put it and only the measured rows below move it.
+            bool words = false;
+            foreach (char c in label.Text) words |= char.IsLetterOrDigit(c);
+            double y = words ? best / k : 0;
+            if (Math.Abs(shift.Y - y) > 0.001) shift.Y = y;
+
+            // The outlines are unhinted, and at a fractional app size the drawn capitals can land a row off them, which left
+            // Scan 2px high at 120% and Location 1px low at 110%. So the label's real ink is read from a render of the bar
+            // and moved by whole device rows, which leaves its pixels exactly as drawn, only higher or lower.
+            if (MeasuredInk(root, button, label, presenter, labelLine, Line, device, top, bottom) is not (int first, int last)) return;
+            int spaceOver = first - (int)top, spaceUnder = (int)bottom - 1 - last;
+            int move = (spaceOver + spaceUnder) / 2 - spaceOver;
+            if (move != 0) shift.Y += move / k;
+        }
+
+        /// <summary>
+        /// The first and last device rows of a label's ink in its face, from a render of the window down to the face's
+        /// bottom: rows that stand out from the face's own color by 150, or by half the face's strongest contrast where
+        /// that is lower (TitleBarTabsTests.Centered reads them the same way). Letters with a descender, such as Stop's p
+        /// or a location's g, are left out, so a descender never lifts the label; an icon glyph beside it counts whole.
+        /// </summary>
+        private static (int, int)? MeasuredInk(Visual root, Control button, TextBlock label, ContentPresenter presenter,
+            FormattedText labelLine, Func<TextBlock, string, FormattedText> line, double device, double top, double bottom)
+        {
+            if (root is not FrameworkElement whole || whole.ActualWidth <= 0) return null;
+            var face = button.TransformToVisual(root).TransformBounds(new Rect(button.RenderSize));
+            int width = (int)Math.Ceiling(whole.ActualWidth * device);
+            int height = (int)Math.Min(Math.Ceiling(whole.ActualHeight * device), bottom + 2);
+            if (width <= 0 || height <= 0 || bottom <= top) return null;
+            var image = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96 * device, 96 * device, PixelFormats.Pbgra32);
+            image.Render(root);
+            var pixels = new byte[width * height * 4];
+            image.CopyPixels(pixels, width * 4, 0);
+
+            double scale = (button.TransformToVisual(root).Transform(new Point(0, 1)).Y - button.TransformToVisual(root).Transform(new Point()).Y) * device;
+            int left = (int)Math.Round(face.Left * device), right = (int)Math.Round(face.Right * device);
+            int from = Math.Max(0, left + (int)Math.Round(6 * scale)), to = Math.Min(width, right - (int)Math.Round(6 * scale));
+            int edge = (int)Math.Ceiling(2 * scale), rowTop = (int)top + edge, rowBottom = Math.Min(height, (int)bottom - edge);
+            if (to <= from || rowBottom <= rowTop) return null;
+            // Columns under a letter that hangs below the baseline, unless every letter hangs, like the scan bar's arrow glyph.
+            var skip = new bool[width];
+            var toLabel = label.TransformToVisual(root);
+            var hangs = new List<int>();
+            int letters = 0;
+            for (int i = 0; i < label.Text.Length; i++)
+            {
+                if (char.IsWhiteSpace(label.Text[i])) continue;
+                letters++;
+                var letter = line(label, label.Text.Substring(i, 1));
+                var outline = letter.BuildGeometry(new Point()).Bounds;
+                if (!outline.IsEmpty && outline.Bottom > letter.Baseline + label.FontSize * 0.08) hangs.Add(i);
+            }
+            if (hangs.Count == letters) hangs.Clear();
+            foreach (int i in hangs)
+            {
+                var cell = labelLine.BuildHighlightGeometry(new Point(label.Padding.Left, label.Padding.Top), i, 1)?.Bounds ?? Rect.Empty;
+                if (cell.IsEmpty) continue;
+                int a = (int)Math.Floor(toLabel.Transform(cell.TopLeft).X * device), b = (int)Math.Ceiling(toLabel.Transform(cell.TopRight).X * device);
+                for (int x = Math.Max(from, Math.Min(a, b)); x < Math.Min(to, Math.Max(a, b)); x++) skip[x] = true;
+            }
+            foreach (var icon in Descendants<KillerFamily.Accessibility.Glyph>(presenter))
+            {
+                if (!icon.IsVisible) continue;
+                var span = icon.TransformToVisual(root).TransformBounds(new Rect(icon.RenderSize));
+                for (int x = Math.Max(from, (int)Math.Floor(span.Left * device)); x < Math.Min(to, (int)Math.Ceiling(span.Right * device)); x++) skip[x] = false;
+            }
+
+            int at = ((int)((top + bottom) / 2) * width + left + (int)Math.Round(4 * scale)) * 4;
+            if (at < 0 || at + 2 >= pixels.Length) return null;
+            int Ink(int x, int y)
+            {
+                int i = (y * width + x) * 4;
+                return Math.Abs(pixels[i] - pixels[at]) + Math.Abs(pixels[i + 1] - pixels[at + 1]) + Math.Abs(pixels[i + 2] - pixels[at + 2]);
+            }
+            int strongest = 0;
+            for (int y = rowTop; y < rowBottom; y++)
+                for (int x = from; x < to; x++) if (!skip[x]) strongest = Math.Max(strongest, Ink(x, y));
+            int cutoff = Math.Min(150, strongest / 2), first = -1, last = -1;
+            if (strongest == 0) return null;
+            for (int y = rowTop; y < rowBottom; y++)
+                for (int x = from; x < to; x++)
+                    if (!skip[x] && Ink(x, y) > cutoff) { if (first < 0) first = y; last = y; break; }
+            return first < 0 ? null : (first, last);
+        }
+
+        private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
+
+        // The button's own text: Location's name rather than its pin glyph, and the text a string Content generates.
+        private static TextBlock? FindLabel(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is TextBlock text && child is not KillerFamily.Accessibility.Glyph && !string.IsNullOrEmpty(text.Text)) return text;
+                if (FindLabel(child) is { } found) return found;
+            }
+            return null;
+        }
+
+        private static ContentPresenter? FindPresenter(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is ContentPresenter presenter) return presenter;
+                if (FindPresenter(child) is { } found) return found;
+            }
+            return null;
         }
 
         private Panel? _toolbarCaptionParent, _filterCaptionParent;
@@ -130,7 +470,65 @@ namespace KillerScan.Shell
                 Grid.SetColumn(control, 0);
                 Grid.SetColumnSpan(control, 2);
                 control.HorizontalAlignment = classic && first ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+                // ScaleHost turns text to Ideal and layout rounding off at a fractional app size (AppScale.cs). In the
+                // caption the bar keeps the window's Display text and rounding, which its buttons are centered for; under
+                // ScaleHost's, Location sat 1.5px high at 125% and Scan and Location 1px low at 110% on 98SE. So the bar
+                // keeps the window's text and rounding wherever it sits.
+                if (classic)
+                {
+                    TextOptions.SetTextFormattingMode(control, TextOptions.GetTextFormattingMode(this));
+                    TextOptions.SetTextRenderingMode(control, TextOptions.GetTextRenderingMode(this));
+                    control.UseLayoutRounding = UseLayoutRounding;
+                }
+                else
+                {
+                    control.ClearValue(TextOptions.TextFormattingModeProperty);
+                    control.ClearValue(TextOptions.TextRenderingModeProperty);
+                    control.ClearValue(UseLayoutRoundingProperty);
+                }
             }
+            AlignScanRowToolbar();
+        }
+
+        /// <summary>
+        /// The theme draws the pane as Win32's sunken edge (MainWindow.xaml, the four PaneBevel
+        /// layers). With the view tabs joined to it, the pane is a Win98 tab control's PAGE, which
+        /// is raised: white top and left, black right and foot with #808080 inside them. So on
+        /// 98SE the same four layers are turned around here: the white layer takes the top and
+        /// left, the black one the right and foot on the outside, the #808080 one the right and
+        /// foot inside, and the #dfdfdf one draws nothing. The strip covers the page's edge on
+        /// its own side with its join line (RetroTabs). Any other theme keeps its own values.
+        /// </summary>
+        private void RaisePageBevel(bool flat)
+        {
+            if (FindName("PaneBevelDark") is not System.Windows.Controls.Border dark
+                || FindName("PaneBevelLight") is not System.Windows.Controls.Border light
+                || FindName("PaneBevelDark2") is not System.Windows.Controls.Border dark2
+                || FindName("PaneBevelLight2") is not System.Windows.Controls.Border light2) return;
+            if (flat)
+            {
+                // Win98's page edge is two pixels a side: white then #dfdfdf on the top and left, #808080 then black on
+                // the right and foot. The strip's page line (RetroTabs) lies on the pane's white top row. Layers paint
+                // in this order: #808080, white, black, #dfdfdf, so the margins keep each from covering the next one's
+                // corner, and the #dfdfdf ring covers the first column header's own white top.
+                light.Margin = new Thickness(0);
+                light.BorderThickness = new Thickness(1, 1, 0, 0);
+                dark2.Margin = new Thickness(0);
+                dark2.BorderThickness = new Thickness(0, 0, 1, 1);
+                dark.Margin = new Thickness(1);
+                dark.BorderThickness = new Thickness(0, 0, 1, 1);
+                light2.Margin = new Thickness(1, 1, 2, 2);
+                light2.BorderThickness = new Thickness(1, 1, 0, 0);
+                return;
+            }
+            light.ClearValue(FrameworkElement.MarginProperty);
+            light.SetResourceReference(System.Windows.Controls.Border.BorderThicknessProperty, "PaneBevelDarkThickness");
+            dark.ClearValue(FrameworkElement.MarginProperty);
+            dark.SetResourceReference(System.Windows.Controls.Border.BorderThicknessProperty, "PaneBevelLightThickness");
+            dark2.SetResourceReference(FrameworkElement.MarginProperty, "PaneBevelInnerMargin");
+            dark2.SetResourceReference(System.Windows.Controls.Border.BorderThicknessProperty, "PaneBevel2LightThickness");
+            light2.SetResourceReference(FrameworkElement.MarginProperty, "PaneBevelInnerMargin");
+            light2.SetResourceReference(System.Windows.Controls.Border.BorderThicknessProperty, "PaneBevel2DarkThickness");
         }
 
         private void UpdateCaptionGlyphs()
@@ -169,7 +567,7 @@ namespace KillerScan.Shell
             if (FindName("FilmGrainCheck") is CheckBox filmGrain)
             {
                 filmGrain.IsChecked = FilmGrain.Enabled;
-                filmGrain.ToolTip = $"{Loc("Str_Theme_FilmGrain")} (Alt+Shift+G)";
+                filmGrain.ToolTip = KillerFamily.Layout.ShortcutHints.WithHint(Loc("Str_Theme_FilmGrain"), "Alt+Shift+G");
             }
             _syncingThemeRadios = true;
             try
@@ -192,9 +590,11 @@ namespace KillerScan.Shell
             {
                 if (content.Parent is Panel parent) parent.Children.Remove(content);
                 oldPopup.IsOpen = false;
-                // Hover rows sit 4px in from both menu edges: 12 left less the row's -8, and
-                // 2 right plus the row's own 2.
-                content.Margin = new Thickness(12, 10, 2, 10);
+                // The card's padding is zeroed below and the content carries the inset, so the
+                // hover rows, the accent pills, the first row and Film Grain all sit 8px from the
+                // card's outer edge: 1px border plus 15 less the row's -8 on the left, 5 plus the
+                // pills' 2 on the right, 7 top and bottom. Same numbers as the kit's ThemePicker.
+                content.Margin = new Thickness(15, 7, 5, 7);
 
                 var itemStyle = new Style(typeof(MenuItem));
                 var itemTemplate = new ControlTemplate(typeof(MenuItem));
@@ -204,7 +604,7 @@ namespace KillerScan.Shell
                 itemTemplate.VisualTree = presenter;
                 itemStyle.Setters.Add(new Setter(Control.TemplateProperty, itemTemplate));
 
-                _themeContextMenu = new ContextMenu { ItemContainerStyle = itemStyle };
+                _themeContextMenu = new ContextMenu { ItemContainerStyle = itemStyle, Padding = new Thickness(0) };
                 _themeContextMenu.Items.Add(content);
                 _themeContextMenu.PreviewMouseWheel += Menu_ForwardWheelToGrid;
             }
@@ -231,18 +631,25 @@ namespace KillerScan.Shell
         private static readonly (Accent Accent, string Hex)[] SE98StripColors =
             [(Accent.Red, "#800000"), (Accent.Orange, "#A05000"), (Accent.Yellow, "#EAD900"), (Accent.Green, "#006000"),
              (Accent.Teal, "#008080"), (Accent.Blue, "#000080"), (Accent.Purple, "#5A376E"), (Accent.Magenta, "#750052")];
+        // Blood, Ember, Yellow, Moss, Teal, Cobalt, Violet, Rose.
+        private static readonly (Accent Accent, string Hex)[] TrashPolkaStripColors =
+            [(Accent.Red, "#D7263D"), (Accent.Orange, "#EE7B22"), (Accent.Yellow, "#EED500"), (Accent.Green, "#7A9A3A"),
+             (Accent.Teal, "#1E9A96"), (Accent.Blue, "#3A6FD0"), (Accent.Purple, "#8A4CC2"), (Accent.Magenta, "#E4588E")];
 
         private static (Accent Accent, string Hex)[] StripColorsFor(Theme family) => family switch
         {
             Theme.Light => LightStripColors,
             Theme.Black => BlackStripColors,
             Theme.SE98 => SE98StripColors,
+            Theme.TrashPolka => TrashPolkaStripColors,
             _ => DarkStripColors,
         };
 
         private Theme _stripFamily = Theme.Dark;
         private bool _stripOpen;
-        private const double AccentStripWidth = 39;
+        // 7 gap from the divider, the 26px pill, its 2px right margin: no slack, so the pill's
+        // right edge lands 8px inside the card (the content's 5 plus the 1px border).
+        private const double AccentStripWidth = 35;
         private const double AccentStripSlideMs = 180;
         private Border[] StripDots =>
             [AccentStripDot0, AccentStripDot1, AccentStripDot2, AccentStripDot3, AccentStripDot4, AccentStripDot5, AccentStripDot6, AccentStripDot7];
@@ -259,7 +666,8 @@ namespace KillerScan.Shell
                 brush = (Brush)new BrushConverter().ConvertFromString(flatHex)!;
             else
             {
-                string path = accent == Accent.Green
+                // The accent a family bakes into its base palette has no overlay of its own.
+                string path = accent.ToString() == ThemeAccentRules.BakedAccent(family.ToString())
                     ? $"Themes/{family}.xaml"
                     : $"Themes/Accents/{family}/{accent}.xaml";
                 var palette = new ResourceDictionary
@@ -409,11 +817,13 @@ namespace KillerScan.Shell
             (Services.Locale.ItIT, "Italiano",    "it-IT"),
             (Services.Locale.JaJP, "日本語",      "ja-JP"),
             (Services.Locale.KkKZ, "Қазақша",    "kk-KZ"),
+            (Services.Locale.KoKR, "한국어",      "ko-KR"),
             (Services.Locale.NbNO, "Norsk bokmål",      "nb-NO"),
             (Services.Locale.PlPL, "Polski",      "pl-PL"),
             (Services.Locale.PtBR, "Português (Brasil)",    "pt-BR"),
             (Services.Locale.RuRU, "Русский",    "ru-RU"),
             (Services.Locale.SlSI, "Slovenščina", "sl-SI"),
+            (Services.Locale.SvSE, "Svenska",    "sv-SE"),
             (Services.Locale.TrTR, "Türkçe",     "tr-TR"),
             (Services.Locale.UkUA, "Українська", "uk-UA"),
             (Services.Locale.ViVN, "Tiếng Việt", "vi-VN"),
@@ -428,24 +838,18 @@ namespace KillerScan.Shell
         private void BuildLanguageMenu(ContextMenu menu)
         {
             menu.Items.Clear();
+            menu.Padding = new Thickness(0);   // the columns' margin is the whole 8px edge, as in the theme menu
 
-            var itemStyle = new Style(typeof(MenuItem));
-            var itemTemplate = new ControlTemplate(typeof(MenuItem));
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.ContentSourceProperty, "Header");
-            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-            itemTemplate.VisualTree = presenter;
-            itemStyle.Setters.Add(new Setter(Control.TemplateProperty, itemTemplate));
-            menu.ItemContainerStyle = itemStyle;
-
-            var columns = new StackPanel { Orientation = Orientation.Horizontal,
-                                           Margin = new Thickness(12, 10, 14, 10) };
-            var left = new StackPanel { Width = 200 };
-            var right = new StackPanel { Width = 200 };
+            // KillerUI's language menu: each hover row sits 8px from the card's outer edge, and the
+            // divider sits 8px from the hover boxes on both sides.
+            var columns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(15, 7, 5, 7) };
+            // 226 = the old 200 plus the 18px flag and its 8px gap, so long names keep their room.
+            var left = new StackPanel { Width = 226 };
+            var right = new StackPanel { Width = 226 };
             var divider = new Border
             {
                 Width = 1,
-                Margin = new Thickness(6, 8, 7, 8),
+                Margin = new Thickness(6, 8, 16, 8),
                 Opacity = 0.18,
                 IsHitTestVisible = false,
                 OpacityMask = new LinearGradientBrush
@@ -464,6 +868,12 @@ namespace KillerScan.Shell
             columns.Children.Add(left);
             columns.Children.Add(divider);
             columns.Children.Add(right);
+            // The rows take the language lists' spacing in place of the flyout rows' (on 98SE those are
+            // packed menu rows). Horizontal padding stays the radio row's.
+            var radioPad = (Thickness)Application.Current.FindResource("ThemeRadioPadding");
+            var rowPad = (Thickness)Application.Current.FindResource("LanguageRowPadding");
+            columns.Resources["ThemeRadioMargin"] = (Thickness)Application.Current.FindResource("LanguageRowMargin");
+            columns.Resources["ThemeRadioPadding"] = new Thickness(radioPad.Left, rowPad.Top, radioPad.Right, rowPad.Bottom);
             int half = (Languages.Length + 1) / 2;
             int index = 0;
             var current = Services.LocaleManager.Current;
@@ -472,14 +882,14 @@ namespace KillerScan.Shell
             {
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                var nameBlock = new TextBlock
-                {
-                    Text = name,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    FontFamily = new FontFamily("Segoe UI, Microsoft JhengHei UI, Nirmala UI"),
-                };
+                var flag = KillerScan.Controls.LanguageFlags.Badge(loc);
+                flag.Margin = new Thickness(0, 0, 8, 0);
+                // The row's own font (UiFont already falls back for other scripts), so the ring centers on the capitals.
+                var nameBlock = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(nameBlock, 1);
                 var codeBlock = new TextBlock
                 {
                     Text = code,
@@ -488,7 +898,8 @@ namespace KillerScan.Shell
                     HorizontalAlignment = HorizontalAlignment.Right,
                 };
                 codeBlock.SetResourceReference(TextBlock.ForegroundProperty, "MutedTextBrush");
-                Grid.SetColumn(codeBlock, 1);
+                Grid.SetColumn(codeBlock, 2);
+                grid.Children.Add(flag);
                 grid.Children.Add(nameBlock);
                 grid.Children.Add(codeBlock);
 
@@ -504,7 +915,18 @@ namespace KillerScan.Shell
                 radio.Checked += Lang_Checked;
                 (index++ < half ? left : right).Children.Add(radio);
             }
-            menu.Items.Add(columns);
+            // The rows' 8px gap is for between rows; under the last one it would double the bottom edge.
+            foreach (var column in new[] { left, right })
+                if (column.Children.Count > 0 && column.Children[column.Children.Count - 1] is FrameworkElement last)
+                    last.Margin = new Thickness(last.Margin.Left, last.Margin.Top, last.Margin.Right, 0);
+
+            // PanelMenuItem is the gutter-free container for custom menu panels, as in KillerUI.
+            menu.Items.Add(new MenuItem
+            {
+                Header = columns,
+                StaysOpenOnClick = true,
+                Style = (Style)FindResource("PanelMenuItem"),
+            });
         }
 
         private void Lang_Checked(object sender, RoutedEventArgs e)
@@ -513,17 +935,13 @@ namespace KillerScan.Shell
                 && Enum.TryParse<Services.Locale>(tag, out var loc)
                 && loc != Services.LocaleManager.Current)
             {
+                // LocaleChanged relocalizes the code-built UI; see OnShellLocaleChanged.
                 Services.LocaleManager.Apply(loc);
-                RelocalizeDynamicUi();
             }
         }
 
         /// <summary>Look up a localized string; falls back to the key name if missing.</summary>
         private string Loc(string key) => Application.Current.TryFindResource(key) as string ?? key;
-
-        /// <summary>Re-applies strings to UI built in code (column headers, status, count, scan button),
-        /// so a live language switch updates them. Static {DynamicResource Str_*} XAML updates itself.</summary>
-        private void RelocalizeDynamicUi() => RefreshWorkspaceLocale();
 
 
         // The theme flyout and context menus take mouse capture while open (StaysOpen=False),

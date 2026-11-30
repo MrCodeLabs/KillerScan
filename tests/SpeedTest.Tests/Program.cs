@@ -25,16 +25,49 @@ internal static class Program
     private static int _passed;
     private static SpeedTestResult? _internetResult;
 
+    private const string TestDataVariable = "KILLERSCAN_TEST_DATA";
+
     private static async Task<int> Main(string[] args)
+    {
+        // The real app's idle Trash Polka prewarm starts its own exe as a windowless cache builder. Under RealAppHost
+        // that exe is this one, so it answers the same way App.OnStartup does instead of running a suite.
+        if (KillerScan.Controls.ThemeMotif.TryRunCacheBuilder(args, KillerScan.Services.AppInfo.DisplayName) is int builderExit)
+            return builderExit;
+        // Before anything touches a store: the app's data folder is a scratch folder, shared with
+        // the child processes some suites start, so no test reads or writes the user's real data.
+        string? owned = null;
+        string? data = Environment.GetEnvironmentVariable(TestDataVariable);
+        if (string.IsNullOrEmpty(data))
+        {
+            data = owned = Path.Combine(Path.GetTempPath(), "KillerScanTests", Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable(TestDataVariable, data);
+        }
+        Directory.CreateDirectory(data);
+        KillerScan.Services.AppDataFolder.Path = data;
+        try { return await RunSuites(args); }
+        finally
+        {
+            if (owned != null) try { Directory.Delete(owned, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static async Task<int> RunSuites(string[] args)
     {
         try
         {
+            if (args.SequenceEqual(new[] { "--fork-ha-ui" }))
+            {
+                HistoryUiTests.Isolated = ForkHaUiChecks.RunOffscreen;
+                await HistoryUiTests.Run(lifecycleOnly: true);
+                return 0;
+            }
             if (args.SequenceEqual(new[] { "--survey" })) { SurveyTests.Run(); return 0; }
             if (args.Length == 3 && args[0] == "--survey-phase") { SurveyTests.Phase(args[1], args[2]); return 0; }
             if (args.SequenceEqual(new[] { "--fork-upgrade" })) { await ForkUpgradeTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--installation-cleanup" }))
             {
                 InstallationCleanupTests.Run();
+                UpdateTrustRegressionTests.Run();
                 UpdateHandoffTests.Run();
                 UpdateHelperLaunchTests.Run();
                 ReleaseIdentityTests.Run();
@@ -57,6 +90,7 @@ internal static class Program
                 await Reject(Mode.NoAck, SpeedTestFailureKind.TransferFailed);
                 Console.WriteLine("PASS: empty download and unacknowledged upload rejection."); return 0;
             }
+            if (args.SequenceEqual(new[] { "--kit-net48" })) { KitNet48Tests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--terminal-memory" })) { TerminalMemoryTests.Run(); return 0; }
             if (args.Length == 2 && args[0] == "--terminal-memory-child") { TerminalMemoryTests.Child(args[1]); return 0; }
             if (args.SequenceEqual(new[] { "--terminal-unicode" })) { TerminalUnicodeTests.Run(); return 0; }
@@ -77,29 +111,57 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--terminal" })) { await View(); return 0; }
             if (args.SequenceEqual(new[] { "--menu-separators" })) { await MenuSeparatorThemeTests.Run(); Console.WriteLine("PASS: menu separator regression suite (1 selected)."); return 0; }
             if (args.SequenceEqual(new[] { "--startup-fade" })) { await StartupFadeTests.Run(); Console.WriteLine("PASS: startup fade regression suite (1 selected)."); return 0; }
-            if (args.SequenceEqual(new[] { "--release-ui" })) { await ReleaseUiTests.Run(); return 0; }
-            if (args.SequenceEqual(new[] { "--scan-options-ui" })) { await ReleaseUiTests.Run(scanOptionsOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--release-ui", "--demo" })) { RealAppHost.Run(ReleaseUiTests.Run, minutes: 9); return 0; }
+            if (args.SequenceEqual(new[] { "--scan-options-ui", "--demo" })) { RealAppHost.Run(ReleaseUiTests.RunScanOptions, minutes: 9); return 0; }
             if (args.SequenceEqual(new[] { "--history-ui" })) { await HistoryUiTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--history-settings-ui" })) { await HistoryUiTests.Run(true); return 0; }
             if (args.SequenceEqual(new[] { "--history-table-ui" })) { await HistoryUiTests.Run(tableOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--menu-icons-ui" })) { await HistoryUiTests.Run(menusOnly: true); return 0; }
-            if (args.SequenceEqual(new[] { "--topology" })) { await TopologyTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--topology", "--demo" })) { RealAppHost.Run(TopologyTests.Run, minutes: 15); return 0; }
             if (args.SequenceEqual(new[] { "--report-language" })) { HistoryUiTests.Isolated = ReportLanguageTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--column-card" })) { HistoryUiTests.Isolated = ColumnCardTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--device-table" })) { HistoryUiTests.Isolated = DeviceTableTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--card-edit" })) { HistoryUiTests.Isolated = CardEditTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--topology-keyboard" })) { HistoryUiTests.Isolated = TopologyKeyboardTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--topology-stream" })) { HistoryUiTests.Isolated = TopologyStreamTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--csv-export" })) { await CsvExportTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--clipboard" })) { await ClipboardTextTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--bridge-client" })) { await BridgeClientTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--export-publication" })) { ExportPublicationTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--history-load" })) { HistoryLoadTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--run-evidence" })) { HistoryUiTests.Isolated = RunEvidenceTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--locations" })) { LocationTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--running-image" })) { RunningImageTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--locations-sidebar" })) { HistoryUiTests.Isolated = LocationsSidebarTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--sidebar-placement" })) { HistoryUiTests.Isolated = SidebarPlacementTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--trash-polka-surfaces", "--demo" })) { RealAppHost.Run(TrashPolkaSurfaceTests.Run); return 0; }
+            if (args.SequenceEqual(new[] { "--footer-links" })) { HistoryUiTests.Isolated = FooterLinkTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--whats-new-card" })) { HistoryUiTests.Isolated = WhatsNewCardTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--real-app-smoke" }))
+            {
+                string? folder = Environment.GetEnvironmentVariable("KS_SURFACE_SHOTS");
+                if (folder is { Length: > 0 }) Directory.CreateDirectory(folder); else folder = null;
+                RealAppHost.Run(w => { RealAppHost.Save(RealAppHost.Capture(w), folder, "real-app-smoke"); Console.WriteLine($"Opened {w.ActualWidth:0}x{w.ActualHeight:0}, theme {KillerScan.Services.ThemeManager.Current}."); });
+                return 0;
+            }
+            if (args.SequenceEqual(new[] { "--title-tabs", "--demo" })) { RealAppHost.Run(TitleBarTabsTests.Run); return 0; }
+            if (args.SequenceEqual(new[] { "--site-shots" })) { HistoryUiTests.Isolated = SiteShots.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--keyboard-focus" })) { HistoryUiTests.Isolated = KeyboardFocusTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--contrast-transitions" })) { await ContrastTransitionTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--picker-selection" })) { HistoryUiTests.Isolated = PickerSelectionTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--location-workspace" })) { HistoryUiTests.Isolated = LocationWorkspaceTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--access-ui" })) { HistoryUiTests.Isolated = AccessUiTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
+            if (args.SequenceEqual(new[] { "--retro-tabs" })) { RetroTabsTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--tab-foot" })) { TabFootCurveTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--focus-ring-styles" })) { KeyboardFocusRingStyleTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--button-shadows" })) { ButtonShadowTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--dialog-spacing" })) { DialogEdgeSpacingTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--accent-outline" })) { AccentOutlineThemeTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--caption-close-size" })) { CaptionCloseSizeTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--title-block" })) { TitleBlockTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--app-settings" })) { AppSettingsLayoutTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--whats-new" })) { WhatsNewTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--outline-caption" })) { await OutlineButtonCaptionTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--theme-dump" })) { HistoryUiTests.Isolated = ThemeDumpTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--recognition-ui" })) { HistoryUiTests.Isolated = RecognitionUiTests.Run; await HistoryUiTests.Run(lifecycleOnly: true); return 0; }
             if (args.SequenceEqual(new[] { "--report-sort" })) { await ReportSortTests.Run(); return 0; }
@@ -111,17 +173,41 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--outline-hover-ui" })) { await OutlineHoverThemeTests.Run(); Console.WriteLine("PASS: outline hover regression suite (1 selected)."); return 0; }
             if (args.SequenceEqual(new[] { "--radio-center-ui" })) { await RadioCenterUiTests.Run(); Console.WriteLine("PASS: radio alignment regression suite (1 selected)."); return 0; }
             if (args.SequenceEqual(new[] { "--shrink-to-fit" })) { await ShrinkToFitTests.Run(); Console.WriteLine("PASS: shrink-to-fit regression suite (1 selected)."); return 0; }
+            if (args.SequenceEqual(new[] { "--cli-progress" })) { CliProgressTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--cli-watch-deadline" })) { CliWatchDeadlineTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--cli-json" })) { CliJsonTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--cli-history" })) { CliHistoryTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--module-path" })) { ModulePathTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--about-signature" })) { AboutSignatureTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--about-update-failure" })) { AboutUpdateFailureTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--picker-recovery" })) { PickerRecoveryTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--new-folder" })) { NewFolderTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--appdata-isolation" })) { AppDataIsolationTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--prompt-upgrade" })) { PromptUpgradeTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--uninstall-prompt" })) { UninstallPromptTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--scan-enter-key" })) { ScanEnterKeyTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--rail-order" })) { await RailOrderTests.Run(); Console.WriteLine("PASS: rail order regression suite (1 selected)."); return 0; }
             Require(args.All(value => value == "--worker" || value == "--internet" || value == "--speed-loopback"),
                 "Usage: SpeedTest.Tests.exe [--speed-loopback] [--worker] [--internet]");
             if (!args.Contains("--speed-loopback"))
             {
+                await Run("No test reaches the user's real data folder", () => { AppDataIsolationTests.Run(); return Task.CompletedTask; });
                 await Run("Menu dividers resolve declared palettes and preserve the fallback", MenuSeparatorThemeTests.Run);
+                await Run("No button style casts a shadow", () => { ButtonShadowTests.Run(); return Task.CompletedTask; });
+                await Run("Dialogs sit 8 px from their edges", () => { DialogEdgeSpacingTests.Run(); return Task.CompletedTask; });
+                await Run("Dialog caption closes take the band-derived size", () => { CaptionCloseSizeTests.Run(); return Task.CompletedTask; });
+                await Run("The title block is KillerPDF's on its 29px bar", () => { TitleBlockTests.Run(); return Task.CompletedTask; });
                 await Run("Startup content becomes visible when its animation stalls", StartupFadeTests.Run);
-                await Run("Topology radial geometry, zoom and rendered interactions", TopologyTests.RunIsolated);
+                await Run("Topology layout, zoom and anchoring geometry", TopologyTests.RunGeometry);
                 await Run("History identity, saved-data menus and contextual shortcuts", HistoryUiTests.RunIsolated);
                 await Run("CSV exports keep spreadsheet formulas inert", CsvExportTests.Run);
+                await Run("Clipboard copies strip controls and keep formulas inert", ClipboardTextTests.Run);
+                await Run("The speed-test bridge accepts only the terminal's shell", BridgeClientTests.Run);
+                await Run("The silent install copies the mapped running image", () => { RunningImageTests.Run(); return Task.CompletedTask; });
                 await Run("HTML report columns sort from the keyboard and expose aria-sort", ReportSortTests.Run);
+                await Run("network and vendor /json match their text output", () => { CliJsonTests.Run(); return Task.CompletedTask; });
+                await Run("watch /max-seconds is a hard cap", () => { CliWatchDeadlineTests.Run(); return Task.CompletedTask; });
+                await Run("history lists, exports and compares saved runs read-only", () => { CliHistoryTests.Run(); return Task.CompletedTask; });
                 await Run("PATH registration adds and removes only the install folder", CommandLinePathTests.Run);
                 await Run("Device actions start Windows tools by full path", () => { SystemToolsTests.Run(); return Task.CompletedTask; });
                 await Run("Executable deployment verifies staging and preserves recovery files", ExecutableDeploymentTests.Run);
@@ -133,6 +219,7 @@ internal static class Program
                 { ReleaseIdentityTests.Run(); return Task.CompletedTask; });
                 await Run("HTML report logo returns after a theme without one", ReportLogoTests.Run);
                 await Run("Outline button hover text stays readable in every accent", OutlineHoverThemeTests.RunIsolated);
+                await Run("Outline button captions are not rasterized", OutlineButtonCaptionTests.RunIsolated);
                 await Run("Radio and checkbox indicators sit on the middle of their labels", RadioCenterUiTests.RunIsolated);
                 await Run("Sidebar text shrinks a little before it is trimmed", ShrinkToFitTests.Run);
                 await Run("Theme, language and shortcuts hold the rail edge; other rail buttons keep a saved order", RailOrderTests.Run);
@@ -163,6 +250,8 @@ internal static class Program
             await Run("Measured rate limit never retries or waits inside throughput timing", MeasurementRateLimit);
             await Run("Loaded-latency rate limit stops payload traffic", () => Reject(Mode.LoadedRate, SpeedTestFailureKind.RateLimited));
             await Run("HTTP 503 classified as HTTP error", () => Reject(Mode.Unavailable, SpeedTestFailureKind.HttpError));
+            await Run("HTTP 503 names whether Cloudflare answered", UnavailableOrigin);
+            await Run("One HTTP 503 among the uploads does not fail the speed test", TransientUnavailable);
             await Run("Cloudflare challenge on upload is named as a challenge", () => Reject(Mode.Challenge, SpeedTestFailureKind.Challenged));
             await Run("Rejected upload acknowledgment reports what came back", RejectedAckDetail);
             await Run("Stalled response bounded by request timeout", Timeout);
@@ -1057,6 +1146,24 @@ internal static class Program
         Require(result.Download.StreamCount == 4, "Four concurrent streams used");
     }
 
+    private static async Task UnavailableOrigin()
+    {
+        // The loopback server sends no cf-ray, as a local security product or proxy would not.
+        var ex = await Reject(Mode.Unavailable, SpeedTestFailureKind.HttpError);
+        Require(ex.Message.Contains("HTTP 503") && ex.Message.Contains("no Cloudflare Ray ID"),
+            "A 503 says whether Cloudflare answered it: " + ex.Message);
+    }
+
+    private static async Task TransientUnavailable()
+    {
+        // Toni's report on issue #4: the upload starts, then one 503 mid-test ended the whole run.
+        using var server = new LoopbackServer(Mode.TransientUnavailable);
+        var result = await new SpeedTestEngine().RunAsync(Options(server), null, CancellationToken.None);
+        Require(server.TransientErrors == 1, "The server returned exactly one 503: " + server.TransientErrors);
+        Require(result.Download.Mbps > 0 && result.Upload.Mbps > 0,
+            "The run completes with both directions measured after one 503.");
+    }
+
     private static async Task RejectedAckDetail()
     {
         var ex = await Reject(Mode.WrongAck, SpeedTestFailureKind.InvalidResponse);
@@ -1144,7 +1251,7 @@ internal static class Program
         }
     }
 
-    private enum Mode { Normal, SlowDownload, SharedDownload, WrongAck, StringAck, ShortDownload, Compressed, RateLimited, Unavailable, Stall, NoPayload, NoAck,
+    private enum Mode { Normal, SlowDownload, SharedDownload, WrongAck, StringAck, ShortDownload, Compressed, RateLimited, Unavailable, TransientUnavailable, Stall, NoPayload, NoAck,
         FirstRetry, RepeatedRetry, LongRetry, MeasuredRate, LoadedRate, Challenge, HtmlAck }
 
     private sealed class LoopbackServer : IDisposable
@@ -1159,6 +1266,9 @@ internal static class Program
         private long _uploadBytes;
         private int _requestCount;
         private int _rateResponses;
+        private int _uploadsSeen;
+        private int _transientErrors;
+        internal int TransientErrors => Volatile.Read(ref _transientErrors);
         public int RateResponses => Volatile.Read(ref _rateResponses);
         public readonly ConcurrentQueue<string> Requests = new ConcurrentQueue<string>();
         public Uri Endpoint { get; }
@@ -1242,6 +1352,15 @@ internal static class Program
                         {
                             await WriteHeader(stream, _mode == Mode.RateLimited ? "429 Too Many Requests" : "503 Service Unavailable", 0);
                             continue;
+                        }
+                        if (upload && _mode == Mode.TransientUnavailable && requested > 0
+                            && Interlocked.Increment(ref _uploadsSeen) == 3)
+                        {
+                            // One mid-phase upload is refused before its body is read; the connection
+                            // closes, as a server that gave up on the request would.
+                            Interlocked.Increment(ref _transientErrors);
+                            await WriteHeader(stream, "503 Service Unavailable", 0, "Connection: close\r\n");
+                            return;
                         }
                         if (upload)
                         {

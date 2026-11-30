@@ -4,11 +4,257 @@ All notable changes to KillerScan are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.9] - 2026-11-30
+
+1.9.9 fixes the machine-wide silent install that winget runs, and lines the scan bar's address box up with the buttons beside it.
+
+### Fixed
+- `KillerScan.exe /silent` installs for all users again when it was first started through a short 8.3 path, as winget does from a temp folder. 1.9.8 refused with "The running image changed while it was being opened."
+- The scan bar's address box is the same height as Scan and the Location button again.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 58,930 assignments.
+
+## [1.9.8] - 2026-11-29
+
+1.9.8 redesigns the view tabs, which take KillerPDF's shape and can move up into the title bar, adds Swedish and Korean, and gives the topology map curved links.
+
+### Security
+- An elevated silent install copies only the running program, and only when the publisher signed it, so a file swapped mid-install never lands in Program Files.
+- The terminal never picks up a pwsh.exe through a relative PATH entry, so a copy dropped in KillerScan's folder cannot become its shell.
+- The terminal speed test's display pipe talks only to the terminal's own shell.
+- A device flooding mDNS or SSDP replies can't grow the results without limit. Discovery keeps at most 4,096 devices and 64 services per device.
+- Copying a hostname, address or service drops control characters, so a device name can't paste a hidden command into a shell. History's Copy details can't run as a spreadsheet formula.
+
+### Fixed
+- NAS and Samba devices that ignored KillerScan's NetBIOS name query now report their names.
+- A device whose web page is larger than 256 KB keeps its page title and server name.
+- Stop ends a deep scan's port checks at once instead of up to 1.6 seconds later.
+- `killerscan /diagnose` gives up on reverse DNS after 3 seconds, so a dead DNS server no longer holds up the report.
+- A `killerscan scan /quick` run is no longer the baseline for a full scan run with `/skip ports,http,tls,ssh`.
+- The terminal stays on the same line when old scrollback is trimmed, and ignores CSI commands marked with `>`, `=` or `<`, so vim no longer turns the text bold and underlined.
+- The terminal follows a theme change made anywhere, not only from the Theme menu.
+- Deep Scan brings Devices forward from History or the terminal like Scan does. F5, Esc and Ctrl+F work on the scan bar there too.
+- After a Location is renamed, its card shows the new name.
+- The title bar grows with the app size, and the tabs move back into it after the size or language changes. Scan, its arrow, Location, Start and Stop sit centered at every size.
+- The active tab joins its page with no seam at every app size and Windows scaling.
+- The file dialog's Open and Up buttons work as soon as the folder is read, and Enter opens a folder or accepts the files.
+- Clicking a flyout tile while another flyout is open opens the new one.
+- The keyboard shortcuts card fits its contents.
+- Chinese, Japanese and Korean headings draw at 90% to match the Latin text beside them.
+- Under Light, text fields have a visible edge and the wordmark's shadow is faint.
+- A checkbox shows the focus ring when Tab reaches it.
+- Under 98SE, page edges, caption buttons and tabs are drawn as Windows 98 draws them, panes are flat white without grain, and the selected Terminal tab takes the terminal's colors.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 58,882 assignments.
+- KillerScan draws on the graphics card again, so long views no longer stutter. It falls back to software drawing only while a remote-control tool such as ScreenConnect or TeamViewer runs.
+- View tabs take KillerPDF's shape, with rounded tops, curved feet into the page and an accent line. A title too long for its tab fades and scrolls while pointed at.
+- Scan is a split button whose arrow holds Deep Scan and Scan settings, replacing the separate Deep Scan button and gear.
+- The title bar follows KillerPDF's layout, and the scan bar stays in it in the terminal view.
+- The window menu (Alt+Space or a right-click on the title bar) is a card of tiles.
+- Topology opens at 100% centered, and dragging the background pans the map. Devices are smoked cards with a strip in their type's color, in the map and the exported SVG.
+- The device card's Copy tile lists every address with a row of copy tiles under it, Set Device Type is a 7 by 3 tile grid, and Approved shows a yellow or green light.
+- Card headers show the icon of what they describe, and a line too long to fit fades and scrolls.
+- Trash Polka's Yellow accent is a bright yellow instead of brownish gold.
+- In Blood, Greed and Cyanotic, panes are a shade lighter with brighter borders, in the app and in reports.
+- Dialogs sit 8px from the window's sides as in KillerPDF. A confirmation that defaults to Cancel shows its action in red.
+- Buttons fill with the selection color while pressed, and the horizontal scrollbar floats over the view like the vertical one.
+- Under 98SE, buttons stand raised and sink when pressed, and the tabs sit in the scan bar's row.
+- The PORTABLE link sits in the footer between the version and the copyright.
+
+### Added
+- Swedish and Korean, both starting as machine translations for native speakers to refine.
+- With tabs on top, the view tabs sit in the title bar on a wide window and drop to their own row on a narrow one. The window menu's Tabs in title bar tile turns this off.
+- A Line style setting on the topology card draws curved links that bend around the cards in their way.
+- After an update, a What's new card shows that version's changelog once.
+- App Settings opens with Ctrl+, or a gear at the bottom of the sidebar rail, in two columns as in KillerPDF.
+- Close to system tray, in App Settings, keeps scans and Keep Alive running with the window hidden. It is off by default.
+- A device with no other name takes its host name from its own TLS certificate, such as a Proxmox node's.
+- A right-click on the device table's header opens a card to hide, resize and restore columns.
+- The topology map adds Ring and Grid patterns and can run bottom to top or right to left.
+- Right-clicking a saved scan in History offers Export as CSV and Export as HTML.
+- Alt+right-drag resizes a window from the nearest edge or corner, as on Linux.
+
+## [1.9.7] - 2026-11-21
+
+1.9.7 fixes the 98SE theme.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 58,821 assignments.
+
+### Fixed
+
+- On 98SE the selected view tab no longer runs down into the page. Every tab now stops on the page line.
+- On 98SE the view tabs have square corners, matching KillerShell.
+- HTML reports carry the Trash Polka ink once instead of three times, so each report is about half the size.
+
+## [1.9.6] - 2026-11-21
+
+1.9.6 adds the Trash Polka theme, turns right-click and settings menus into customizable cards, brings saved scans and network tools to the command line, and moves KillerScan.Engine to the Mozilla Public License 2.0.
+
+### Fixed
+
+- A device whose reverse DNS name has no forward record shows that name when its mDNS or NetBIOS name matches, so a printer shows as `XC-C12789` instead of `XCc12789` (#17).
+- History exports to HTML again, from the Export card (Ctrl+Shift+E) and from a row's card.
+- History keeps the scan bar, so Scan or F5 starts a new scan while a saved run is open.
+- Chinese (Simplified) and Japanese draw in Microsoft YaHei UI and Yu Gothic UI instead of borrowing Traditional Chinese glyphs. The title bar and monospaced text use the right face for every language too.
+- The Mourning theme highlights selections in its original peach with dark text again.
+- Menus, cards and drop-down lists inside Devices, Services and Topology are rounded on all four corners again.
+- Theme and language menu labels line up with their radio buttons and check boxes, with an even 8px around the rows.
+- A History scan's Delete button has its own caption and tooltip in every language, and disabled card buttons still show their tooltip.
+- A tree's connecting line ends at the right row when an item is added below the last one.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 58,821 assignments.
+
+- KillerScan.Engine is now licensed under the Mozilla Public License 2.0. The app stays GPLv3.
+- Right-click menus on devices, services, Locations, saved scans, History rows and the terminal are cards. Each names what you clicked, or how many, over a grid of tiles with their shortcuts.
+- Scan settings, Location, Export, Topology settings, History, the sidebar and tab-placement menus and the tray menu are cards too, with the current choice checked. Topology's PNG, JPG and HTML exports each have their own tile and shortcut.
+- On a service, tiles for ways in it doesn't offer stay on the card dimmed, so every tile keeps its place.
+- Updated the app and engine JSON dependency to 10.0.15.
+- Column headers and the active tab above the tables carry the film grain when it is on. Toolbar buttons, tabs, chips, headers and the History and Locations rows draw it over their hover fill.
+- Buttons no longer cast a drop shadow.
+- Menus, cards and pickers keep an even 8px edge, with shortcuts and submenu arrows lined up on the right. Card buttons show their shortcut on a second line.
+- Menu text uses the full text color in Dark, Black, Light and Trash Polka, and the window menu's Close stays a readable red on Light and 98SE.
+- On 98SE, sliders, drop-down lists and the caption Close button look like the Windows 98 originals, and a checked card button shows white text.
+- Column headers show an accent edge when they have keyboard focus.
+- The footer copyright ends 8px before the corner grip, as in every Killer app.
+
+### Added
+
+- Trash Polka, a new theme: black with tattoo-style ink in your accent color, Blood red by default, behind every view and dialog and fainter behind the tables and terminal. HTML reports offer it too, and the command line takes `/theme trashpolka`.
+- Cards can be customized: Customize hides tiles you never use and brings them back, and the layout is kept. It works from the keyboard too, with Alt+arrow keys to move a tile, and a screen reader hears each move.
+- `killerscan history` lists saved scans from every Location, or one with `/location`, and shows or exports a run as CSV, JSON or HTML. `/compare` lists what changed since its baseline, and History is never changed.
+- The file picker has a New folder button (Ctrl+Shift+N) that checks the name before anything is created.
+- `killerscan watch /max-seconds <n>` ends a watch after 1 to 600 seconds and keeps the samples so far.
+- `killerscan network /json` and `killerscan vendor <MAC> /json` answer in JSON. The network answer also names the adapter, whether it is wireless and its link speed.
+- The terminal has `pinghost`, `trace`, `diagnose`, `watch` and `speedtest`, which return objects, and `scanhistory` returns saved scans and their changes. `netinfo` also returns the adapter and link speed.
+- `killerscan /help` lists the ping, trace, diagnose, watch and history options with their limits and defaults.
+
+## [1.9.5] - 2026-11-09
+
+1.9.5 improves discovery recovery and reports where devices were found or filtered.
+
+### Fixed
+
+- Scans fill the device list as soon as hosts answer again. Each host appears the moment it answers a ping and is probed right away, instead of waiting for every discovery pass to finish, so the first device shows up within about 3 seconds and a home network is fully listed in about 11. The recovery passes keep looking for late hosts in the background.
+- Silent targets get a recovery round when the second pass or ARP sweep had to recover hosts, or when nothing has answered at all. Later rounds continue while adding devices, up to three rounds and a 30-second budget, with progress and cancellation throughout. The second pass also covers on-link addresses.
+- mDNS and SSDP responses can discover devices independently of ping and ARP. Shared-MAC filtering retains hosts confirmed by multicast or a recovery probe, while discarding their borrowed MAC addresses.
+- The command line reports discovery counts, multicast additions, ARP confirmations, filtered proxy answers, and recovery budget exhaustion on stderr.
+- A network adapter that drops replies no longer leaves hosts behind. When the second pass and ARP sweep recover more than a tenth of what the first wave found, the extra rounds keep going while they still find hosts, up to eight rounds and two minutes, and the discovery summary says `lossy link, longer recovery`. On such a link each round also sends an ARP request to every silent address on the local network alongside the ping, so a host gets two chances per round, and keeps 32 pings in flight instead of 16. Healthy networks keep the three-round, 30-second limit.
+- A command-line scan that stalls before it starts no longer hangs forever. If a startup step takes longer than a minute, the run ends with exit code 3 and a message on stderr that names the step.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 58,752 assignments.
+
+- Single-line text fields are as tall as the dropdowns beside them, so form rows line up instead of the text boxes standing oversized.
+
+### Added
+
+- The command line prints a second line after `Discovery:`, on stderr: the neighbor cache size before and after discovery, Windows' per-interface neighbor cache limit, and how long each pass took. For example: `Discovery detail: neighbor cache 35 entries before, 34 after, limit 256 per interface; first wave 6.4 s, second pass 4.0 s, ARP sweep 5.1 s, extra rounds 0.0 s.`
+- `/log <path>` writes the command line's status, progress and error lines to a file as well as the console. PowerShell starts KillerScan without waiting and never passes it a `2>` redirect, so `/log` is the way to capture those lines there. For example: `.\KillerScan.exe /scan /quick /log discovery.txt`. The interactive `Press ENTER to exit` prompt stays on the console and out of the file, and `/log` followed by another option instead of a path is refused with a usage error.
+
+## [1.9.4] - 2026-11-06
+
+1.9.4 keeps a fresh scan when you make a Location for it and puts the Windows 98 tabs back.
+
+### Changed
+
+- Refreshed the bundled MAC vendor database to 58,697 assignments.
+
+### Fixed
+
+- The first wave of the scan now goes 64 addresses at a time and waits 1.5 seconds for each answer, instead of 200 at once for half a second. On a cold cache the old wave was 200 ARP requests in one burst, which a switch's storm control trims, and an address whose request was dropped could never answer inside half a second; Windows then filed it as a failed neighbor, so the later passes missed it too. That is how a customer's Polycom and Digium phones and Netgear GS108 switches stayed off the list while answering a lone ping in under a millisecond. The second liveness pass now covers only the addresses the ARP sweep cannot reach, so the slower first wave is not paid for twice; a quiet /24 spends about seven seconds on the first wave instead of two, and about the same overall as 1.9.3.
+- New Location from the sidebar, or Ctrl+Alt+S, right after a scan now takes the unsaved results into the Location it makes, the way Save's own New Location does. Switching there emptied the table and the scan had to be run again.
+- The view tabs on the 98SE theme draw as Windows 98 tabs, above or below the page: white left and top edges, #808080 and black right edges, cut corners, the selected tab in the page's face overhanging its neighbours and opening into the page, the others in the darker tab face a step behind it, and the page's own line running across the strip under them, white with the tabs on top and black over #808080 with them below. They had no edges at all.
+- With the tabs below the page, the scroll shadow at the page's foot no longer draws a dark line across the top of the active tab.
+
+## [1.9.3] - 2026-11-06
+
+1.9.3 finds the devices a busy network lost to the first burst of the scan.
+
+### Changed
+
+- Refreshed the bundled MAC vendor database to 58,697 assignments.
+
+### Fixed
+
+- Scans of a busy network find the devices that a burst of requests used to lose. The first wave pings 200 addresses at once and the ARP sweep asked every remaining address at once, and on a subnet with well over a hundred live hosts the switch's storm protection drops part of each burst, so devices that reply in under a millisecond were missing from every scan: the same iDRACs, phones, switches and virtual machines each time, and 56 of about 160 from a cleared cache. Every address still silent after the first wave is now asked again at a steady 64 at a time, the ARP sweep starts its requests in batches of 64 a quarter second apart with its retry outside the burst, and the progress bar moves through both.
+- A scan target mixing a large local range with a range behind a router gives the routed addresses their second ping first, so a local /22 no longer uses up the retry budget that a routed /24 has no other way to get.
+- Pressing Stop while the second liveness pass runs ends the scan at once instead of waiting out the pings in flight.
+
+## [1.9.2] - 2026-11-05
+
+1.9.2 stops a second window from rolling Locations back, keeps repository settings and device text from running anything in the terminal, finds more devices on the first scan, and makes uninstalling while KillerScan is open say what to do.
+
+### Security
+
+- The terminal prompt no longer runs a git filter that a repository defines in its own settings when you open a folder inside it, and a prompt you never edited is replaced by the current one, so this fix and the earlier hook guard reach every install.
+- The terminal's `scan` and `probe` commands show a device's name, page title, banner and evidence without the control characters in them, so a device on the network can no longer clear the terminal, write its title or clipboard, or forge rows.
+- Pasting several lines into the terminal asks first again once the prompt returns, even after an SSH session or other program turned on bracketed paste and left it on.
+
+### Changed
+
+- Refreshed the bundled MAC vendor database to 58,697 assignments.
+
+### Fixed
+
+- A KillerScan window or command-line scan that checks the Locations list while another window is saving it no longer replaces Unassigned's history, names and approvals with a copy from the day of the upgrade, and a save interrupted partway no longer leaves the list unreadable or lets the next save drop the other Locations.
+- Scans give a device that misses its first chance another one. An ARP request that fails at once is asked again, the neighbor cache is read once more after the ARP sweep, and a silent address reached through a router or VPN gets a second, longer ping.
+- Uninstalling from Windows Settings while KillerScan is open asks you to close it and try again, instead of failing without a word and leaving KillerScan installed.
+- A scan of a range that includes the network's broadcast address, such as 192.168.1.1-255, no longer lists that address as a device carrying this PC's own MAC address and vendor.
+- Command-line options placed before the command, such as `/demo /scan` or `/export devices.csv /scan`, are honored instead of dropped, so the scan no longer runs on the real network or finishes without writing the file.
+- Enter on a focused button, such as Scan or a view tab, presses that button instead of opening the selected device in the browser.
+- When KillerScan finds itself installed twice and cannot remove the all-users copy, it now says why the removal failed.
+- Keep Alive: Check again or Reset on a card whose checks are still running replaces that run instead of letting it keep adding traceroute hops and a second Checked at row to the card and its exports.
+- The window menu from a right-click on the title bar or Alt+Space opens at the pointer instead of about 20 pixels below and to the right of it.
+- Clicking or pressing a key while KillerScan fades out after Exit no longer leaves it hidden in the tray, and a window hidden partway through that fade comes back visible.
+
+## [1.9.1] - 2026-11-05
+
+Scans find devices that only answer ARP, Chocolatey can uninstall KillerScan again, a speed test survives a single server error, and exports, updates and the file picker hold up on more systems.
+
+### Security
+
+- SSH to a device starts Windows' OpenSSH client or a client installed on PATH, never a file named ssh.exe sitting beside a portable copy.
+- Updates check the publisher's certificate for revocation and hold every signature to the full release publisher name. A revocation server that cannot be reached does not block a validly signed update, and the check never holds up the About card.
+
+### Changed
+
+- Refreshed the bundled MAC vendor database to 58,697 assignments.
+
+### Fixed
+
+- Uninstalling with Chocolatey works again on installs of 1.9.0 and later, which it refused as unregistered.
+- Scans find devices on the local network that answer ARP but ignore ping and have no common ports open, such as IP phones, instead of missing them when Windows had not cached them. The sweep shows its progress and covers up to 1,024 silent addresses.
+- Devices reached through a router or VPN no longer take the router's MAC address, vendor and device type, so they no longer merge with the router in history, known devices, manual types and saved logins.
+- A speed test no longer ends when one of its many requests gets a server error, and an error now says whether Cloudflare answered it or something closer to the PC did (#4).
+- Uninstalling removes leftover update files along with KillerScan instead of leaving the install folder and an old copy behind.
+- Command-line scans no longer garble or abort their progress lines when many devices answer at once.
+- Keep Alive: Check again after Stop runs the checks instead of clearing the card, changing the language after Stop no longer reruns every check, the Checked at time reads 24-hour like the event log, the text export writes times the same way on every Windows region, and HTML card headings separate address and state with a plain hyphen.
+- The input, history settings and terminal font dialogs no longer crash on a quick title-bar click, and the input dialog closes with Escape from any field.
+- Pressing Stop while a scan identifies its network no longer starts the deep pass, and a loaded saved scan's deep pass no longer carries over to a manual scan of another target.
+- Two KillerScan windows opening their first terminal at the same moment both get the bundled PowerShell modules.
+- The Set type status line names the device type in the language on screen, and the Scan button is translated in Slovenian.
+- The topology SVG export draws connector dashes at the same length as the screen, and the Chocolatey description no longer claims HTML reports load their logo from the website.
+- The file picker loads icons and picture previews in the background, refreshes overwritten previews, and restores its position on any monitor.
+- Exported scan reports and keep-alive logs write dates, times and decimals the same way on every Windows region, so Thai and Finnish settings no longer produce years like 2569 or times like 14.30.
+- Suggested file names and set-aside folder names use the same digits on every Windows region.
+- A per-user or portable update that fails now reopens KillerScan instead of leaving it closed, including when antivirus or a locked-down PowerShell stops the update helper from loading, and a published copy that fails its final check is swapped back for the previous version and never started.
+- An update started from an administrator's copy reopens KillerScan at normal rights. An update that is applied but cannot record its version in the registry now finishes and reopens instead of reporting failure, and putting the previous copy back after a failed update retries a busy file and survives a leftover from an earlier attempt.
+- Update downloads stream to disk with a size cap and an overall deadline, and the update check reads only the release's own fields, so release notes that quote them cannot confuse it.
+- An update download that fails its checksum or signature check now says it was refused and nothing was installed, instead of opening the releases page as if the network had failed. An update helper that cannot start offers the releases page, unless the administrator prompt was declined.
+- Updating KillerScan no longer removes a relaunch another Killer app scheduled for its own update.
+- The file picker no longer stalls on a disconnected network folder when it opens, a relative or malformed path typed in the path box is refused instead of being looked up against the wrong folder, a pattern such as *.log typed in the name box filters the list, a full path typed in the name box can be accepted even when the shown folder failed to list, and a typed folder that cannot be opened keeps its reason on screen after the picker goes back to the last folder that worked.
+- Changing the file type in the save picker while the name box holds characters no file name can carry no longer crashes KillerScan; the name keeps its text and shows the invalid-path message.
+
 ## [1.9.0] - 2026-11-01
 
 Locations keep each customer site separate, scan settings choose which checks run, Slovenian joins the languages, and updates, installs and network probes are hardened throughout.
 
 ### Fixed
+
 - Concurrent Windows sessions sharing a profile keep each other's successful changes to settings, Locations and scan history.
 - Rescan selected and Deep Scan All honor the chosen adapter again after it disconnects or changes, and refuse off-network results before probing.
 - Picking a saved scan keeps its Deep Scan setting for each run and clears it when another saved scan or Location is selected.
@@ -165,6 +411,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - The file picker's recent locations and places lists are named for screen readers.
 
 ### Added
+
 - Move the History and Locations sidebar to either side, independently of tab placement.
 - Locations can carry an icon (Home, Office, Shop, School, Server room, Cloud, Wi-Fi spot or the pin), picked from a button beside the name in New and Rename Location, and shown in the Locations list and on the Location button.
 - Save to puts the unsaved scan on screen into an existing Location, with an optional name.
@@ -197,6 +444,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - About groups settings in two columns and can hide shortcut hints in menus and tooltips without disabling keyboard shortcuts. Hover tooltips clear large pointers while preserving custom placement.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,645 assignments.
 - KillerScan is per-monitor DPI aware, so text and icons stay sharp when the window moves between monitors with different scaling, instead of being stretched by Windows.
 - HTML reports carry their own logo in every theme and accent, so opening a report no longer contacts killerscan.net.
@@ -232,10 +480,12 @@ Locations keep each customer site separate, scan settings choose which checks ru
 ## [1.8.3] - 2026-10-19
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,575 assignments.
 - Scan History and Scan Profiles open wide enough to show every date in full. Dragging the sidebar narrower draws their text up to 15% smaller before it is cut off.
 
 ### Fixed
+
 - The theme and language menus open beside their own rail buttons instead of at the corner of the device list.
 - A thin black line no longer shows under the title bar. The film grain now covers the whole bar.
 - The dot in a selected radio button sits in the middle of its ring, and radio buttons and checkboxes line up with the capitals of their labels in Killer Sans UI and on 98SE.
@@ -243,6 +493,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 ## [1.8.2] - 2026-10-19
 
 ### Added
+
 - Commands run as `killerscan scan` without a command prefix. `killerscan --help` lists them, and existing command forms stay compatible. Installed copies use PATH; portable copies run from their folder or full path.
 - KillerScan checks for updates on startup and offers a newer release in a dialog with an Always check on startup box. A Check for updates on startup checkbox on the About card turns the check back on.
 - Alt+Shift+G turns Film Grain on or off. It is listed in the shortcuts overlay, and the keyboard map has a new Alt+Shift layer for it.
@@ -250,6 +501,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - The website's About page lists KillerBench and KillerShot under Also try, with larger app icons.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,575 assignments.
 - Film grain is softer and shows on every theme, Black included. Its specks come in many shades, and some lean toward a color opposite the theme accent, such as purple on green and orange-brown on blue and red.
 - Rail buttons and the collapse arrow sit centered across the rail, and the arrow is larger.
@@ -264,6 +516,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - Primary, outline and secondary buttons sit raised on a soft shadow that lifts on hover and sets down when pressed. 98SE keeps its flat beveled buttons.
 
 ### Fixed
+
 - CSV exports keep device and scan text from running as spreadsheet formulas. (#10)
 - Overlapping scan targets count each address once against the 65,536 address limit, so a /16 with hosts inside it no longer reports as too large. (#11)
 - The public subnet helper rejects oversized ranges before expanding them. (#13)
@@ -295,19 +548,23 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - On phones, the website's logo and download hash fit the screen instead of making the home page scroll sideways.
 - The Network Scanner subtitle in the title bar sits on the baseline of Killer in the wordmark instead of 2px below it.
 - The footer copyright sits a few pixels further from the corner grip instead of running into it.
+
 ## [1.8.1] - 2026-10-14
 
 ### Added
+
 - Added a Film Grain switch to the theme menu. It is on by default, and turning it off removes the grain texture from every surface.
 - Added the Windows 11 snap layouts menu to the maximize button.
 - The Scan History and Scan Profiles lists fade out at the top or bottom while more entries lie past that edge.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,526 assignments.
 - The wordmarks use Punktype and Lacquer, and the interface text, headings and footers use Killer Sans, in place of the typewriter font in the app and on the website.
 - Confirm, install and uninstall dialogs use the family setup dialog layout, with a notice icon, a larger Killer Sans heading and evenly sized buttons, so the Uninstall button is no longer cut off.
 
 ### Fixed
+
 - Silent installs refuse an exe without a valid signature, return specific Windows error codes and reject a second concurrent install instead of reporting a general failure.
 - A silent install started without admin rights, as the Microsoft Store runs it, installs for the current user with no prompt instead of failing.
 - Screen readers announce every button by its name, including buttons with a detailed tooltip, the subnet box, the scroll arrows and the close buttons on dialogs, and read the Scan History and Scan Profiles lists and their rows by date or name and target. Controls reached with the keyboard show a dotted focus outline, drawn around small icon buttons instead of over them.
@@ -330,6 +587,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 ## [1.8.0] - 2026-10-08
 
 ### Added
+
 - Topology settings for box size, layout, orientation, fonts and connection lines, with Ctrl+wheel zoom, zoom presets, compact radial layouts and hand cursors for dragging. Open settings from the toolbar or the map's right-click menu.
 - Scan history settings for retaining scans by age, entry count or without a limit, with confirmation before a changed policy removes saved scans. History menus also copy saved device details, switch views and export snapshots.
 - A Services context menu for copying service details and connecting with the selected service's protocol and port.
@@ -338,6 +596,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - Added yellow and magenta accents to the neutral and 98SE themes and to the HTML export.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,482 assignments.
 - Scanning, discovery and device classification now live in KillerScan.Engine, a separate library the app, its command line and other programs share.
 - Context actions show consistent glyphs and keyboard shortcuts in menus, with shortcuts also listed in both F1 help views and the online guide. Additional shortcuts cover Services, profiles, Keep Alive and the terminal.
@@ -345,6 +604,7 @@ Locations keep each customer site separate, scan settings choose which checks ru
 - Refined file-picker and dialog frames, added sharper title bar icons, and gave the uninstaller its own labeled taskbar button.
 
 ### Fixed
+
 - Kept app icons sharp at fractional display DPI and app zoom by caching exact pixel sizes from a covering source and aligning the final draw to device pixels.
 - Unsigned test builds can no longer push, tag or publish a release.
 - Stopping a deep scan no longer waits for stalled fingerprint requests.
@@ -362,9 +622,11 @@ Locations keep each customer site separate, scan settings choose which checks ru
 KillerScan 1.7.5 improves the in-app update handoff.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,417 assignments.
 
 ### Fixed
+
 - Retried the executable replacement and showed the failure reason when an in-app update could not finish.
 
 ## [1.7.4] - 2026-09-28
@@ -372,13 +634,16 @@ KillerScan 1.7.5 improves the in-app update handoff.
 KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localization.
 
 ### Added
+
 - Added headless ping, traceroute, diagnostics, availability monitoring, and native speed tests for KillerMCP and automation.
 - Added Vietnamese localization for the app and killerscan.net.
 
 ### Changed
+
 - Refreshed the bundled MAC vendor database to 58,417 assignments.
 
 ### Fixed
+
 - Allowed more time for upload acknowledgments during KillerSpeed tests on busy connections.
 - Improved accessibility labels for window controls and file dialogs.
 - Aligned the sidebar rail with the family footer spacing.
@@ -386,6 +651,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.7.3] - 2026-09-21
 
 ### Fixed
+
 - Kept the About update action readable and usable in every theme, including 98SE.
 - Gave 98SE confirmation dialogs their classic caption bar, beveled frame, and gray close button.
 - Made KillerSpeed tolerate brief network stalls and let the terminal `speedtest` command start a fresh run.
@@ -395,16 +661,19 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 1.7.2 runs speed tests with a native engine in the themed terminal.
 
 ### Added
+
 - KillerSpeed, a native speed test in the terminal backed by a dedicated KillerScan server, with adaptive connections, aligned result tables, and consent before any transfer. It replaces the Ookla download and the HTTP fallback.
 - A Scan box in the terminal with in-place progress, width-aware tables, and scan status and trust alerts in the footer.
 - A terminal font and size selector with a live preview, plus consistent colors for addresses, MACs, ports, timing, and results in network command output.
 
 ### Changed
+
 - Keep Alive's Copy results button was replaced by a TXT export in the Export menu, alongside CSV, HTML and PNG.
 - Trust markers are now small centered dots, matched in the trusted-device menu and the device list header spacing.
 - The terminal defaults to a smaller 11 point font, and command-line scan status starts with a KillerScan prefix.
 
 ### Fixed
+
 - The 98SE file picker close button now keeps its gray caption treatment.
 - Stop now cancels active host probes without waiting for their network timeouts.
 - 98SE now uses the same rail as every other theme, restoring Export, the speed test, and the history and profiles sidebar.
@@ -418,6 +687,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 1.7.1 fixes installation and update failures, clipboard crashes, and reliability issues found during the maintenance audit.
 
 ### Fixed
+
 - Completed shortcut references and translations throughout the app and website.
 - Themed install and uninstall prompts, with black/orange defaults for standalone dialogs.
 - Made installs and updates replace executables safely, report failures accurately, and support silent uninstall.
@@ -430,6 +700,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - Selected device rows now use their theme's established selection colors.
 
 ### Changed
+
 - Updated the website's feature descriptions, help instructions, and keyboard shortcut reference; kept release updates compatible with translated labels.
 - Refreshed the bundled MAC vendor database from Wireshark to 58,195 entries.
 
@@ -438,6 +709,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 1.7.0 brings permanent Devices, Services, Topology, Keep Alive and Terminal views, alongside scan history, trusted-device baselines, scan profiles and an embedded terminal.
 
 ### Added
+
 - Permanent Devices, Services, Topology, Keep Alive and Terminal views on the right of the toolbar. Each keeps its own state, a right-click menu sets icon size and caption placement, and buttons that do not fit overflow into a menu rather than squeezing the input bar.
 - An embedded terminal running PowerShell, ping and SSH, preferring PowerShell 7. It uses KillerShell's font, palette and prompt, the prompt unpacks to a file you can edit and keeps your version across upgrades, and the KillerScripts module travels inside the exe so it is there on a machine you cannot install anything on. Device ping is colored by result and says that Escape stops it.
 - Keep Alive (F9) watches any number of selected devices at once, each as a status card with a latency sparkline, packet loss, its own checks on banded rows and its own event log. Right-click a card to copy the address, rerun its checks, reset its counters or drop it from the run.
@@ -459,6 +731,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - `/uiscan [targets]` opens the full interface and begins scanning the supplied targets immediately. (#1)
 
 ### Changed
+
 - The scan view is now called Devices, so it reads as the counterpart to Services. Scan remains the name of the button that starts a scan.
 - Export moved from the toolbar to the icon rail, with the same flyout and the same Ctrl+E.
 - Demo mode now fills every view, including topology, history, trusted devices, profiles and a scripted terminal session, and keeps all of it in memory so it never touches your real history, device or profile files.
@@ -472,6 +745,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - The bundled vendor database is refreshed to 58,107 entries.
 
 ### Fixed
+
 - The taskbar button had no icon. A window with no caption never hands one to the shell, so it is now set on the window directly.
 - The status line was capped at a fixed width and trimmed to an ellipsis on a window with room to spare. It now measures the space up to the portable badge.
 - Device detection now distinguishes physical printers from Windows servers that share print queues, including domain controllers.
@@ -488,12 +762,14 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 1.6.1 makes the command line actually work and grows it into a full scripting tool, brings the app and killerscan.net to fifteen languages, and cleans up install, uninstall and theme rough edges.
 
 ### Added
+
 - Italian, Hungarian, Kazakh and Russian localizations for the complete app interface and killerscan.net, bringing both to fifteen languages - the same set as KillerPDF.
 - The command line now includes `/probe`, `/network`, and offline `/vendor` commands; table, CSV, JSON, and themed HTML output; text, device-type, vendor, and port filters; sorting, descending order, result limits, custom port checks, progress reporting, timeouts, header control, extension-based export formats, and an optional empty-result exit code for automation.
 - `/scan /demo` produces the same fabricated network as the GUI's demo mode, for screenshots that show no real environment.
 - On an interactive console the command line shows a spinner while scanning and colors its output - each results column in its own color, errors red, and a green "KillerScan complete." when done. When `/export`'s file extension picks the format, the console still shows the readable table while the file gets that format. Redirected output, pipes, exports and explicit `/csv` or `/json` stay plain.
 
 ### Changed
+
 - The bundled OUI vendor database was refreshed to the current Wireshark manuf list (58,049 entries).
 - F12 now opens the About window, matching the rest of the family, and the shortcut list in the app and on killerscan.net now covers every shortcut, including the device actions.
 - The language menu now uses the family's radio-row list with the locale code right-aligned, matching KillerPDF.
@@ -508,6 +784,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - The About card now takes its outer edge from the app-frame color and its information panel directly from the context-menu surface, with the pane-border color around that panel. The old About-only color override is gone, so every theme uses the same semantic keys as the rest of its interface.
 
 ### Fixed
+
 - The About card's info panel has its film grain back instead of being the one flat surface on the card.
 - Command-line scans no longer hang forever after printing the "Scanning..." line, so `/export` actually writes its file. The CLI had deadlocked this way since it shipped in 1.6.0.
 - Machine-wide uninstall now requests administrator access and removes the Program Files copy, Common Start Menu shortcut, machine PATH entry and HKLM registration instead of targeting the per-user installation.
@@ -520,16 +797,19 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 1.6.0 adds a command line, stops SSH guessing your username, and moves theme and language onto a rail like the other Killer Tools apps.
 
 ### Added
+
 - **A command line**: `/scan [targets]`, `/export <path>` to CSV or HTML, `/quick`, `/quiet`, `/help` and `/version`. Headless, works while the app is open, with real exit codes. Installed copies are added to PATH, so `KillerScan` works from any directory in a new terminal. Requested in issue #1.
 - **SSH asks which account to sign in as** the first time you reach a device and remembers it against that device's MAC. New **SSH as...** on the right-click menu always asks. Leaving it blank restores plain `ssh <ip>`.
 - Seven more themes, ported from KillerShell: 98SE, Ectoplasm, Decay, Malaise, Sepulchre, Delirium and Mourning. Thirteen in total. 98SE squares every corner and carries its own six Windows 98 accents.
 - Dark, Light, and Black now open with KillerScan orange as their default accent instead of inheriting green; each can still remember a different user-selected accent.
 
 ### Changed
+
 - Theme, language and the shortcuts button moved from the title bar to an icon rail down the left side, matching the rest of the Killer Tools apps. The theme picker is a named list now instead of color dots.
 - Project reorganized into the family folder layout: `Shell/`, `Services/`, `Features/`, `Controls/`, `Models/`.
 
 ### Fixed
+
 - Text on accent-filled buttons was unreadable on the Dark themes. It is near-black now instead of white; Light keeps white.
 - The window kept its rounded corners when snapped to a screen edge. It squares off now, as it already did when maximized.
 - The Black theme has its film grain back. It was at half the strength the rest of the Killer Tools apps use, so the app read as flat.
@@ -539,6 +819,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.5.4] - 2026-07-25
 
 ### Added
+
 - **Scan several networks at once**: the subnet box now takes a comma-separated list, so `192.168.9.0/24, 192.168.10.0/24` sweeps both in one pass, with overlapping targets counted once. Alongside CIDR blocks each entry can be a single host (`192.168.1.7`) or a range, written either in full (`192.168.1.10-192.168.1.50`) or with just the last octet on the right (`192.168.1.10-50`). Spacing is forgiving: whitespace inside an entry is ignored and empty entries are skipped, so `192.168.9.0 /24 , , 192.168.10.10 - 50` reads the same as the tight form, and semicolons work as separators too. A malformed entry now names itself in the status bar instead of throwing a scan error, and a range larger than 65,536 addresses is refused with its actual size rather than locking the app up. The tab caption shows the first target plus a count.
 - **App-wide size control**: roll the mouse wheel over the KillerScan wordmark in the title bar to scale the whole interface from 70% to 250%, in fine 2% steps. The scan toolbar and the devices pane grow together while the title bar and footer stay put, so the wordmark you are scrolling over never moves under the pointer. Text reflows and re-renders at the new size rather than being stretched, and the chosen size is remembered for the next launch. Matches the accessibility zoom already in KillerNotes and KillerPDF.
 - Czech (cs-CZ) interface translation, selectable from the language picker, bringing KillerScan to ten languages.
@@ -548,6 +829,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - **Install for all users** checkbox on the install confirmation. Ticking it puts KillerScan in Program Files with a Start Menu entry and an Add/Remove Programs entry for every account on the PC, rather than just yours. It routes through the same machine-wide install winget and Chocolatey already use, and Windows asks for permission only when the box is ticked, so the default per-user install still needs no admin rights. Declining that prompt leaves the app running as it was. Installing for all users removes an existing per-user copy so there is only ever one install, one Start Menu entry, and one uninstall entry; your theme, accent, language and window placement are kept.
 
 ### Changed
+
 - Context menus now carry icons in a left gutter: the export menu, every action on the right-click device menu, all 21 device types under Set Device Type, and the new window menu. Menu items without an icon are unaffected - the gutter collapses - so nothing else shifted.
 - Set Device Type now ticks the type the selected device currently has, so the menu shows where it stands before you change it. The tick follows the device's effective type, whether that came from the classifier or a manual override, and is recomputed each time the submenu opens so a rescan or Clear Override is reflected.
 - Bundled MAC vendor database refreshed from the current Wireshark OUI list: 57,700 entries (was 57,644).
@@ -556,6 +838,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - Status bar: "Scan cancelled" and "Install cancelled" now read "canceled" (American spelling, matching the rest of the app). A handful of stray British spellings on killerscan.net were corrected too.
 
 ### Fixed
+
 - The top of the Scan button and the subnet box could not be clicked. WindowChrome measures its 36px caption from below the 8px resize border, so the caption region actually reaches 44px down the window - past the 36px title row and 9px into the scan toolbar. Windows swallows anything in that region as caption, so the upper third of both controls was dead and only their lower part responded. The toolbar now opts into chrome hit-testing, which hands those pixels back; dragging the bar is unaffected.
 - Submenus could never open. The shared MenuItem style overrides the default template, which discards WPF's own submenu popup along with it, and nothing replaced it - so a parent item highlighted on hover and did nothing. This is why Set Device Type appeared dead. The template now supplies its own popup, using the same chrome as the context menu, plus a chevron on items that have children.
 - The PORTABLE badge and the Install button appeared on machine-wide installs. `IsPortable()` compared the running exe against the per-user install path only, so a copy installed to Program Files by winget, Chocolatey, or an RMM never matched and was reported as portable. It now recognizes both install locations.
@@ -565,17 +848,20 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.5.3] - 2026-07-13
 
 ### Added
+
 - **Rescan selected hosts** (right-click -> "Rescan IP" / "Rescan IPs"): the results table is now multi-select (shift for a range, ctrl to pick individually), and rescanning re-probes just the chosen hosts and swaps each refreshed result back into its row in place. Runs independently of the subnet scan and is disabled while that tab is mid-scan.
 - **Deep single-host probe** behind the rescan: far more thorough than the subnet sweep's per-host pass. It sweeps every well-known TCP port (1-1024) plus the curated high service ports, with longer connect timeouts and a retry so slow or loaded hosts still answer, then refreshes MAC, hostname, and TTL and runs the full fingerprint pass. Deep mode widens the HTTP and TLS fingerprinters to every open port (not just the standard web/TLS ones), so a panel or certificate on a non-standard port is still identified.
 - Open Ports now show the full list in a hover tooltip, so a long port list no longer has to be read by widening the column.
 
 ### Changed
+
 - Footer: the scan progress bar sits in its own zone and no longer crowds the PORTABLE install button, and the corner version/copyright text is 0.5pt smaller.
 - Bundled MAC vendor database refreshed from the current Wireshark OUI list: 57,644 entries (was 57,591).
 
 ## [1.5.2] - 2026-07-12
 
 ### Added
+
 - Japanese (ja-JP) interface translation, selectable from the language picker.
 - Status-bar messages now follow the selected language: scan progress (discovering/resolving/probing), scan complete/canceled, export confirmations, device-type overrides, and the PORTABLE badge with its install button were hardcoded English and are now translated across all nine locales.
 - Column widths in the results table are user-resizable again (the custom header style had dropped the resize grips).
@@ -583,6 +869,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - The window remembers its size, position, and maximized state, and the results table remembers your column order and any widths you resized, restoring both on the next launch.
 
 ### Changed
+
 - Footer/status bar matched to the family standard set by KillerPDF and killerpdf.net: 24px row, 11.5 status text, 10.5 corner version/copyright. The devices pane sits flush against the toolbar and footer (its shadow overlays them), spacing around the subnet box and the Discovered Devices header is an even 8px, and the table keeps an even 8px to both pane edges with the scrollbar hugging the pane edge, clear of the header, scrolling by pixel so no dead band is left after the last row.
 - Bundled MAC vendor database refreshed from the current Wireshark OUI list: 57,591 entries (was 57,430). The app now loads whichever list is larger - the bundle or your last in-app refresh - so upgrading to a version with a fresher bundled database takes effect immediately instead of being shadowed by an older local copy.
 - Window, dialog and flyout animations are now consistent. The theme flyout, language menu and install dialog previously appeared instantly; they now fade in over 150ms with an ease-out curve, matching the main window (retimed from 180ms) and the About overlay (retimed from 120ms). The shared timing lives in `Anim.cs`.
@@ -591,11 +878,13 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - About card: the description now reads "A GPLv3 Killer Tools utility", the card's own copyright footer is gone (the app footer already carries it), and the card padding is an even 18px with the width trimmed so the SHA-256 line fits exactly.
 
 ### Fixed
+
 - The window no longer renders black over console-session screen-sharing tools (ScreenConnect, Kaseya LiveConnect, VNC, TeamViewer). WPF composited through the GPU, whose surfaces those tools can't capture, and because they aren't Terminal Services sessions WPF never fell back on its own. Rendering is now forced to software mode (`RenderOptions.ProcessRenderMode`) at startup.
 
 ## [1.5.1] - 2026-07-02
 
 ### Fixed
+
 - Scanning over a routed link or VPN (e.g. FortiClient SSL VPN) no longer collapses every device to the same MAC and vendor. ARP can't resolve hosts across the tunnel, so `SendARP` returns the next-hop (VPN adapter) MAC for every remote IP; a MAC returned for more than two distinct IPs is now treated as that artifact and discarded, letting those hosts classify by their port and fingerprint signals instead of being mislabeled as the VPN's vendor.
 - Host discovery no longer misses devices that block ICMP. A host that doesn't answer ping now gets a quick TCP-connect probe on a few common ports (445, 3389, 80, 443, 22) and counts as alive if any responds, closing the large undercount seen when scanning over a VPN where ARP can't help.
 - Install confirmation dialog now matches the KillerDialog style: the title bar is transparent so it blends into the window with the shared film grain, and it carries the KillerScan wordmark instead of a flat solid bar with plain text.
@@ -603,6 +892,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.5.0] - 2026-06-28
 
 ### Added
+
 - **mDNS (Bonjour) and SSDP (UPnP) discovery** (`MulticastDiscovery.cs`): a network-wide multicast pass runs alongside the ping sweep, mapping service types and SSDP SERVER strings back to hosts for much stronger device identification.
 - **MA-M (28-bit) and MA-S (36-bit) OUI support**: vendor lookup now matches longest-prefix first (MA-S -> MA-M -> MA-L) so small vendors sharing a 24-bit block resolve correctly.
 - **In-app vendor database updater**: the About screen shows the current OUI entry count and last-refresh date, with a one-click refresh that pulls the latest data (Wireshark `manuf`, with an Nmap fallback), is gzip-aware, and applies a never-shrink guard so a blocked or partial download can never wipe or downgrade the list.
@@ -617,6 +907,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - Column-header sort-direction chevron plus hover and press states, and rounded top corners on the header strip.
 
 ### Changed
+
 - **Gateway / DNS-aware classification**: the gateway is labeled Router, DNS Server, or Router/DNS, with Router/DNS used only when the gateway *is* the configured DNS server.
 - Classifier gained mDNS service-type signals (Chromecast, printers, Sonos/Spotify, AirPlay, HomeKit/Hue), SSDP SERVER signals (Roku, Synology/QNAP, Plex, DLNA, Samsung TV), and new port signals.
 - Known PC / workstation vendors (Dell, HP, Lenovo, MSI, Asus, and similar) with no open ports now classify as Windows instead of falling through to the IoT catch-all during standby.
@@ -628,12 +919,14 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.4.0] - 2026-05-16
 
 ### Added
+
 - Portable mode detection: app now launches directly without a dialog; if running outside the install location a **PORTABLE** badge and **Install KillerScan...** button appear in the status bar.
 - Custom themed install confirmation dialog replaces the system MessageBox.
 - Film grain overlay on the results area background.
 - `OutlineButton` style (green border, green text, transparent background) matching killertools.net aesthetics.
 
 ### Changed
+
 - Version bumped to 1.4.0.
 - Startup flow simplified: removed the launch dialog entirely; main window opens immediately.
 - Scan button switched to outlined style to match killertools.net.
@@ -647,6 +940,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.3.0] - 2026-04-25
 
 ### Added
+
 - Self-installer: on first launch from outside the install location, a launcher dialog offers **Install** or **Run without installing**. Install copies the EXE to `%LOCALAPPDATA%\Programs\KillerScan\`, creates a Start Menu shortcut, and optionally a desktop shortcut.
 - Registers in `HKCU\...\Uninstall\KillerScan` so the app appears in Windows Add/Remove Programs with a working uninstall entry.
 - `KillerScan.exe /uninstall` flag for removal via Add/Remove Programs; self-deletes the install directory via a deferred batch script after exit.
@@ -655,6 +949,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - Expanded Android/Mobile OUI vendor list: Google, BBK Electronics (Vivo/OnePlus parent), Realme, Nothing Technology, Fairphone.
 
 ### Changed
+
 - Version bumped to 1.3.0.
 - Second ARP cache read added immediately after the ping sweep, so devices that block ICMP but respond to ARP (phones, tablets, some IoT) are caught without a separate scan pass.
 - Apple device classification renamed from "Apple Device" to "iPhone"; port 62078 now scores toward iPhone regardless of OUI (catches randomized-MAC iDevices when USB-tethered).
@@ -665,11 +960,13 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 ## [1.2.1] - 2026-04-18
 
 ### Fixed
+
 - Maximize no longer covers the Windows taskbar. Added a `WM_GETMINMAXINFO` hook so the frameless window clamps to the monitor's work area (multi-monitor aware).
 
 ## [1.2.0] - 2026-04-16
 
 ### Changed
+
 - Retargeted from .NET 8 to .NET Framework 4.8 so end users no longer need to install a separate .NET runtime.
 - Forced 64-bit build via `PlatformTarget=x64`.
 - Added PolySharp polyfills for modern C# language features on net48.
@@ -679,6 +976,7 @@ KillerScan 1.7.4 adds more network commands for KillerMCP and Vietnamese localiz
 - Replaced `string.Contains(string, StringComparison)` with `IndexOf(string, StringComparison) >= 0`.
 
 ### Added
+
 - Post-publish MSBuild target that automatically bundles a GPL3-compliant source zip alongside the published EXE.
 - CHANGELOG.md.
 

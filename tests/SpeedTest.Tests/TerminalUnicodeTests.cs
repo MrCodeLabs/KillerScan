@@ -7,6 +7,15 @@ internal static class TerminalUnicodeTests
 {
     internal static void Run()
     {
+        // The prompt's arrow continues its accent block, so it skips the contrast lift text gets (KillerShell's rule).
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack;   // registers pack:// for ThemeManager's theme URIs
+        var palette = TerminalPalette.For(TerminalSkin.Default);
+        var accent = System.Windows.Media.Color.FromRgb(0x2A, 0x8C, 0x8C);
+        var pane = System.Windows.Media.Color.FromRgb(0x3A, 0x3A, 0x3A);   // Trash Polka's pane, under the 4:1 guard
+        Require(palette.Readable(accent, pane, 0xE0B0) == accent && palette.Readable(accent, pane, 0xE0D4) == accent,
+            "Powerline separators keep the segment's color.");
+        Require(palette.Readable(accent, pane, 'a') != accent && palette.Readable(accent, pane, 0xE0A0) != accent,
+            "Text and the branch mark on the pane are still lifted.");
         foreach (var item in new[] {
             (Text: "abc", Width: 3), (Text: "e\u0301X", Width: 2),
             (Text: "\u4e2dX", Width: 3), (Text: "\U0001f680X", Width: 3),
@@ -28,6 +37,13 @@ internal static class TerminalUnicodeTests
         var promoted = new TerminalBuffer(4, 3); var promotedFeed = new VtParser(promoted);
         Write(promotedFeed, "abc\u2764\ufe0fX");
         Require(promoted.CursorRow == 1 && promoted.CursorCol == 3 && promoted.LineAt(1)[0].Text == "\u2764\ufe0f", "Emoji promotion wraps its complete cluster.");
+        // CSI with a >, = or < prefix is a different command from the bare one: vim's modifyOtherKeys
+        // request (CSI > 4 ; 1 m) is not SGR, and a secondary or tertiary DA query is not a primary one.
+        var prefixed = new TerminalBuffer(8, 3); var prefixedFeed = new VtParser(prefixed);
+        int replies = 0; prefixed.Respond += _ => replies++;
+        Write(prefixedFeed, "\u001b[>4;1m\u001b[>c\u001b[=c\u001b[<1Ja");
+        Require(prefixed.LineAt(0)[0].Flags == 0 && replies == 0 && prefixed.CursorCol == 1,
+            "A prefixed CSI is ignored instead of running as the bare command: flags " + prefixed.LineAt(0)[0].Flags + ", replies " + replies);
         var edits = new TerminalBuffer(8, 3); var editFeed = new VtParser(edits);
         Write(editFeed, "\u4e2dX\u001b[1;2HZ");
         Require(edits.LineAt(0)[0].Ch == 0 && edits.LineAt(0)[1].Ch == 'Z' && edits.LineAt(0)[2].Ch == 'X', "Overwriting a continuation clears its whole former cluster.");
@@ -74,7 +90,29 @@ internal static class TerminalUnicodeTests
         Require(Enumerable.Range(cleared.ScrollbackCount, 2).All(r => cleared.LineAt(r).All(cell => cell.Ch == 0)),
             "Clearing the screen leaves no stale text beyond the visible width.");
         Console.WriteLine("PASS: erasing after a narrowing resize clears hidden columns too.");
+
+        // A batch trim at the scrollback limit must not drag a scrolled-back view toward live or past the end.
+        var history = new TerminalBuffer(8, 2) { ScrollbackLimit = 50 }; var historyFeed = new VtParser(history);
+        int n = 0;
+        while (history.ScrollbackCount < 562) Write(historyFeed, "L" + n++ + "\r\n");
+        int scroll = 5;
+        string anchor = Text(history.LineAt(history.ScrollbackCount - scroll));
+        int countBefore = history.ScrollbackCount; long trimmedBefore = history.TrimmedLines;
+        for (int i = 0; i < 3; i++) Write(historyFeed, "L" + n++ + "\r\n");
+        Require(history.TrimmedLines > trimmedBefore, "The test pushes the buffer through a batch trim.");
+        scroll = TerminalControl.Rebase(scroll, countBefore, trimmedBefore, history);
+        Require(scroll > 0 && scroll <= history.ScrollbackCount && Text(history.LineAt(history.ScrollbackCount - scroll)) == anchor,
+            "The scrolled-back view keeps showing " + anchor + " after a trim, scroll " + scroll + " of " + history.ScrollbackCount);
+        // When the line the view sat on is trimmed away, the view stops at the top of what is left.
+        countBefore = history.ScrollbackCount; trimmedBefore = history.TrimmedLines; scroll = 40;
+        for (int i = 0; i < 600; i++) Write(historyFeed, "L" + n++ + "\r\n");
+        scroll = TerminalControl.Rebase(scroll, countBefore, trimmedBefore, history);
+        Require(scroll == history.ScrollbackCount, "A view whose line was trimmed rests at the oldest line: " + scroll + " of " + history.ScrollbackCount);
+        Require(TerminalControl.Rebase(0, countBefore, trimmedBefore, history) == 0, "A live view stays live.");
+        Require(TerminalControl.ShiftLine(600, 513) == 87 && TerminalControl.ShiftLine(10, 513) == 0, "A selection moves with its trimmed text.");
+        Console.WriteLine("PASS: a scrolled-back view and selection hold their line through a scrollback trim.");
     }
+    private static string Text(Cell[] line) => new string(line.Where(c => c.Ch > 0).Select(c => (char)c.Ch).ToArray());
     private static void Write(VtParser parser, string text)
     { byte[] bytes = Encoding.UTF8.GetBytes(text); parser.Feed(bytes, bytes.Length); }
     private static void Require(bool value, string message)

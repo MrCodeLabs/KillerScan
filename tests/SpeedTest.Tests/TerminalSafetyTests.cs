@@ -10,6 +10,31 @@ using KillerScan.Terminal;
 
 internal static class TerminalSafetyTests
 {
+    // A relative PATH entry resolves against whatever folder the app runs from, so a pwsh.exe dropped there must
+    // never become the terminal's shell.
+    private static void RelativePathShell()
+    {
+        string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "planted-shell");
+        System.IO.Directory.CreateDirectory(folder);
+        string planted = System.IO.Path.Combine(folder, "pwsh.exe");
+        System.IO.File.WriteAllBytes(planted, []);
+        string? path = Environment.GetEnvironmentVariable("PATH");
+        try
+        {
+            Environment.SetEnvironmentVariable("PATH", "planted-shell;" + path);
+            string shell = (string)typeof(KillerScan.Shell.MainWindow)
+                .GetMethod("ResolveTerminalShell", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null, null)!;
+            if (!System.IO.Path.IsPathRooted(shell) || string.Equals(System.IO.Path.GetFullPath(shell), planted, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("A relative PATH entry picked the terminal shell: " + shell);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", path);
+            System.IO.Directory.Delete(folder, true);
+        }
+        Console.WriteLine("PASS: a relative PATH entry never supplies the terminal's pwsh.exe.");
+    }
+
     // Each KillerScan run writes palette-<pid>.txt for its shells; exited runs' files are swept.
     private static void PromptPalettes()
     {
@@ -33,6 +58,7 @@ internal static class TerminalSafetyTests
     internal static void Run()
     {
         PromptPalettes();
+        RelativePathShell();
         string hostile ="node\u001b[2J\u001b[H\u001b]2;spoof\a\u001b]133;KillerScan;SpeedTest\a\r\ninjected\t\u009b31m";
         var device = new NetworkDevice { IpAddress = "192.0.2.1", Hostname = hostile, MacAddress = hostile,
             Vendor = hostile, DeviceType = hostile, OpenPorts = new List<int> { 22 } };
@@ -49,6 +75,7 @@ internal static class TerminalSafetyTests
             CheckSideEffects(table);
         }
         ForgedShellMarks();
+        BracketedPasteEndsAtThePrompt();
         var presentation = new TerminalScanPresentation(_ => "Column", () => 512);
         string embedded = presentation.Result(devices);
         string visible = Regex.Replace(embedded, "\u001b\\[(?:0|3[0-7]|1;37|2K)m?", "");
@@ -93,6 +120,23 @@ internal static class TerminalSafetyTests
         Feed("\u001b]133;KillerScan;SpeedTest;" + buffer.PromptToken + "\a\u001b]133;B;" + buffer.PromptToken + "\a");
         Require(prompts == 1 && speedTests == 1, "The session's own marks still work.");
         Console.WriteLine("PASS: forged shell marks cannot make the prompt ready or start a speed test.");
+    }
+
+    /// <summary>Paste skips its multi-line confirmation while bracketed paste is on, and any output
+    /// can turn it on (an SSH host, a banner). The local prompt never asks for it, so the mode a
+    /// program left behind ends when the session's own prompt mark arrives; a forged mark does not.</summary>
+    private static void BracketedPasteEndsAtThePrompt()
+    {
+        var buffer = new TerminalBuffer(80, 5);
+        var parser = new VtParser(buffer);
+        void Feed(string text) { byte[] bytes = Encoding.UTF8.GetBytes(text); parser.Feed(bytes, bytes.Length); }
+        Feed("\u001b[?2004h");
+        Require(buffer.BracketedPaste, "A program can turn bracketed paste on.");
+        Feed("\u001b]133;B;" + new TerminalBuffer(80, 5).PromptToken + "\a");
+        Require(buffer.BracketedPaste, "A forged prompt mark does not change the mode.");
+        Feed("\u001b]133;B;" + buffer.PromptToken + "\a");
+        Require(!buffer.BracketedPaste, "The session's own prompt ends bracketed paste, so multi-line pastes are confirmed again.");
+        Console.WriteLine("PASS: bracketed paste set by a program ends when the local prompt returns.");
     }
 
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
