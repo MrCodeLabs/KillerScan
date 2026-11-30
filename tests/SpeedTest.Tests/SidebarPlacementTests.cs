@@ -75,7 +75,8 @@ internal static class SidebarPlacementTests
         Layout(window);
         Require(Math.Abs(column.ActualWidth - 20) < 0.1,
             "A collapsed sidebar follows the classic theme's 20 DIP rail on theme changes.");
-        Require(workspace.Margin.Left == 2 && workspace.Margin.Right == 0,
+        var inset = (Thickness)Application.Current.FindResource("DevicesPaneMargin");
+        Require(inset.Right > 0 && workspace.Margin == new Thickness(inset.Right, inset.Top, inset.Left, inset.Bottom),
             "The right sidebar mirrors the classic content pane's outside inset.");
         var band = ((Grid)workspace).Children.OfType<Grid>().Single(g => g.Children.OfType<UniformGrid>().Any());
         var pane = (FrameworkElement)window.FindName("DevicesPane");

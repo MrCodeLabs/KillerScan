@@ -95,7 +95,11 @@ internal static class RetroTabsTests
             At(50, 28, Light, "the page's white top line under an inactive tab");
             At(50, 29, clear, "the page row below the line, outside every tab");
             At(50, 27, Behind, "an inactive tab stopping above the page line");
-            At(100, 0, Light, "the selected tab's square top-left corner");
+            At(100, 0, clear, "the selected tab's clipped top-left corner");
+            At(101, 0, clear, "the second pixel of the clipped corner");
+            At(100, 1, clear, "the step below the clipped corner");
+            At(101, 1, Light, "the diagonal highlight beside the clipped corner");
+            At(102, 0, Light, "the start of the top highlight");
         }
         else
         {
