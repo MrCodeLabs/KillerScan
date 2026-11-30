@@ -18,14 +18,15 @@ internal static class SidebarPlacementTests
         Layout(window);
         var railMenu = CheckEmptyRailMenu(window);
         var toggle = (Button)window.FindName("SidebarToggleBtn");
-        var choices = railMenu.Items.OfType<MenuItem>().Where(i => i.IsCheckable).ToArray();
+        var choices = Segments(railMenu);
         Require(choices.Length == 2, "The sidebar offers only left and right placement.");
-        Require(choices[0].InputGestureText == "Alt+Shift+Left" && choices[1].InputGestureText == "Alt+Shift+Right",
+        Require(System.Windows.Automation.AutomationProperties.GetAcceleratorKey(choices[0]) == "Alt+Shift+Left"
+            && System.Windows.Automation.AutomationProperties.GetAcceleratorKey(choices[1]) == "Alt+Shift+Right",
             "Sidebar choices advertise the established family keyboard shortcuts.");
-        Require(choices.All(item => item.Header is string text && !string.IsNullOrWhiteSpace(text)),
+        Require(choices.All(item => item.Tag is string text && !string.IsNullOrWhiteSpace(text)),
             "Both sidebar placement choices have readable localized labels.");
-        Require(choices[0].IsChecked && !choices[1].IsChecked, "Left is the default side.");
-        choices[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Require(IsOn(choices[0]) && !IsOn(choices[1]), "Left is the default side.");
+        choices[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Layout(window);
         var rail = (FrameworkElement)window.FindName("RailButtons");
         var workspace = (FrameworkElement)window.FindName("WorkspaceHost");
@@ -41,7 +42,7 @@ internal static class SidebarPlacementTests
             "The expanded right sidebar's chevron points right toward collapse.");
         Require(((FrameworkElement)window.FindName("HistorySidebar")).HorizontalAlignment == HorizontalAlignment.Right,
             "The right panel wipes toward its outside edge while opening.");
-        choices[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        choices[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Layout(window);
         var column = (ColumnDefinition)window.FindName("SidebarCol");
         double width = column.ActualWidth;
@@ -60,31 +61,32 @@ internal static class SidebarPlacementTests
             "Moving and resizing the sidebar preserves the Locations section.");
         double savedWidth = column.ActualWidth;
         grip.RaiseEvent(new DragCompletedEventArgs(0, 0, false) { RoutedEvent = Thumb.DragCompletedEvent });
-        choices[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        choices[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Layout(window);
         Require(Math.Abs(column.ActualWidth - savedWidth) < 1
             && ((FrameworkElement)window.FindName("LocationsList")).Visibility == Visibility.Visible
             && rail.TranslatePoint(new Point(), host).X < workspace.TranslatePoint(new Point(), host).X,
             "Moving the expanded sidebar left preserves its width and section.");
         CheckEmptyRailMenu(window);
-        choices[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        choices[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        choices[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        choices[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         ThemeManager.Apply(Theme.SE98);
         Layout(window);
         Require(Math.Abs(column.ActualWidth - 20) < 0.1,
             "A collapsed sidebar follows the classic theme's 20 DIP rail on theme changes.");
-        Require(workspace.Margin.Left == 2 && workspace.Margin.Right == 0,
+        var inset = (Thickness)Application.Current.FindResource("DevicesPaneMargin");
+        Require(inset.Right > 0 && workspace.Margin == new Thickness(inset.Right, inset.Top, inset.Left, inset.Bottom),
             "The right sidebar mirrors the classic content pane's outside inset.");
         var band = ((Grid)workspace).Children.OfType<Grid>().Single(g => g.Children.OfType<UniformGrid>().Any());
         var pane = (FrameworkElement)window.FindName("DevicesPane");
         foreach (bool bottom in new[] { false, true })
         {
             band.ContextMenu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-            ((MenuItem)band.ContextMenu.Items[bottom ? 1 : 0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Segments(band.ContextMenu)[bottom ? 1 : 0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             foreach (var choice in choices)
             {
-                choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                choice.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Layout(window);
                 CheckEmptyRailMenu(window);
                 double tabY = band.TranslatePoint(new Point(), workspace).Y;
@@ -101,17 +103,24 @@ internal static class SidebarPlacementTests
         Layout(restored);
         var restoredToggle = (Button)restored.FindName("SidebarToggleBtn");
         var restoredMenu = CheckEmptyRailMenu(restored);
-        var restoredRight = restoredMenu.Items.OfType<MenuItem>().Single(item => item.Tag is SidebarSide.Right);
-        Require(restoredRight.IsChecked
+        var restoredRight = Segments(restoredMenu).Single(item => item.Uid == "SideRight");
+        Require(IsOn(restoredRight)
             && ((FrameworkElement)restored.FindName("HistorySidebar")).Visibility == Visibility.Collapsed,
             "A new window restores the chosen side and keeps the established closed startup state.");
         restoredToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        restoredRight.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        restoredRight.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Layout(restored);
         Require(Math.Abs(((ColumnDefinition)restored.FindName("SidebarCol")).ActualWidth - (savedWidth - 4)) < 1,
             "A new window restores the saved panel width with the classic theme's thinner rail.");
         Console.WriteLine("PASS: sidebar placement, resizing, persistence, classic geometry and independent tabs (1 selected).");
     }
+
+    /// <summary>The choice tiles on a card, in order: Left and Right, or Top and Bottom (tile Ids from ScanCards).</summary>
+    private static Button[] Segments(ContextMenu menu) =>
+        CardMenuTestHelpers.CardButtons(menu).OfType<Button>().Where(button => button.Uid.Length > 0).ToArray();
+
+    /// <summary>A checked tile wears the selected-row fill (CardBuilder.ShowTileState).</summary>
+    private static bool IsOn(Button tile) => tile.ReadLocalValue(Control.BackgroundProperty) != DependencyProperty.UnsetValue;
 
     private static ContextMenu CheckEmptyRailMenu(MainWindow window)
     {
@@ -134,10 +143,10 @@ internal static class SidebarPlacementTests
         Require(!opening.Handled, "The empty rail's context menu opening is not canceled.");
         menu!.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
         menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-        Require(menu.Items.OfType<MenuItem>().Count(item => item.Tag is SidebarSide) == 2,
+        Require(Segments(menu).Count(item => item.Uid.StartsWith("Side")) == 2,
             "The empty rail menu offers the same Left and Right placement choices.");
-        Require(menu.Items.Count == 3 && menu.Items.OfType<MenuItem>().Count(item => item.IsChecked) == 1
-            && menu.Items.OfType<MenuItem>().Single(item => item.IsChecked).Tag!.ToString() == App.GetSetting("SidebarSide"),
+        Require(menu.Items.Count == 2 && Segments(menu).Count(IsOn) == 1
+            && Segments(menu).Single(IsOn).Uid == "Side" + App.GetSetting("SidebarSide"),
             "Repeated rail menu openings keep one current checked side without duplicating choices.");
         return menu;
     }

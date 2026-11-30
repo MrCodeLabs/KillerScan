@@ -2,7 +2,7 @@
 <html lang="en" data-theme="hc">
 <head>
 <meta charset="utf-8">
-<script>/* Apply saved theme + accent before first paint to avoid a reload flash */(function(){try{var d=document.documentElement,t=localStorage.getItem('kscan-theme');if(t){d.setAttribute('data-theme',t);if({dark:1,light:1,hc:1}[t]){var v=localStorage.getItem('kscan-av');if(v){var s=v.split('|');d.style.setProperty('--accent',s[0]);d.style.setProperty('--btn',s[1]);}}}}catch(e){}})();</script>
+<script>/* Apply saved theme + accent before first paint to avoid a reload flash */(function(){try{var d=document.documentElement,t=localStorage.getItem('kscan-theme');if(t){d.setAttribute('data-theme',t);if({dark:1,light:1,hc:1,trashpolka:1}[t]){var v=localStorage.getItem('kscan-av');if(v){var s=v.split('|');d.style.setProperty('--accent',s[0]);d.style.setProperty('--btn',s[1]);}}}}catch(e){}})();</script>
 <link rel="preload" href="brand/KillerSans-Regular.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="brand/Punktype.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="brand/Lacquer-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="darkreader-lock">
@@ -14,16 +14,16 @@
 <meta property="og:url" content="https://killerscan.net/">
 <meta property="og:title" data-i18n-content="page_index_title" content="KillerScan: Free, open-source network scanner for Windows">
 <meta property="og:description" data-i18n-content="page_index_description" content="Discover reachable IPv4 devices, identify vendors and services, monitor connections, and export results with KillerScan for Windows.">
-<meta property="og:image" content="https://killerscan.net/og-image.png">
+<meta property="og:image" content="https://killerscan.net/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" data-i18n-content="page_index_title" content="KillerScan: Free, open-source network scanner for Windows">
 <meta name="twitter:description" data-i18n-content="page_index_description" content="Discover reachable IPv4 devices, identify vendors and services, monitor connections, and export results with KillerScan for Windows.">
-<meta name="twitter:image" content="https://killerscan.net/og-image.png">
+<meta name="twitter:image" content="https://killerscan.net/og-image.jpg">
 <script defer src="https://koya.thekiller.net/script.js" data-website-id="4589e763-30f4-42b8-a31d-3af4cc9a2882"></script>
-<link rel="stylesheet" href="ks.css?v=20261028-grain">
+<link rel="stylesheet" href="ks.css?v=20261124-tp">
 <link rel="stylesheet" href="feature-carousel.css?v=4">
 <style>
 /* ---- Page-specific (landing) ---- */
@@ -77,8 +77,6 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 .sb-thumb:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); box-shadow: 0 12px 24px rgba(0,0,0,0.62); z-index: 2; }
 .sb-thumb img { display: block; width: 100%; height: auto; }
 .sb-thumb { padding: 0; text-align: left; color: var(--text); font: inherit; }
-.sb-caption { display: block; padding: 8px 10px; font-size: 12px; line-height: 1.4; }
-.sb-preview { padding: 8px 12px 0; color: var(--muted); font-size: 12px; }
 .sb-empty { padding: 22px 16px; font-family: Consolas, monospace; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
 
 @media (max-width: 900px) {
@@ -133,6 +131,7 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 <button class="swatch sw-sepulchre" data-theme="sepulchre" title="Sepulchre"></button>
 <button class="swatch sw-delirium" data-theme="delirium" title="Delirium"></button>
 <button class="swatch sw-mourning" data-theme="mourning" title="Mourning"></button>
+<button class="swatch sw-trashpolka" data-theme="trashpolka" title="Trash Polka"></button>
 </div>
 <div class="acc-fly accent-switch" id="accentSwitch">
 <button class="acc-toggle" id="accentToggle" aria-haspopup="true" aria-expanded="false" title="Accent color"></button>
@@ -156,11 +155,13 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 <button class="lang-item" data-lang="es">Español</button>
 <button class="lang-item" data-lang="fr">Français</button>
 <button class="lang-item" data-lang="ja">&#26085;&#26412;&#35486;</button>
+<button class="lang-item" data-lang="ko">&#54620;&#44397;&#50612;</button>
 <button class="lang-item" data-lang="kk">&#1178;&#1072;&#1079;&#1072;&#1179;&#1096;&#1072;</button>
 <button class="lang-item" data-lang="nb">Norsk bokm&#229;l</button><button class="lang-item" data-lang="pl">Polski</button>
 <button class="lang-item" data-lang="hu">Magyar</button>
 <button class="lang-item" data-lang="it">Italiano</button>
 <button class="lang-item" data-lang="pt">Portugu&#234;s (Brasil)</button><button class="lang-item" data-lang="ru">&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;</button><button class="lang-item" data-lang="sl">Slovenščina</button>
+<button class="lang-item" data-lang="sv">Svenska</button>
 <button class="lang-item" data-lang="tr">Türkçe</button>
 <button class="lang-item" data-lang="uk">&#1059;&#1082;&#1088;&#1072;&#1111;&#1085;&#1089;&#1100;&#1082;&#1072;</button><button class="lang-item" data-lang="vi">Ti&#7871;ng Vi&#7879;t</button>
 <button class="lang-item" data-lang="zh-cn">&#20013;&#25991; (&#31616;&#20307;)</button>
@@ -187,17 +188,17 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 </div>
 <div class="package-commands">
 <img class="terminal-icon" src="brand/killerterminal.png" alt="KillerTerminal" width="56" height="56">
-<pre><code><span class="manager">winget</span> <span class="verb">install</span> --id SteveTheKiller.KillerScan --exact</code></pre>
+<pre><code><span class="manager">winget</span> <span class="verb">install</span> killerscan</code></pre>
 <pre><code><span class="manager">choco</span> <span class="verb">install</span> killerscan</code></pre>
 </div>
 <a href="https://github.com/SteveTheKiller/KillerScan" class="gh-btn" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.29 3.44 9.77 8.2 11.36.6.11.82-.26.82-.58v-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.38-1.34-1.75-1.34-1.75-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.11-3.17 0 0 1.01-.32 3.3 1.23A11.5 11.5 0 0112 6.8c1.02 0 2.05.14 3 .4 2.29-1.55 3.3-1.23 3.3-1.23.65 1.65.24 2.87.12 3.17.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0024 12.5C24 5.87 18.63.5 12 .5z"/></svg><span data-i18n="gh_btn">Source on GitHub</span></a>
 </div>
 <div class="hero-info">
-<div class="row"><span class="k" data-i18n="ui_version">version</span>&nbsp;<span class="v">KillerScan v1.9.0</span></div>
-<div class="row"><span class="k" data-i18n="ui_released">released</span>&nbsp;<span class="v">2026-11-01</span></div>
-<div class="row"><span class="k" data-i18n="ui_size">size</span>&nbsp;<span class="v">5.36 MB exe</span></div>
+<div class="row"><span class="k" data-i18n="ui_version">version</span>&nbsp;<span class="v">KillerScan v1.9.9</span></div>
+<div class="row"><span class="k" data-i18n="ui_released">released</span>&nbsp;<span class="v">2026-11-30</span></div>
+<div class="row"><span class="k" data-i18n="ui_size">size</span>&nbsp;<span class="v">6.22 MB exe</span></div>
 <div class="row"><span class="k" data-i18n="ui_platform">platform</span>&nbsp;<span class="v">Windows 10/11 x64</span></div>
-<div class="row"><span class="k">sha256</span>&nbsp;<span class="v hash">03bc1239b777e97d76a1c884e2b2b4de<br>98d08eff3fbcde960064570a3d966355</span></div>
+<div class="row"><span class="k">sha256</span>&nbsp;<span class="v hash">497f664a4d7796bb25aaf88e6eec61d2<br>c84c29f6afd65870470aa1eb71fb4d14</span></div>
 <p class="note" data-i18n="hero_note">Install or run portable. Free, open source, GPLv3.<br>No agent, account, subscription, or ads.<br>The app sends no usage analytics.<br><a href="technical.html#privacy">Network connections explained.</a></p>
 </div>
 </div>
@@ -208,14 +209,15 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 <li>ARP cache plus a parallel ping sweep, then a second ARP read to catch ICMP-blockers</li>
 <li>TCP fingerprinting across 30+ service ports</li>
 <li>mDNS (Bonjour) and SSDP (UPnP) discovery</li>
-<li>IEEE OUI vendor ID - MA-L, MA-M and MA-S</li>
+<li>IEEE OUI vendor ID across MA-L, MA-M and MA-S</li>
 <li>Weighted classifier: routers, NAS, printers, cameras, IoT, phones and more</li>
 <li>Topology, Keep Alive and an embedded terminal beside the device list</li>
 <li>Scan history with known-device baselines and explicit device approvals</li>
 <li>Export follows the view: CSV, HTML, or the topology as PNG, JPG or HTML with SVG</li>
 <li>KillerSpeed, device diagnostics and traceroute without leaving the app</li>
 <li>Headless command line for scripts, scheduled tasks and RMM</li>
-<li>Thirteen themes with live accent colors and remembered appearance settings</li>
+<li>Fourteen themes with live accent colors and remembered appearance settings</li>
+<li>22 interface languages, including Swedish and Korean</li>
 </ul></div>
 </div>
 </section>
@@ -227,21 +229,21 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 <div class="feature-card"><h3 data-i18n="f_classify_t">Device classification</h3><p data-i18n="f_classify_d">A weighted scorer combines hostname, vendor, open ports, banners, mDNS and SSDP into a best-guess type:<br>Router, switch/AP, NAS, printer, camera, hypervisor, phone, IoT and more.</p></div>
 <div class="feature-card"><h3 data-i18n="f_ports_t">Port fingerprinting</h3><p data-i18n="f_ports_d">A throttled TCP connect scan across 30+ service ports (SSH, RDP, SMB, HTTP, printing, RTSP, MQTT, hypervisor, NAS, and more), with banner, HTTP, TLS, NetBIOS and SNMP probes for stronger identification.</p></div>
 <div class="feature-card"><h3 data-i18n="f_mdns_t">mDNS &amp; SSDP</h3><p data-i18n="f_mdns_d">A network-wide multicast pass runs alongside the sweep.<br>Bonjour service types and UPnP SERVER strings reveal Chromecasts, printers, Sonos, AirPlay, HomeKit, Roku, Plex and Synology boxes.</p></div>
-<div class="feature-card"><h3 data-i18n="f_vendor_t">Vendor identification</h3><p data-i18n="f_vendor_d">Longest-prefix MAC OUI lookup across the full IEEE registries - MA-L, MA-M and MA-S - with brand overrides for blocks IEEE hides as "Private", and a clear label for randomized privacy MACs.</p></div>
-<div class="feature-card"><h3 data-i18n="f_gateway_t">Gateway &amp; DNS aware</h3><p data-i18n="f_gateway_d">The gateway is labeled Router, DNS Server, or Router/DNS - and only Router/DNS when the gateway really is your configured DNS, so a dedicated DNS server is never mislabeled.</p></div>
+<div class="feature-card"><h3 data-i18n="f_vendor_t">Vendor identification</h3><p data-i18n="f_vendor_d">Longest-prefix MAC OUI lookup across the full IEEE registries (MA-L, MA-M and MA-S), with brand overrides for blocks IEEE hides as "Private", and a clear label for randomized privacy MACs.</p></div>
+<div class="feature-card"><h3 data-i18n="f_gateway_t">Gateway &amp; DNS aware</h3><p data-i18n="f_gateway_d">The gateway is labeled Router, DNS Server, or Router/DNS, and it is labeled Router/DNS only when the gateway really is your configured DNS, so a dedicated DNS server is never mislabeled.</p></div>
 <div class="feature-card"><h3 data-i18n="f_topology_t">Network topology</h3><p data-i18n="f_topology_d">F8 draws devices as movable boxes, grouped by role, type, address or vendor. The map is inferred from scan results, not switch cabling. Export the full arrangement as transparent PNG, themed JPG, or HTML containing scalable SVG.</p></div>
 <div class="feature-card"><h3 data-i18n="f_keepalive_t">Keep Alive</h3><p data-i18n="f_keepalive_d">Watch up to sixteen devices at once, each as a card with a latency graph, packet loss, and its own event log of exactly when it dropped and came back. Every card carries its own checks: route, forward and reverse DNS, ping, ports and traceroute. Copy the lot straight into a ticket.</p></div>
 <div class="feature-card"><h3 data-i18n="f_terminal_t">Terminal built in</h3><p data-i18n="f_terminal_d">A real terminal inside the app, running PowerShell 7 where it exists, with KillerShell's prompt and a KillerScan module that turns a scan into objects you can filter and pipe. Device actions open here: ping in color, SSH with the account you gave for that device.</p></div>
-<div class="feature-card"><h3 data-i18n="f_history_t">History &amp; trusted devices</h3><p data-i18n="f_history_d">Saved Locations keep their own scan history. Comparisons use earlier scans of the same target on the same network. The first scan establishes which devices are known; later scans flag unfamiliar devices. Device approval is a separate choice.</p></div>
+<div class="feature-card"><h3 data-i18n="f_history_t">History &amp; approved devices</h3><p data-i18n="f_history_d">Saved Locations keep their own scan history. Comparisons use earlier scans of the same target on the same network. The first scan establishes which devices are known; later scans flag unfamiliar devices. Device approval is a separate choice.</p></div>
 <div class="feature-card"><h3 data-i18n="f_services_t">Services view</h3><p data-i18n="f_services_d">F7 shows one row per open port rather than per device. Find which devices offer a service, sort or filter the list, and export it as CSV.</p></div>
 <div class="feature-card"><h3 data-i18n="f_profiles_t">Locations &amp; deep scan</h3><p data-i18n="f_profiles_d">Keep each customer site in its own Location, with separate saved scans, device names, approvals and history. Load saved targets from the Location picker, then press Scan. Deep Scan checks ports 1-1024 plus additional service ports and collects more fingerprints. KillerSpeed is available on the rail.</p></div>
 <div class="feature-card"><h3 data-i18n="f_actions_t">Quick actions</h3><p data-i18n="f_actions_d">Right-click any device to copy its IP, MAC or hostname, or jump straight to it.<br>Open its web UI, or launch RDP or SSH directly, and set a manual device type that sticks.</p></div>
-<div class="feature-card cli-feature"><h3 data-i18n="f_cli_t">Command line ready</h3><p data-i18n="f_cli_d">Scan several networks, deep-probe one host, inspect the active network, or resolve a MAC vendor offline. Filter and sort the results, select ports and device types, set limits and timeouts, show progress, and emit table, CSV, JSON or themed HTML output with dependable automation exit codes. <a href="help.html#command-line">See every command.</a></p></div>
+<div class="feature-card cli-feature"><h3 data-i18n="f_cli_t">Command line ready</h3><p data-i18n="f_cli_d">Scan several networks, deep-probe one host, inspect the active network, resolve a MAC vendor offline, read and compare saved scans, ping, trace, diagnose and watch hosts, or run KillerSpeed. Filter and sort the results, select ports and device types, set limits and timeouts, show progress, and emit table, CSV, JSON or themed HTML output with dependable automation exit codes. <a href="help.html#command-line">See every command.</a></p></div>
 <div class="feature-card"><h3 data-i18n="f_export_t">Export</h3><p data-i18n="f_export_d">Use Export for device CSV or interactive HTML, service CSV, topology PNG/JPG or HTML with SVG, Keep Alive CSV/HTML/PNG, and terminal text including scrollback.</p></div>
-<div class="feature-card"><h3 data-i18n="f_oui_t">Vendor database</h3><p data-i18n="f_oui_d">The bundled Wireshark MAC vendor database covers MA-L, MA-M and MA-S registrations for offline lookup. Use Refresh vendor database in About to download a newer list; an older local copy cannot replace a larger bundle.</p></div>
+<div class="feature-card"><h3 data-i18n="f_oui_t">Vendor database</h3><p data-i18n="f_oui_d">The bundled Wireshark MAC vendor database covers MA-L, MA-M and MA-S registrations for offline lookup. Use Update from the latest registries in App Settings (Ctrl+,) to download a newer list; an older local copy never replaces a larger bundle.</p></div>
 <div class="feature-card"><h3 data-i18n="f_private_t">Private by design</h3><p data-i18n="f_private_d">Vendor identification and device classification run locally, with no usage analytics or automatic scan-result uploads. Updates and other network features make external connections. Speed tests transfer generated data through speed.killerscan.net. <a href="technical.html#privacy">See what connects and what is sent.</a></p></div>
-<div class="feature-card"><h3 data-i18n="f_install_t">Install or run portable</h3><p data-i18n="f_install_d">Run the .exe directly or use its Install button. Per-user installation is the default; Install for all users requires administrator permission. .NET Framework 4.8 is required. Standalone install and uninstall dialogs use KillerScan's black/orange colors.</p></div>
-<div class="feature-card"><h3 data-i18n="f_themes_t">Themes &amp; settings</h3><p data-i18n="f_themes_d">Thirteen themes, all switchable live, with eight accent colors each for Dark, Light, Black and 98SE - 41 looks in all - plus per-theme device-type coloring. KillerScan remembers your theme, accent, language and app size between runs. The theme menu can turn Film Grain on or off.</p></div>
+<div class="feature-card"><h3 data-i18n="f_install_t">Install or run portable</h3><p data-i18n="f_install_d">Run the .exe directly, or click PORTABLE in the status bar to install it. Per-user installation is the default; Install for all users requires administrator permission. .NET Framework 4.8 is required. Standalone install and uninstall dialogs use KillerScan's black/orange colors.</p></div>
+<div class="feature-card"><h3 data-i18n="f_themes_t">Themes &amp; settings</h3><p data-i18n="f_themes_d">Fourteen themes, all switchable live, with eight accent colors each for Dark, Light, Black, 98SE and Trash Polka (49 looks in all), plus per-theme device-type coloring. KillerScan remembers your theme, accent, language and app size between runs. The theme menu can turn Film Grain on or off.</p></div>
 </div>
 </section>
 
@@ -250,7 +252,6 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 </div>
 
 <aside class="sidebar">
-<p class="sb-preview" data-i18n="gallery_preview">KillerScan 1.9 preview</p>
 <div class="sb-thumbs" id="sbThumbs">
 <div class="sb-empty" data-i18n="sb_empty">Screenshots<br>coming soon</div>
 </div>
@@ -261,7 +262,8 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 
 <footer class="statusbar">
 <span class="left"><a href="https://github.com/SteveTheKiller/KillerScan" target="_blank" rel="noopener" data-i18n="footer_src">Source on GitHub</a> &middot; GPLv3 &middot; <span data-i18n="ui_part_of">Part of</span> <a href="https://killertools.net" target="_blank" rel="noopener">killertools.net</a></span>
-<span class="right"><span id="verEgg" title="click me">v1.9.0</span> &middot; &copy; 2026 <b><a href="https://thekiller.net" target="_blank" rel="noopener">Steve the Killer</a></b></span>
+<span class="right"><span id="verEgg" title="click me">v1.9.9</span> &middot; &copy; 2026 <b><a href="https://thekiller.net" target="_blank" rel="noopener">Steve the Killer</a></b></span>
+<a class="reddit-community" href="https://www.reddit.com/r/KillerTools/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8c2.648 0 5.028 .826 6.675 2.14a2.5 2.5 0 0 1 2.326 4.36c0 3.59 -4.03 6.5 -9 6.5c-4.875 0 -8.845 -2.8 -9 -6.294l-1 -.206a2.5 2.5 0 0 1 2.326 -4.36c1.646 -1.313 4.026 -2.14 6.674 -2.14l.999 0"/><path d="M12 8l1 -5l6 1"/><path d="M18 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M8.5 13a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0"/><path d="M14.5 13a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0"/><path d="M10 17c.667 .333 1.333 .5 2 .5s1.333 -.167 2 -.5"/></svg><span>r/KillerTools</span></a>
 </footer>
 
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Expanded KillerScan screenshot" aria-hidden="true" tabindex="-1">
@@ -272,30 +274,35 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
 </div>
 <div class="egg-toast" id="eggToast"></div>
 
-<script src="ks-i18n.js?v=20261101-gallery"></script>
-<script src="ks.js?v=20261020-picker-focus-sl20"></script>
-<script src="feature-carousel.js?v=4"></script>
+<script src="ks-i18n.js?v=20261129-198"></script>
+<script src="trash-polka.js?v=1"></script>
+<script src="ks.js?v=20261124-tp"></script>
+<script src="feature-carousel.js?v=5"></script>
 <script>
 (function () {
-  // Each selected screenshot has a visible caption, accessible description and translated lightbox.
+  // Each selected screenshot's description supplies alt text, a tooltip and the lightbox caption.
   // English captions, and the fallback for any language missing a key. The live text comes from
   // shot_1..shot_N in the shared dictionary (ks-i18n.js) so captions follow the language picker;
   // these are alt/title/aria-label text rather than DOM nodes, so applyLang cannot reach them and
   // the kscan-languagechange event re-applies them instead.
   var descriptionsEn = [
-    'Device discovery with IP addresses, hostnames, MAC addresses, vendors, device types and open ports.',
-    'Services view lists open ports by service and device.',
-    'Locations sidebar keeps customer sites and their scan data separate.',
-    'Keep Alive monitors four hosts with latency graphs, packet loss and diagnostic checks.',
-    'Built-in terminal showing network information and ping replies.',
-    'HTML scan report with sortable device results and switchable themes.',
-    'Keyboard shortcuts for views, scanning, device actions and app settings.',
-    'Device results in the classic 98SE theme.',
-    'Command-line network information and ping in the built-in terminal.'
+    'The view tabs in the title bar on a wide window, over the device list in Trash Polka with a Red accent.',
+    'Network topology in the Cyanotic theme, at 90% app size with the sidebar on the right.',
+    'The built-in terminal in the Dark theme, with the sidebar on the right.',
+    'The device list in the classic 98SE theme.',
+    'The terminal in 98SE, with Windows 98 tabs along the bottom.',
+    'The Services view in the Light theme at 90% app size, with the tabs in the title bar.',
+    'Keep Alive in Trash Polka with an Orange accent, its host cards sitting as dark inked bars over the ink.',
+    'A saved History scan showing all its devices in the Blood theme, with the sidebar on the right.',
+    'Keyboard shortcuts over the device list in the Ectoplasm theme.',
+    'An HTML report of the same scan, opening in its Trash Polka theme.',
+    'killerscan /scan /demo in a Command Prompt, printing the device table.'
   ];
   var screenshotFiles = [
-    'devices-1.9.png', 'services-1.9.png', 'locations-1.9.png', 'keep-alive-1.9.png',
-    'terminal-1.9.png', 'export-1.9.png', 'shortcuts-1.9.png', '98se-1.9.png', '05.png'
+    '1.9.8-01-trash-polka-devices.png', '1.9.8-02-cyanotic-topology.png', '1.9.8-03-dark-terminal.png',
+    '1.9.8-04-98se-devices.png', '1.9.8-05-98se-terminal.png', '1.9.8-06-light-services.png',
+    '1.9.8-07-trash-polka-keep-alive.png', '1.9.8-08-blood-history.png', '1.9.8-09-ectoplasm-shortcuts.png',
+    '1.9.6-11-html-report.png', '1.9.6-10-command-line.png'
   ];
   var MAX = descriptionsEn.length;
 
@@ -355,9 +362,6 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
         b.className = 'sb-thumb'; b.title = description; b.dataset.idx = n;
         b.setAttribute('aria-label', description);
         b.appendChild(img);
-        var label = document.createElement('span');
-        label.className = 'sb-caption'; label.textContent = description;
-        b.appendChild(label);
         // Read the caption at click time so it is in the current language, not the one that
         // happened to be active when the thumbnail loaded.
         b.addEventListener('click', function () { openLightbox(src, descriptions[n - 1], b); });
@@ -389,8 +393,6 @@ html[data-theme="light"] .blurb h3, html[data-theme="light"] .feature-card h3 { 
       kids[k].setAttribute('aria-label', text);
       var thumbImg = kids[k].querySelector('img');
       if (thumbImg) { thumbImg.alt = text; thumbImg.title = text; }
-      var label = kids[k].querySelector('.sb-caption');
-      if (label) label.textContent = text;
       if (lightbox.classList.contains('show') && lastLightboxTrigger === kids[k]) {
         lightboxImg.alt = text; lightboxImg.title = text; lightboxCaption.textContent = text;
       }

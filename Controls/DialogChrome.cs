@@ -32,6 +32,13 @@ namespace KillerScan.Controls
 {
     internal static class DialogChrome
     {
+        /// <summary>Promoted touch presses can arrive after the mouse button was released.</summary>
+        public static void Drag(Window window, MouseButtonEventArgs e)
+        {
+            if (e.ButtonState != MouseButtonState.Pressed || Mouse.LeftButton != MouseButtonState.Pressed) return;
+            try { window.DragMove(); }
+            catch (InvalidOperationException) { }
+        }
         /// <summary>Product name shown in the caption, e.g. "KillerNotes".</summary>
         public static string AppName { get; set; } = "";
 
@@ -65,7 +72,14 @@ namespace KillerScan.Controls
         /// gradient on several themes, and TextBrush is the color calibrated for the CONTENT
         /// surface (black on a light theme), which vanishes against it.
         /// </summary>
-        public static UIElement Wordmark(string subtitle)
+        public static UIElement Wordmark(string subtitle) => Wordmark(subtitle, AppName, WordmarkSplit, IconUri);
+
+        /// <summary>
+        /// A caption with its own play on the name and its own icon, as KillerPDF's ColorPDF color
+        /// picker has: <paramref name="name"/> splits at <paramref name="split"/> into the neutral and
+        /// accent runs ("Color" | "Notes"), and <paramref name="icon"/> replaces the app icon.
+        /// </summary>
+        public static UIElement Wordmark(string subtitle, string name, int split, Uri? icon)
         {
             // BOTH captions are ALWAYS built, and the theme's PlainTitleVisibility and
             // WordmarkVisibility keys (the pair the main title bar binds) pick one. A dialog left
@@ -82,10 +96,10 @@ namespace KillerScan.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             flatRow.SetResourceReference(UIElement.VisibilityProperty, "PlainTitleVisibility");
-            if (TitleIcon() is AppIcon flatIcon) flatRow.Children.Add(flatIcon);
+            if (TitleIcon(icon) is AppIcon flatIcon) flatRow.Children.Add(flatIcon);
             var plain = new TextBlock
             {
-                Text = subtitle.Length > 0 ? AppName + " - " + subtitle : AppName,
+                Text = subtitle.Length > 0 ? name + " - " + subtitle : name,
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,   // match the main window's plain title exactly
                 VerticalAlignment = VerticalAlignment.Center,
@@ -104,7 +118,7 @@ namespace KillerScan.Controls
                 VerticalAlignment = VerticalAlignment.Center,
             };
             markRow.SetResourceReference(UIElement.VisibilityProperty, "WordmarkVisibility");
-            if (TitleIcon() is AppIcon markIcon) markRow.Children.Add(markIcon);
+            if (TitleIcon(icon) is AppIcon markIcon) markRow.Children.Add(markIcon);
 
             // Main title bar geometry: the negative margins keep Lacquer's deep descent out of
             // the layout so the caption band never clips the drips, and the 5px lift matches the
@@ -122,11 +136,11 @@ namespace KillerScan.Controls
             var shadow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(1, 2, 0, 0) };
             shadow.SetResourceReference(UIElement.OpacityProperty, "WordmarkShadowOpacity");
             shadow.Effect = new BlurEffect { Radius = 3 };
-            shadow.Children.Add(Text(wf, subtitle, "", "", "", shadowInk));
+            shadow.Children.Add(Text(wf, name, split, subtitle, "", "", "", shadowInk));
             mark.Children.Add(shadow);
             // Light/Yellow: the accent half is yellow on a light band, so it gets the same dark
             // halo the main window's wordmark has. WordmarkAccentShadowOpacity is 0 everywhere else.
-            var accentShadow = Text(wf, subtitle, "", "", "", Brushes.Transparent);
+            var accentShadow = Text(wf, name, split, subtitle, "", "", "", Brushes.Transparent);
             if (accentShadow.Inlines.ElementAtOrDefault(1) is Run accentRun) accentRun.Foreground = shadowInk;
             accentShadow.Margin = new Thickness(1, 2, 0, 0);
             accentShadow.IsHitTestVisible = false;
@@ -139,16 +153,16 @@ namespace KillerScan.Controls
             // dark-on-dark and the subtitle disappears while the app name beside it stays perfectly
             // readable. Chrome text is the band's own color by definition. The subtitle still reads
             // as secondary because it is lighter weight and a size down.
-            mark.Children.Add(Text(wf, subtitle, "ChromeTextBrush", "AccentLogo", "ChromeTextBrush"));
+            mark.Children.Add(Text(wf, name, split, subtitle, "ChromeTextBrush", "AccentLogo", "ChromeTextBrush"));
             markRow.Children.Add(mark);
             host.Children.Add(markRow);
             return host;
         }
 
         /// <summary>The app icon at the main title bar's size and spacing, or null without an IconUri.</summary>
-        private static AppIcon? TitleIcon()
+        private static AppIcon? TitleIcon(Uri? uri)
         {
-            if (IconUri == null) return null;
+            if (uri == null) return null;
             var icon = new AppIcon
             {
                 VerticalAlignment = VerticalAlignment.Center,
@@ -156,11 +170,13 @@ namespace KillerScan.Controls
             icon.SetResourceReference(FrameworkElement.WidthProperty, "TitleIconSize");
             icon.SetResourceReference(FrameworkElement.HeightProperty, "TitleIconSize");
             icon.SetResourceReference(FrameworkElement.MarginProperty, "TitleIconMargin");
-            SetTitleIcon(icon);
+            var frames = BitmapDecoder.Create(uri, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
+            icon.Source = frames[0];
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.NearestNeighbor);
             return icon;
         }
 
-        private static TextBlock Text(FontFamily? wf, string subtitle,
+        private static TextBlock Text(FontFamily? wf, string name, int split, string subtitle,
                                       string neutralKey, string accentKey, string subKey, Brush? flat = null)
         {
             // Sizes come from the SAME two keys the main window's wordmark uses. Hardcoding them
@@ -170,16 +186,17 @@ namespace KillerScan.Controls
             tb.SetResourceReference(TextBlock.FontSizeProperty, "TitleWordmarkSize");
             if (wf != null) tb.FontFamily = wf;
 
-            int cut = WordmarkSplit > 0 && WordmarkSplit < AppName.Length ? WordmarkSplit : AppName.Length;
-            var neutral = new Run(AppName.Substring(0, cut));
-            var accent = new Run(AppName.Substring(cut));
+            int cut = split > 0 && split < name.Length ? split : name.Length;
+            var neutral = new Run(name.Substring(0, cut));
+            var accent = new Run(name.Substring(cut));
             accent.SetResourceReference(TextElement.FontFamilyProperty, "WordmarkAccentFont");
             accent.SetResourceReference(TextElement.FontSizeProperty, "TitleWordmarkBoldSize");
             var sub = new Run(subtitle.Length > 0 ? "  " + subtitle : "");
             sub.SetResourceReference(TextElement.FontFamilyProperty, "BrandSansFont");
             sub.SetResourceReference(TextElement.FontSizeProperty, "TitleSubtitleSize");
 
-            if (flat != null) { neutral.Foreground = flat; accent.Foreground = flat; sub.Foreground = flat; }
+            // A shadow copy covers the wordmark only: the title words after it never carry a shadow.
+            if (flat != null) { neutral.Foreground = flat; accent.Foreground = flat; sub.Foreground = Brushes.Transparent; }
             else
             {
                 neutral.SetResourceReference(TextElement.ForegroundProperty, neutralKey);
@@ -224,8 +241,8 @@ namespace KillerScan.Controls
             System.Windows.Automation.AutomationProperties.SetName(glyph, tooltip);
             if (Application.Current?.TryFindResource("OverlayCloseButton") is Style s) glyph.Style = s;
             glyph.SetResourceReference(ContentControl.ContentProperty, "AboutCloseGlyph");
-            glyph.SetResourceReference(FrameworkElement.WidthProperty, "AboutCloseWidth");
-            glyph.SetResourceReference(FrameworkElement.HeightProperty, "AboutCloseHeight");
+            glyph.SetResourceReference(FrameworkElement.WidthProperty, "DialogCloseWidth");
+            glyph.SetResourceReference(FrameworkElement.HeightProperty, "DialogCloseHeight");
             glyph.PreviewMouseLeftButtonDown += (_, e) => { e.Handled = true; onClose(); };
             glyph.Click += (_, _) => onClose();
             return glyph;

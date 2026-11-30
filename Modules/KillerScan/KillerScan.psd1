@@ -14,7 +14,13 @@
         'probe',
         'vendor',
         'netinfo',
-        'locations'
+        'locations',
+        'scanhistory',
+        'pinghost',
+        'trace',
+        'diagnose',
+        'watch',
+        'speedtest'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()

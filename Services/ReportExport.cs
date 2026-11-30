@@ -42,6 +42,9 @@ namespace KillerScan.Services
         /// <summary>Resource lookup that survives having no Application - the CLI builds reports
         /// with no WPF resources loaded, and gets the English fallback. Also used for the JS string
         /// literals below, so those are escaped for a single-quoted JavaScript string.</summary>
+        private static string TrashPolkaInkOpacity()
+            => KillerScan.Controls.TrashPolkaInk.BackgroundOpacity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
         private static string L(string key, string fallback) =>
             System.Windows.Application.Current?.TryFindResource(key) as string ?? fallback;
 
@@ -75,6 +78,21 @@ namespace KillerScan.Services
                 && text.Substring(first + 1).Trim().Length == 0;
             return loneSign ? text : "'" + text;
         }
+
+        // Device text comes from the network. A copy drops C0, DEL and C1 controls so a pasted
+        // hostname cannot carry a newline or an escape sequence into a shell.
+        internal static string ClipboardText(string? value)
+        {
+            string text = value ?? string.Empty;
+            var sb = new StringBuilder(text.Length);
+            foreach (char c in text)
+                if (c >= 0x20 && !(c >= 0x7f && c <= 0x9f)) sb.Append(c);
+            return sb.ToString();
+        }
+
+        // A tab-joined copy pastes into spreadsheet cells, so each field is also kept formula-inert.
+        internal static string ClipboardDetails(params string?[] fields) =>
+            string.Join("\t", fields.Select(field => SpreadsheetSafeValue(ClipboardText(field))));
 
         internal static string CsvField(string? value) =>
             "\"" + SpreadsheetSafeValue(value).Replace("\"", "\"\"") + "\"";
@@ -112,7 +130,9 @@ namespace KillerScan.Services
             DateTimeOffset scannedAt, ScanCompletion completion, KillerScan.Models.ScanRefresh? refresh = null,
             string location = "", string adapter = "")
         {
+            // A theme without a report palette would open unstyled, so it opens in Dark.
             string current = string.IsNullOrEmpty(themeKey) ? "dark" : themeKey.ToLowerInvariant();
+            if (!ReportThemes.Any(t => t.Key == current)) current = "dark";
             var list = devices.OrderBy(d => d.IpSortKey).ToList();
             var sb = new StringBuilder();
 
@@ -159,8 +179,10 @@ namespace KillerScan.Services
             sb.AppendLine(".themesw button{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);cursor:pointer;padding:0;outline:none;transition:transform .1s}");
             sb.AppendLine(".themesw button:hover{transform:scale(1.15)}.themesw button.active{border-color:var(--text)}");
             sb.AppendLine(".meta{color:var(--muted);font-size:13px;margin:0 0 18px}.meta b{color:var(--text)}");
-            sb.AppendLine(".tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background-color:var(--pane);background-image:radial-gradient(rgba(255,255,255,.035) .65px,transparent .75px);background-size:3px 3px;box-shadow:0 10px 30px rgba(0,0,0,.45)}");
-            sb.AppendLine("html.theme-se98 .tablewrap{border-radius:0;border-color:#000;background-image:linear-gradient(45deg,#f2f2f2 25%,transparent 25%,transparent 75%,#f2f2f2 75%),linear-gradient(45deg,#f2f2f2 25%,#fff 25%,#fff 75%,#f2f2f2 75%);background-position:0 0,1px 1px;background-size:2px 2px;box-shadow:none}");
+            sb.AppendLine(".tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background-color:var(--pane);background-image:radial-gradient(rgba(255,255,255,.035) .65px,transparent .75px);background-size:3px 3px}");
+            // The shadow sits on a frame around the table, so a theme can clip the table itself without losing it.
+            sb.AppendLine(".tableframe{border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)}html.theme-se98 .tableframe{border-radius:0;box-shadow:none}");
+            sb.AppendLine("html.theme-se98 .tablewrap{border-radius:0;border-color:#000;background-image:linear-gradient(45deg,#f2f2f2 25%,transparent 25%,transparent 75%,#f2f2f2 75%),linear-gradient(45deg,#f2f2f2 25%,#fff 25%,#fff 75%,#f2f2f2 75%);background-position:0 0,1px 1px;background-size:2px 2px}");
             sb.AppendLine("table{border-collapse:collapse;width:100%;min-width:760px}");
             sb.AppendLine("th{background:var(--surface);color:var(--muted);text-align:left;padding:10px 14px;font-size:12px;font-weight:600;font-family:Consolas,monospace;letter-spacing:.3px;position:sticky;top:0;white-space:nowrap;cursor:pointer;user-select:none}");
             sb.AppendLine("th:hover{color:var(--text)}th .arrow{display:inline-block;width:10px;font-size:10px;opacity:.7}");
@@ -175,6 +197,34 @@ namespace KillerScan.Services
             sb.AppendLine(".footer{color:var(--muted);font-size:11px;margin-top:18px;opacity:.85}");
             sb.AppendLine(".footer a{color:var(--accent);text-decoration:none}.footer a:hover{text-decoration:underline}");
             sb.AppendLine("@media(max-width:640px){body{padding:12px}.wordmark{font-size:22px}th,td{padding:8px 10px;font-size:12px}}");
+            // Trash Polka's window ink behind the page, the same piece and opacity as the app's window background. The
+            // accent marks are a mask filled with --accent, laid over the rest of the ink. Every report carries it, so
+            // switching a report to Trash Polka shows it too; printing and Windows high contrast leave it out.
+            if (ReportWallpaper.Get() is { } wallpaper)
+            {
+                string opacity = TrashPolkaInkOpacity();
+                sb.Append("html.theme-trashpolka body::before,html.theme-trashpolka body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:")
+                  .Append(opacity).AppendLine("}");
+                // Each picture is embedded once, as a variable on the root, and both the page and the table use it.
+                sb.Append("html.theme-trashpolka{--tpink:url(").Append(wallpaper.InkUri).Append(");--tpmask:url(").Append(wallpaper.CoverageUri).AppendLine(")}");
+                sb.AppendLine("html.theme-trashpolka body::before{background:var(--tpink) center/cover no-repeat}");
+                sb.AppendLine("html.theme-trashpolka body::after{background:var(--accent);-webkit-mask:var(--tpmask) center/cover no-repeat;mask:var(--tpmask) center/cover no-repeat}");
+                // The device table is a screen, as in the app: the same ink runs through it at screen strength. The layers
+                // are fixed to the viewport like the page's, so they line up with the ink around the table, and the
+                // table's clip keeps them inside it. The header stays a solid band over them.
+                string screen = KillerScan.Controls.TrashPolkaInk.ScreenOpacity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                sb.AppendLine("html.theme-trashpolka .tablewrap{position:relative;isolation:isolate;clip-path:inset(0 round 8px)}");
+                sb.Append("html.theme-trashpolka .tablewrap::before,html.theme-trashpolka .tablewrap::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:")
+                  .Append(screen).AppendLine("}");
+                sb.AppendLine("html.theme-trashpolka .tablewrap::before{background:var(--tpink) center/cover no-repeat}");
+                sb.AppendLine("html.theme-trashpolka .tablewrap::after{background:var(--accent);-webkit-mask:var(--tpmask) center/cover no-repeat;mask:var(--tpmask) center/cover no-repeat}");
+                // The app's table colors: an accent line under the grained header, #555555 row lines (PaneBorderBrush) and
+                // every other row lifted by RowAltBrush (#18FFFFFF).
+                sb.AppendLine("html.theme-trashpolka th{border-bottom:1px solid var(--accent);background-image:radial-gradient(rgba(255,255,255,.035) .65px,transparent .75px);background-size:3px 3px}");
+                sb.AppendLine("html.theme-trashpolka td{border-top-color:#555555}html.theme-trashpolka tbody tr:first-child td{border-top:0}");
+                sb.AppendLine("html.theme-trashpolka tbody tr:nth-child(even) td{background:rgba(255,255,255,.094)}html.theme-trashpolka tbody tr:hover td{background:var(--hover)}");
+                sb.AppendLine("@media print,(forced-colors:active){html.theme-trashpolka body::before,html.theme-trashpolka body::after,html.theme-trashpolka .tablewrap::before,html.theme-trashpolka .tablewrap::after{display:none}}");
+            }
             sb.AppendLine("</style></head><body><div class='wrap'>");
 
             // Header: the embedded logo in the theme's colors, or the Consolas wordmark (Killer in text color,
@@ -202,14 +252,14 @@ namespace KillerScan.Services
             // Manual rescans changed some rows after the scan time above, so say when and how many.
             if (refresh != null)
             {
-                status += $" &middot; {Esc(L("Str_Rep_Refreshed", "Refreshed later"))} <b>{refresh.At:yyyy-MM-dd HH:mm}</b>" +
+                status += $" &middot; {Esc(L("Str_Rep_Refreshed", "Refreshed later"))} <b>{refresh.At.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}</b>" +
                     $" &middot; <b>{refresh.Refreshed}</b> {Esc(L("Str_Rep_Devices", "devices"))}";
                 if (refresh.Partial) status += " &middot; <b>" + Esc(L("Str_Rep_RefreshPartial", "Partial refresh")) + "</b>";
             }
-            sb.AppendLine($"<p class='meta'>{Esc(L("Str_Rep_Subnet", "Subnet"))} <b>{Esc(subnetText)}</b> &middot; {Esc(L("Str_Rep_Scanned", "Scanned"))} <b>{scannedAt:yyyy-MM-dd HH:mm}</b> &middot; <b>{list.Count}</b> {Esc(L("Str_Rep_Devices", "devices"))}{status}</p>");
+            sb.AppendLine($"<p class='meta'>{Esc(L("Str_Rep_Subnet", "Subnet"))} <b>{Esc(subnetText)}</b> &middot; {Esc(L("Str_Rep_Scanned", "Scanned"))} <b>{scannedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}</b> &middot; <b>{list.Count}</b> {Esc(L("Str_Rep_Devices", "devices"))}{status}</p>");
 
             // The report's headers reuse the grid's own column keys, so the two never disagree.
-            sb.AppendLine("<div class='tablewrap'><table id='tbl'><thead><tr>");
+            sb.AppendLine("<div class='tableframe'><div class='tablewrap'><table id='tbl'><thead><tr>");
             // Each header holds a real button, so it takes keyboard focus and sorts on Enter and Space.
             sb.AppendLine($"<th data-type='num'><button type='button' class='sortbtn'>{Esc(L("Str_Col_Ip", "IP Address"))} <span class='arrow' aria-hidden='true'></span></button></th>");
             sb.AppendLine($"<th data-type='text'><button type='button' class='sortbtn'>{Esc(L("Str_Col_Host", "Hostname"))} <span class='arrow' aria-hidden='true'></span></button></th>");
@@ -236,7 +286,7 @@ namespace KillerScan.Services
                     $"<td class='mono' title='{Esc(string.Join("\n", DeviceAccess.ForDevice(d).Select(AccessWording.Item)))}'>{Esc(d.OpenPortsDisplay)}</td>" +
                     $"<td title='{Esc(HomeAssistantText.Describe(d, HomeAssistantAdvisor.ForDevice(d)))}'>{Esc(HomeAssistantText.Choice(HomeAssistantAdvisor.ForDevice(d)))}</td></tr>");
             }
-            sb.AppendLine("</tbody></table></div>");
+            sb.AppendLine("</tbody></table></div></div>");
 
             // The app name stays outside the translated span - it is the link text and a proper noun.
             sb.AppendLine($"<p class='footer'>{Esc(L("Str_Rep_GeneratedBy", "Generated by"))} <a href='{AppInfo.SiteUrl}' target='_blank' rel='noopener'>KillerScan</a> &middot; &copy; 2026 Steve the Killer</p>");
@@ -262,6 +312,7 @@ namespace KillerScan.Services
                 $"['sepulchre','{Ljs("Str_Theme_Sepulchre", "Sepulchre")}','#454039']",
                 $"['delirium','{Ljs("Str_Theme_Delirium", "Delirium")}','#3e3c50']",
                 $"['mourning','{Ljs("Str_Theme_Mourning", "Mourning")}','#554c5d']",
+                $"['trashpolka','{Ljs("Str_Theme_TrashPolka", "Trash Polka")}','#d7263d']",
             ]) + "];");
             sb.AppendLine("var sw=document.getElementById('themesw');");
             sb.AppendLine("var CUSTOM_ACCENT={dark:1,light:1,black:1};");
@@ -317,9 +368,9 @@ namespace KillerScan.Services
             new("dark",     "#1c1c1c", "#333333", "#3a3a3a", "#1ea54c", "#e0e0e0", "#a0a0a0", "#2e2e2e", "#404040"),
             new("light",    "#dcdcdc", "#f0f0f0", "#c8c8c8", "#1b5e20", "#1a1a1a", "#555555", "#b0b0b0", "#b2b2b2"),
             new("black",    "#000000", "#0d0d0d", "#161616", "#00ff66", "#ffffff", "#cccccc", "#2a2a2a", "#242424"),
-            new("blood",    "#240c0d", "#2c1012", "#321416", "#e8485a", "#fffde8", "#f8c99e", "#401d1d", "#54201f"),
-            new("greed",    "#002115", "#002e1c", "#003824", "#3fbf6f", "#fffde8", "#e0d49a", "#0f4a30", "#00593a"),
-            new("cyanotic", "#001a28", "#00263a", "#002e48", "#3aa0d8", "#fffde8", "#e0d49a", "#183450", "#0a5478"),
+            new("blood",    "#240c0d", "#2c1012", "#4c2328", "#e8485a", "#fffde8", "#f8c99e", "#723838", "#54201f"),
+            new("greed",    "#002115", "#002e1c", "#00462d", "#3fbf6f", "#fffde8", "#e0d49a", "#1a6444", "#00593a"),
+            new("cyanotic", "#001a28", "#00263a", "#003a5a", "#3aa0d8", "#fffde8", "#e0d49a", "#2c5a86", "#0a5478"),
             new("ectoplasm","linear-gradient(90deg,#5e1764 0%,#25232b 100%)", "#314548", "#293c3f", "#ead900", "#f4f4f0", "#d7d7cf", "#096366", "#25232c"),
             new("decay",    "linear-gradient(90deg,#3b3f46 0%,#50564b 100%)", "#514e48", "#403f3b", "#8fa88d", "#f2f4f3", "#d8cfb5", "#5c554c", "#5f6258"),
             new("malaise",  "linear-gradient(90deg,#563343 0%,#365b58 100%)", "#3f4947", "#343b3d", "#ff6f91", "#f2f4f3", "#d8cfb5", "#394742", "#4b5b57"),
@@ -327,6 +378,8 @@ namespace KillerScan.Services
             new("delirium", "linear-gradient(90deg,#641d25 0%,#2f2853 100%)", "#3e3c50", "#343344", "#dd8500", "#f4f4f0", "#d7d7cf", "#5c527d", "#312958"),
             new("mourning", "#3b3642", "#34373e", "#554c5d", "#ff6f91", "#f4f4f0", "#d7d7cf", "#756b79", "#a75167"),
             new("se98",     "#c0c0c0", "#c0c0c0", "#ffffff", "#000080", "#000000", "#404040", "#808080", "#c0c0c0"),
+            // Trash Polka: Dark's surfaces on a black ground, with its blood-red ink as the accent.
+            new("trashpolka","#000000", "#333333", "#3a3a3a", "#d7263d", "#f2f2f2", "#bdbdbd", "#2e2e2e", "#404040"),
         ];
 
         private static readonly string[] TypeSlugs =

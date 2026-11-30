@@ -137,6 +137,7 @@ html[data-theme="light"] .page-title { text-shadow: none; }
 .sw-sepulchre { background:#3a352f; --sw-accent:#8ccac8; }
 .sw-delirium { background:#641d25; --sw-accent:#f29200; }
 .sw-mourning { background:#554c5d; --sw-accent:#ffa9bd; }
+.sw-trashpolka { background:#000; --sw-accent:#D7263D; }
 .acc { width: 17px; height: 17px; border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,0.25); padding: 0; transition: transform 0.12s; }
 html[data-theme="light"] .acc[data-accent="yellow"] { background: #EAD900 !important; color: #EAD900 !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.55)); }
 .acc:hover { transform: scale(1.18); }
@@ -157,9 +158,35 @@ html[data-theme="light"] .acc[data-accent="yellow"] { background: #EAD900 !impor
 .lang-menu::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--grain-img) repeat; background-size: 256px 256px; opacity: 1; border-radius: inherit; }
 .lang-menu > * { position: relative; z-index: 1; }
 .lang-menu[hidden] { display: none; }
-.lang-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.lang-flag { flex: none; width: 18px; height: 18px; border-radius: 50%; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); }
+.lang-flag svg { width: 100%; height: 100%; display: block; }
+.lang-code { margin-left: auto; padding-left: 12px; opacity: 0.6; }
+.lang-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .lang-item:hover { background: var(--accent-dim); }
 .lang-item[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+/* Language menu never runs past the bottom of the window; it scrolls on its own.
+   A window shorter than 860px gets two columns with a faded divider, 8px from the
+   frame to every highlight, 8px each side of the divider, 8px inside each row. */
+#langMenu { max-width: calc(100vw - 16px); max-height: calc(100dvh - 80px); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+@media (max-height: 860px) {
+  #langMenu:not([hidden]) { display: grid; grid-template-columns: repeat(2, max-content); width: max-content; column-gap: 17px; padding: 7px; }
+  #langMenu .lang-item { padding: 7px 8px; }
+  #langMenu .lang-code { padding-left: 8px; }
+  #langMenu .lang-item:nth-child(odd)::after { content: ""; position: absolute; top: 0; bottom: 0; right: -9px; width: 1px; background: var(--border); pointer-events: none; }
+  #langMenu .lang-item:first-child::after { background: linear-gradient(to bottom, transparent, var(--border)); }
+  #langMenu .lang-item:nth-last-child(-n + 2):nth-child(odd)::after { background: linear-gradient(to bottom, var(--border), transparent); }
+}
+/* Rows read exactly like killertools.net: 14px text, a check after the active
+   name instead of an accent color, codes at 60%. */
+#langMenu .lang-item { font-size: 14px; }
+#langMenu .lang-item[aria-pressed="true"] { color: var(--text); font-weight: inherit; }
+#langMenu .lang-item[aria-pressed="true"] .lang-name::after { content: " \2713"; }
+/* On a phone the menu anchors to the full-width top bar instead of the button,
+   so it sits at the right edge wherever each page puts the language button. */
+@media (max-height: 860px) and (max-width: 420px) {
+  .lang-switch { position: static; }
+  #langMenu { right: 0; top: calc(100% - 2px); }
+}
 
 /* ---- App body: content + right-hand sidebar ---- */
 /* Chrome-toned shell: the gutter around the rounded content pane reads as grained chrome, like the app windows and killertools.net */
@@ -235,6 +262,17 @@ body.compact-sidebar .outline a:hover { color: var(--text); background: color-mi
 .statusbar .right { padding-right: 10px; opacity: .75; }
 .statusbar a { color: var(--footer-text); }
 .statusbar a:hover { color: var(--accent); }
+.statusbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.statusbar .left { grid-column: 1; grid-row: 1; min-width: 0; }
+.statusbar .right { grid-column: 3; grid-row: 1; justify-self: end; text-align: right; }
+.statusbar .reddit-community { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; justify-self: center; gap: 5px; white-space: nowrap; }
+.statusbar .reddit-community svg { flex: none; }
+@media (max-width: 760px) {
+  .statusbar { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+  .statusbar .left { order: 0; }
+  .statusbar .reddit-community { order: 1; }
+  .statusbar .right { order: 2; text-align: center; }
+}
 .statusbar .right b { color: var(--logo-pdf); font-weight: 600; }
 #verEgg { cursor: pointer; }
 
@@ -411,6 +449,8 @@ html[data-theme="light"] .tech-sec h3 { text-shadow: none; }
 .cli-demo .prompt { user-select: none; }
 .cli-demo .arg, .codeblock .arg { color: #b9dcae; }
 .cli-table td:first-child { white-space: nowrap; }
+/* On a phone the unwrapped syntax column left the description a few pixels wide. */
+@media (max-width: 560px) { .cli-table td:first-child { white-space: normal; width: 40%; } }
 .exit-table { max-width: 720px; }
 .cli-feature { border-left: 2px solid var(--accent); }
 .feature-card code { color: var(--accent); font-family: Consolas, monospace; font-size: .92em; }
@@ -825,9 +865,9 @@ html[data-theme] body .content .result,
 html[data-theme] body .content .metric,
 html[data-theme] body .content .provenance-group,
 html[data-theme] body .content .source-links a {
-  border: 1px solid var(--pane-border);
-  box-shadow: 0 0 0 1px var(--tab-edge), 0 12px 26px rgba(0,0,0,.26);
-  transition: transform .12s, box-shadow .15s;
+  border: 1px solid var(--card-edge, rgba(140,140,140,0.32));
+  box-shadow: 0 12px 26px rgba(0,0,0,.26);
+  transition: transform .12s, box-shadow .15s, border-color .12s;
 }
 html[data-theme] body .content .hero-info:hover,
 html[data-theme] body .content .about-card:hover,
@@ -841,7 +881,87 @@ html[data-theme] body .content .result:hover,
 html[data-theme] body .content .metric:hover,
 html[data-theme] body .content .provenance-group:hover,
 html[data-theme] body .content .source-links a:hover {
-  border-color: var(--pane-border);
+  border-color: var(--accent);
   transform: translateY(-3px);
-  box-shadow: 0 0 0 1px var(--accent), 0 20px 40px rgba(0,0,0,.5);
+  box-shadow: 0 20px 40px rgba(0,0,0,.5);
+}
+
+/* Every card is the same smoked glass with a gray edge, so the pane's grain shows through instead of a flat fill. */
+html[data-theme="light"]:root { --hero-smoke:rgba(255,255,255,0.3); --card-edge:rgba(0,0,0,0.16); }
+html[data-theme="hc"]:root { --card-edge:#262626; }
+html[data-theme] body .content .hero-info,
+html[data-theme] body .content .about-card,
+html[data-theme] body .content .codeblock,
+html[data-theme] body .content .cli-demo,
+html[data-theme] body .content .diagram,
+html[data-theme] body .content .tech-sec,
+html[data-theme] body .content .acc-item,
+html[data-theme] body .content .engine-doc-hero,
+html[data-theme] body .content .engine-doc,
+html[data-theme] body .content .doc-pager a {
+  background: var(--hero-smoke, rgba(8,8,8,0.42));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--card-edge, rgba(140,140,140,0.32));
+}
+
+/* Trash Polka: Steve's tattoo theme, ported from KillerUI (Controls/TrashPolkaInk.cs) through
+   killertools.net. trash-polka.js draws the pieces in the chosen accent and sets --tp-page,
+   --tp-chrome, --tp-card, --tp-popup and --tp-size. Window surfaces pin the ink to the viewport
+   like the apps pin it to the window; popups draw from their own corner. A flat gray pane here
+   means a layer lost its ink, which is a bug, not a style. */
+html[data-theme="trashpolka"] { --bg:#333333; --surface:#121212; --panel:#3a3a3a; --sidebar:#000000; --canvas:#333333; --border:#404040; --pane-border:#2e2e2e; --dragline:#404040; --tab-edge:var(--sel,var(--btn)); --accent:#D7263D; --accent-text:#ffffff; --text:#f2f2f2; --text2:#bdbdbd; --muted:#bdbdbd; --footer-text:#bdbdbd; --danger:#ff5360; --grain:0.26; --btn:#D7263D; --btn-text:#ffffff; --logo-pdf:var(--accent); --chrome:#000000; --modal:#121212; --fade:rgba(0,0,0,0.6); --card-edge:#404040; }
+html[data-theme="trashpolka"][data-theme] body .content {
+  background-color: var(--bg);
+  background-image: var(--grain-img), var(--tp-page, none);
+  background-repeat: repeat, no-repeat;
+  background-size: 256px 256px, var(--tp-size, cover);
+  background-position: 0 0, 0 0;
+  background-attachment: fixed, fixed;
+}
+html[data-theme="trashpolka"][data-theme] body .shell,
+html[data-theme="trashpolka"][data-theme] body .topbar,
+html[data-theme="trashpolka"][data-theme] body .statusbar {
+  background-color: var(--chrome);
+  background-image: var(--tp-chrome, none);
+  background-repeat: no-repeat;
+  background-size: var(--tp-size, cover);
+  background-position: 0 0;
+  background-attachment: fixed;
+}
+html[data-theme="trashpolka"][data-theme] body .content .hero-info,
+html[data-theme="trashpolka"][data-theme] body .content .about-card,
+html[data-theme="trashpolka"][data-theme] body .content .codeblock,
+html[data-theme="trashpolka"][data-theme] body .content .code-block,
+html[data-theme="trashpolka"][data-theme] body .content .cli-demo,
+html[data-theme="trashpolka"][data-theme] body .content .diagram,
+html[data-theme="trashpolka"][data-theme] body .content .tech-sec,
+html[data-theme="trashpolka"][data-theme] body .content .acc-item,
+html[data-theme="trashpolka"][data-theme] body .content .engine-doc-hero,
+html[data-theme="trashpolka"][data-theme] body .content .engine-doc,
+html[data-theme="trashpolka"][data-theme] body .content .doc-pager a,
+html[data-theme="trashpolka"][data-theme] body .content .feature-card,
+html[data-theme="trashpolka"][data-theme] body .content .feature-stage,
+html[data-theme="trashpolka"][data-theme] body .content .mcp-fact,
+html[data-theme="trashpolka"][data-theme] body .content .mcp-example {
+  background-color: var(--surface);
+  background-image: var(--grain-img), var(--tp-card, none);
+  background-repeat: repeat, no-repeat;
+  background-size: 256px 256px, var(--tp-size, cover);
+  background-position: 0 0, 0 0;
+  background-attachment: fixed, fixed;
+}
+/* A transform breaks fixed attachment (the ink would jump into the card's frame), so cards keep
+   the accent edge and shadow on hover but drop the lift. */
+html[data-theme="trashpolka"][data-theme] body .content *:hover { transform: none; }
+html[data-theme="trashpolka"][data-theme] .lang-menu,
+html[data-theme="trashpolka"][data-theme] .tb-more-menu,
+html[data-theme="trashpolka"][data-theme] .topbar .tgrp.open,
+html[data-theme="trashpolka"][data-theme] .accent-bar .pill {
+  background-color: var(--modal);
+  background-image: var(--grain-img), var(--tp-popup, none);
+  background-repeat: repeat, no-repeat;
+  background-size: 256px 256px, var(--tp-size, cover);
+  background-position: 0 0, 0 0;
+  background-attachment: local, local;
 }

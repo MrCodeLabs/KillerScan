@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Скасувати</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Темна</sys:String>
     <sys:String x:Key="Str_Theme_Light">Світла</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Гробниця</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Марення</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Жалоба</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Зернистість плівки</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">SHA-256 файлу EXE</sys:String>
     <sys:String x:Key="Str_About_Db">БАЗА ВИРОБНИКІВ</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Оновити з найновіших реєстрів</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Згортати в системний трей під час закриття</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Якщо ввімкнено, після закриття вікна застосунок продовжує працювати в області сповіщень.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">Відкрити {0}</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Вийти</sys:String>
     <sys:String x:Key="Str_About_DbHint">Зі списку OUI від Wireshark.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">Записів: {0}</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">оновлено {0}</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Відновити</sys:String>
     <sys:String x:Key="Str_Sys_Move">Перемістити</sys:String>
     <sys:String x:Key="Str_Sys_Size">Розмір</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Вкладки в заголовку</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Згорнути</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Розгорнути</sys:String>
     <sys:String x:Key="Str_Sys_Close">Закрити</sys:String>
@@ -263,6 +269,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Збільшити застосунок</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Зменшити застосунок</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Скинути розмір застосунку</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Перемістити вікно</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Змінити розмір вікна від найближчого краю чи кута</sys:String>
     <sys:String x:Key="Str_Sc_Help">Показати або сховати сполучення клавіш</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Показати пристрої</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Показати термінал</sys:String>
@@ -271,6 +279,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Копіювати</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Вставити</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Виділити все</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Дії</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Браузер</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Діагностика</sys:String>
+    <sys:String x:Key="Str_Card_Devices">Пристроїв: {0}</sys:String>
+    <sys:String x:Key="Str_Card_Services">Служб: {0}</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Адреса й порт</sys:String>
+    <sys:String x:Key="Str_Card_Port">Порт</sys:String>
+    <sys:String x:Key="Str_Card_Open">Відкрити</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Змінити</sys:String>
+    <sys:String x:Key="Str_Card_Export">Експорт</sys:String>
+    <sys:String x:Key="Str_Card_Details">Відомості</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Перейменувати</sys:String>
+    <sys:String x:Key="Str_Card_Check">Перевірити</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Скинути</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Прибрати</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Копіювати все</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Очистити</sys:String>
     <sys:String x:Key="Str_Sc_About">Відкрити вікно «Про програму»</sys:String>
     <sys:String x:Key="Str_Sc_Hint">Розмір застосунку також змінюється коліщатком миші над назвою.</sys:String>
     <sys:String x:Key="Str_KS_HoldHint">Утримуйте Ctrl / Shift / Alt, щоб переглянути рівень</sys:String>
@@ -299,6 +324,8 @@
 
     <!-- Self-update. {0} is the release tag; in the heading {0} is the app name and {1} the tag. -->
     <sys:String x:Key="Str_About_UpdateAvailable">Доступне оновлення: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">Не вдалося перевірити завантажене оновлення, тому його відхилено. Нічого не встановлено.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">Не вдалося запустити оновлення.&#10;{0}&#10;&#10;Відкрити сторінку випусків, щоб завантажити його самостійно?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Завантаження...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">Завантажити й установити {0} {1}?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">Застосунок закриється та відкриється знову автоматично.</sys:String>
@@ -326,6 +353,10 @@
     <sys:String x:Key="Str_Uninstall_NoAdmin">Не вдалося запросити доступ адміністратора для видалення:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">KillerScan видалено.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">KillerScan досі відкрито. Закрийте всі вікна KillerScan, потім виберіть Повторити.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Повторити</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">Копію KillerScan для всіх користувачів відкрито в іншому вікні або сеансі, тому її не видалено. Закрийте її та знову запустіть KillerScan.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">Не вдалося видалити копію KillerScan для всіх користувачів (помилка {0}).</sys:String>
 
     <!-- Errors and file dialogs. The text before the | in a save filter is what Windows shows
          in its type dropdown; the *.ext pattern after it is not interface text. -->
@@ -412,6 +443,7 @@
     <sys:String x:Key="Str_Dlg_NoPreview">Попередній перегляд недоступний</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Такого файлу не існує.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Такої папки не існує.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Введіть припустиме ім’я файлу або шлях.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">Замінити {0}?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Замінити</sys:String>
     <sys:String x:Key="Str_Btn_Select">Вибрати</sys:String>
@@ -641,9 +673,25 @@
     <sys:String x:Key="Str_Topology_Radial">Радіальна</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Згори вниз</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Зліва направо</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Знизу вгору</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Справа наліво</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Кільце</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Сітка</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Упорядкувати за роллю</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Упорядкувати за типом</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">Упорядкувати за IP</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Упорядкувати за виробником</sys:String>
     <sys:String x:Key="Str_Topology_Default">За замовчуванням</sys:String>
     <sys:String x:Key="Str_Topology_Links">Показувати з'єднання</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Стиль ліній</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Прямі</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Вигнуті</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Скинути налаштування топології</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Стовпець</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Сховати стовпець</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Скинути ширину</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Скинути стовпці</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Стовпці</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Копіювати адресу й порт</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Копіювати назву служби</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Копіювати порт</sys:String>
@@ -664,6 +712,8 @@
     <sys:String x:Key="Str_History_Delete">Видалити сканування</sys:String>
     <sys:String x:Key="Str_History_Rename">Перейменувати сканування...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Прокрутити вгору</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Попередній місяць</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Наступний місяць</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Прокрутити вниз</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Прокрутити ліворуч</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Прокрутити праворуч</sys:String>
@@ -676,6 +726,7 @@
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Налаштування сканування</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Параметри сканування</sys:String>
     <sys:String x:Key="Str_Options_Detail">Застосовуються до цієї вкладки та зберігаються в профілях. Менше перевірок може дати менше результатів. HTTP, TLS і SSH потребують сканування портів; SNMP і NetBIOS не потребують.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Відновити типові значення (усе ввімкнено)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Читання кешу сусідів</sys:String>
@@ -698,6 +749,63 @@
     <sys:String x:Key="Str_Sidebar_Left">Ліворуч</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">Праворуч</sys:String>
     <sys:String x:Key="Str_Sidebar">БІЧНА ПАНЕЛЬ</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Видалити</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Видалити сканування</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Кеш</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">Порти TCP</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Невідомі порти</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Пошук</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Порти</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Імена</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Глибоко</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Усе ввімк.</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Увімкнути всі перевірки, зокрема невідомі порти</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Виявлення</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Лише виявлення: знайти пристрої, не опитуючи їх</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">Збережених сканувань: {0}</sys:String>
+    <sys:String x:Key="Str_Card_New">Створити</sys:String>
+    <sys:String x:Key="Str_Card_Import">Імпорт</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Порядок</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Бічна панель</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Бік</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Вкладки робочої області</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Положення</sys:String>
+    <sys:String x:Key="Str_Layout_Top">Угорі</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">Унизу</sys:String>
+    <sys:String x:Key="Str_History_Show">Показати</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Ця локація</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Усі локації</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Нова папка (Ctrl+Shift+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Нова папка</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Введіть назву папки.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">Назва папки не може містити жодного з таких символів: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Цю назву зарезервовано в Windows. Виберіть іншу.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">Назва папки не може закінчуватися крапкою або пробілом.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Ця назва задовга. Використовуйте не більше 255 символів.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Тут уже є папка або файл із такою назвою.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">Не вдалося створити папку:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Швидкі дії</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Налаштувати цю картку</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Готово</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Скинути до типових</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Скинути</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Приховані</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Перетягніть плитку сюди, щоб приховати її</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Завжди показано</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, позиція {1} з {2}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">Що нового у {0}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Зрозуміло</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Безпека</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Виправлено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Змінено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Додано</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Вилучено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Застаріло</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Показувати список змін після оновлень</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Параметри застосунку</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Запуск</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Поведінка</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">База виробників</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Підстави розпізнавання</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Достовірність</sys:String>
     <sys:String x:Key="Str_Evidence_None">Недоступно</sys:String>

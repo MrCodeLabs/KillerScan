@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Отмена</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Тёмная</sys:String>
     <sys:String x:Key="Str_Theme_Light">Светлая</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Склеп</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Бред</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Траур</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Зернистость плёнки</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">EXE SHA-256</sys:String>
     <sys:String x:Key="Str_About_Db">БАЗА ПРОИЗВОДИТЕЛЕЙ</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Обновить из последних реестров</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Сворачивать в системный трей при закрытии</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Если включено, после закрытия окна приложение продолжает работать в области уведомлений.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">Открыть {0}</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Выход</sys:String>
     <sys:String x:Key="Str_About_DbHint">Из списка OUI Wireshark.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">{0} записей</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">обновлено {0}</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Восстановить</sys:String>
     <sys:String x:Key="Str_Sys_Move">Переместить</sys:String>
     <sys:String x:Key="Str_Sys_Size">Размер</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Вкладки в заголовке</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Свернуть</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Развернуть</sys:String>
     <sys:String x:Key="Str_Sys_Close">Закрыть</sys:String>
@@ -264,6 +270,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Увеличить приложение</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Уменьшить приложение</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Сбросить размер приложения</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Переместить окно</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Изменить размер окна от ближайшего края или угла</sys:String>
     <sys:String x:Key="Str_Sc_Help">Показать или скрыть сочетания клавиш</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Показать устройства</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Показать терминал</sys:String>
@@ -272,6 +280,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Копировать</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Вставить</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Выделить все</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Действия</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Браузер</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Диагностика</sys:String>
+    <sys:String x:Key="Str_Card_Devices">Устройств: {0}</sys:String>
+    <sys:String x:Key="Str_Card_Services">Служб: {0}</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Адрес и порт</sys:String>
+    <sys:String x:Key="Str_Card_Port">Порт</sys:String>
+    <sys:String x:Key="Str_Card_Open">Открыть</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Изменить</sys:String>
+    <sys:String x:Key="Str_Card_Export">Экспорт</sys:String>
+    <sys:String x:Key="Str_Card_Details">Сведения</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Переименовать</sys:String>
+    <sys:String x:Key="Str_Card_Check">Проверить</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Сбросить</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Убрать</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Копировать все</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Очистить</sys:String>
     <sys:String x:Key="Str_Sc_About">Открыть окно «О программе»</sys:String>
     <sys:String x:Key="Str_Sc_Hint">Размер приложения также меняется колесом мыши над логотипом.</sys:String>
 
@@ -299,6 +324,8 @@
 
     <!-- Self-update. {0} is the release tag; in the heading {0} is the app name and {1} the tag. -->
     <sys:String x:Key="Str_About_UpdateAvailable">Доступно обновление: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">Не удалось проверить загруженное обновление, поэтому оно было удалено. Ничего не установлено.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">Не удалось запустить обновление.&#10;{0}&#10;&#10;Открыть страницу релизов, чтобы скачать его самостоятельно?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Загрузка...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">Загрузить и установить {0} {1}?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">Приложение автоматически закроется и снова откроется.</sys:String>
@@ -325,6 +352,10 @@
     <sys:String x:Key="Str_Uninstall_NoAdmin">Не удалось запросить права администратора для удаления:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">KillerScan был удален.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">KillerScan все еще открыт. Закройте все окна KillerScan, затем выберите Повторить.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Повторить</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">Копия KillerScan для всех пользователей открыта в другом окне или сеансе, поэтому она не была удалена. Закройте ее и снова запустите KillerScan.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">Не удалось удалить копию KillerScan для всех пользователей (ошибка {0}).</sys:String>
 
     <!-- Errors and file dialogs -->
     <sys:String x:Key="Str_Err_Export">Ошибка экспорта: {0}</sys:String>
@@ -396,6 +427,7 @@
     <sys:String x:Key="Str_Dlg_NoPreview">Предпросмотр недоступен</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Такого файла не существует.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Такой папки не существует.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Введите допустимое имя файла или путь.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">Заменить {0}?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Заменить</sys:String>
     <sys:String x:Key="Str_Btn_Select">Выбрать</sys:String>
@@ -625,9 +657,25 @@
     <sys:String x:Key="Str_Topology_Radial">Радиальная</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Сверху вниз</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Слева направо</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Снизу вверх</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Справа налево</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Кольцо</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Сетка</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Упорядочить по роли</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Упорядочить по типу</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">Упорядочить по IP</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Упорядочить по производителю</sys:String>
     <sys:String x:Key="Str_Topology_Default">По умолчанию</sys:String>
     <sys:String x:Key="Str_Topology_Links">Показывать соединения</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Стиль линий</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Прямые</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Изогнутые</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Сбросить настройки топологии</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Столбец</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Скрыть столбец</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Сбросить ширину</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Сбросить столбцы</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Столбцы</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Копировать адрес и порт</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Копировать имя службы</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Копировать порт</sys:String>
@@ -648,6 +696,8 @@
     <sys:String x:Key="Str_History_Delete">Удалить сканирования</sys:String>
     <sys:String x:Key="Str_History_Rename">Переименовать сканирование...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Прокрутить вверх</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Предыдущий месяц</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Следующий месяц</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Прокрутить вниз</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Прокрутить влево</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Прокрутить вправо</sys:String>
@@ -660,6 +710,7 @@
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Настройки сканирования</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Параметры сканирования</sys:String>
     <sys:String x:Key="Str_Options_Detail">Применяются к этой вкладке и сохраняются в профилях. Меньше проверок может дать меньше результатов. HTTP, TLS и SSH требуют сканирования портов; SNMP и NetBIOS не требуют.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Восстановить значения по умолчанию (всё включено)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Чтение кэша соседей</sys:String>
@@ -682,6 +733,63 @@
     <sys:String x:Key="Str_Sidebar_Left">Слева</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">Справа</sys:String>
     <sys:String x:Key="Str_Sidebar">БОКОВАЯ ПАНЕЛЬ</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Удалить</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Удалить сканирование</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Кэш</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">Порты TCP</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Неизвестные порты</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Поиск</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Порты</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Имена</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Глубоко</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Всё вкл.</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Включить все проверки, в том числе неизвестные порты</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Обнаружение</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Только обнаружение: найти устройства, не опрашивая их</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">Сохранённых сканирований: {0}</sys:String>
+    <sys:String x:Key="Str_Card_New">Создать</sys:String>
+    <sys:String x:Key="Str_Card_Import">Импорт</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Порядок</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Боковая панель</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Сторона</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Вкладки рабочей области</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Положение</sys:String>
+    <sys:String x:Key="Str_Layout_Top">Сверху</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">Снизу</sys:String>
+    <sys:String x:Key="Str_History_Show">Показать</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Этот Объект</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Все Объекты</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Новая папка (Ctrl+Shift+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Новая папка</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Введите имя папки.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">Имя папки не может содержать ни один из следующих символов: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Это имя зарезервировано в Windows. Выберите другое.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">Имя папки не может заканчиваться точкой или пробелом.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Это имя слишком длинное. Используйте не более 255 символов.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Здесь уже есть папка или файл с таким именем.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">Не удалось создать папку:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Быстрые действия</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Настроить эту карточку</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Готово</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Сбросить по умолчанию</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Сбросить</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Скрытые</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Перетащите плитку сюда, чтобы скрыть её</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Всегда видно</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, позиция {1} из {2}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">Что нового в {0}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Понятно</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Безопасность</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Исправлено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Изменено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Добавлено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Удалено</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Устарело</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Показывать список изменений после обновлений</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Параметры приложения</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Запуск</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Поведение</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">База производителей</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Основания распознавания</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Достоверность</sys:String>
     <sys:String x:Key="Str_Evidence_None">Недоступно</sys:String>

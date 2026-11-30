@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Avbryt</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Mørk</sys:String>
     <sys:String x:Key="Str_Theme_Light">Lys</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Gravkammer</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Delirium</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Sorg</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Filmkorn</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">EXE SHA-256</sys:String>
     <sys:String x:Key="Str_About_Db">PRODUSENTDATABASE</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Oppdater fra de nyeste registrene</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Lukk til systemstatusfeltet</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Når dette er på, fortsetter appen å kjøre i systemstatusfeltet når du lukker vinduet.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">Åpne {0}</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Avslutt</sys:String>
     <sys:String x:Key="Str_About_DbHint">Fra Wireshark OUI-listen.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">{0} oppføringer</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">oppdatert {0}</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Gjenopprett</sys:String>
     <sys:String x:Key="Str_Sys_Move">Flytt</sys:String>
     <sys:String x:Key="Str_Sys_Size">Størrelse</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Faner i tittellinjen</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Minimer</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Maksimer</sys:String>
     <sys:String x:Key="Str_Sys_Close">Lukk</sys:String>
@@ -263,6 +269,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Gjør appen større</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Gjør appen mindre</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Tilbakestill appstørrelsen</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Flytt vinduet</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Endre størrelsen på vinduet fra nærmeste kant eller hjørne</sys:String>
     <sys:String x:Key="Str_Sc_Help">Vis eller skjul hurtigtaster</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Vis Enheter</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Vis Terminal</sys:String>
@@ -271,6 +279,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Kopier</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Lim inn</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Merk alt</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Handlinger</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Nettleser</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Diagnose</sys:String>
+    <sys:String x:Key="Str_Card_Devices">{0} enheter</sys:String>
+    <sys:String x:Key="Str_Card_Services">{0} tjenester</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Endepunkt</sys:String>
+    <sys:String x:Key="Str_Card_Port">Port</sys:String>
+    <sys:String x:Key="Str_Card_Open">Åpne</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Rediger</sys:String>
+    <sys:String x:Key="Str_Card_Export">Eksporter</sys:String>
+    <sys:String x:Key="Str_Card_Details">Detaljer</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Gi nytt navn</sys:String>
+    <sys:String x:Key="Str_Card_Check">Sjekk</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Nullstill</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Fjern</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Kopier alt</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Tøm</sys:String>
     <sys:String x:Key="Str_Sc_About">Åpne Om-vinduet</sys:String>
     <sys:String x:Key="Str_Sc_Hint">Appstørrelsen følger også musehjulet over ordmerket.</sys:String>
     <sys:String x:Key="Str_KS_HoldHint">Hold inne Ctrl / Shift / Alt for å forhåndsvise et lag</sys:String>
@@ -299,6 +324,8 @@
 
     <!-- Self-update. {0} is the release tag; in the heading {0} is the app name and {1} the tag. -->
     <sys:String x:Key="Str_About_UpdateAvailable">Oppdatering tilgjengelig: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">Den nedlastede oppdateringen kunne ikke bekreftes og ble forkastet. Ingenting ble installert.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">Oppdateringen kunne ikke starte.&#10;{0}&#10;&#10;Åpne utgivelsessiden for å laste den ned selv?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Laster ned...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">Laste ned og installere {0} {1}?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">Appen lukkes og åpnes på nytt automatisk.</sys:String>
@@ -326,6 +353,10 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_Uninstall_NoAdmin">Avinstalleringen kunne ikke be om administratortilgang:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">KillerScan er avinstallert.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">KillerScan er fortsatt åpen. Lukk alle KillerScan-vinduer, og velg deretter Prøv igjen.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Prøv igjen</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">Kopien av KillerScan for alle brukere er åpen i et annet vindu eller en annen økt, så den ble ikke fjernet. Lukk den og start KillerScan på nytt.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">Kopien av KillerScan for alle brukere kunne ikke fjernes (feil {0}).</sys:String>
 
     <!-- Errors and file dialogs. The text before the | in a save filter is what Windows shows
          in its type dropdown; the *.ext pattern after it is not interface text. -->
@@ -412,6 +443,7 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_Dlg_NoPreview">Ingen forhåndsvisning tilgjengelig</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Den filen finnes ikke.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Den mappen finnes ikke.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Skriv inn et gyldig filnavn eller en gyldig bane.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">Erstatte {0}?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Erstatt</sys:String>
     <sys:String x:Key="Str_Btn_Select">Velg</sys:String>
@@ -641,9 +673,25 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_Topology_Radial">Radial</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Ovenfra og ned</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Fra venstre mot høyre</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Fra bunn til topp</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Fra høyre mot venstre</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Ring</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Rutenett</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Ordne etter rolle</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Ordne etter type</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">Ordne etter IP</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Ordne etter produsent</sys:String>
     <sys:String x:Key="Str_Topology_Default">Standard</sys:String>
     <sys:String x:Key="Str_Topology_Links">Vis forbindelser</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Linjestil</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Rette</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Buede</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Tilbakestill topologiinnstillinger</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Kolonne</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Skjul kolonne</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Tilbakestill bredde</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Tilbakestill kolonner</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Kolonner</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Kopier adresse og port</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Kopier tjenestenavn</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Kopier port</sys:String>
@@ -664,6 +712,8 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_History_Delete">Slett skanninger</sys:String>
     <sys:String x:Key="Str_History_Rename">Gi skanningen nytt navn...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Rull opp</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Forrige måned</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Neste måned</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Rull ned</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Rull til venstre</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Rull til høyre</sys:String>
@@ -676,6 +726,7 @@ Innstillingene dine fjernes ikke.</sys:String>
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Skanneinnstillinger</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Skannealternativer</sys:String>
     <sys:String x:Key="Str_Options_Detail">Gjelder denne fanen og lagres i profiler. Færre kontroller kan gi færre resultater. HTTP, TLS og SSH krever portskanning; SNMP og NetBIOS gjør det ikke.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Gjenopprett standardverdier (alle aktivert)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Les nabobuffer</sys:String>
@@ -698,6 +749,63 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_Sidebar_Left">Venstre</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">Høyre</sys:String>
     <sys:String x:Key="Str_Sidebar">SIDEPANEL</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Slett</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Slett skanning</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Hurtigbuffer</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">TCP-porter</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Ukjente porter</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Finn</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Porter</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Navn</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Dyp</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Alt på</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Slå på alle kontroller, også ukjente porter</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Oppdagelse</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Bare oppdagelse: finn enheter uten å spørre dem</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">{0} lagrede skanninger</sys:String>
+    <sys:String x:Key="Str_Card_New">Ny</sys:String>
+    <sys:String x:Key="Str_Card_Import">Importer</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Rekkefølge</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Sidepanel</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Side</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Faner i arbeidsområdet</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Plassering</sys:String>
+    <sys:String x:Key="Str_Layout_Top">Øverst</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">Nederst</sys:String>
+    <sys:String x:Key="Str_History_Show">Vis</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Denne Lokasjonen</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Alle Lokasjoner</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Ny mappe (Ctrl+Skift+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Ny mappe</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Skriv inn et navn på mappen.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">Et mappenavn kan ikke inneholde noen av disse tegnene: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Windows reserverer dette navnet. Velg et annet.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">Et mappenavn kan ikke slutte med punktum eller mellomrom.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Dette navnet er for langt. Bruk maksimalt 255 tegn.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Det finnes allerede en mappe eller fil med dette navnet her.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">Mappen kunne ikke opprettes:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Hurtighandlinger</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Tilpass dette kortet</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Ferdig</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Tilbakestill til standard</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Tilbakestill</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Skjult</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Dra en flis hit for å skjule den</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Vises alltid</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, plass {1} av {2}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">Nytt i {0}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Skjønner</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Sikkerhet</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Rettet</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Endret</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Lagt til</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Fjernet</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Foreldet</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Vis endringslogg etter oppdateringer</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Appinnstillinger</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Oppstart</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Virkemåte</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">Produsentdatabase</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Grunnlag for gjenkjenning</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Sikkerhet i vurderingen</sys:String>
     <sys:String x:Key="Str_Evidence_None">Ikke tilgjengelig</sys:String>

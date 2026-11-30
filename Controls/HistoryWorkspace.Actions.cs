@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -14,16 +15,21 @@ namespace KillerScan.Controls
     {
         internal event Action? CurrentScanRequested;
         internal event Action? SidebarRequested;
+        internal event Action? ScanRequested;
         private DataGrid VisibleGrid => _showAll ? HistoryAllGrid : HistoryChangesGrid;
 
         private void ConfigureActions()
         {
             foreach (var grid in new[] { HistoryChangesGrid, HistoryAllGrid })
             {
-                grid.ContextMenu = BuildHistoryMenu(grid);
+                var card = ScanCards.Menu();
+                grid.ContextMenu = card;
+                grid.ContextMenuOpening += (_, e) => { PrepareHistoryCard(card, grid); };
                 grid.PreviewMouseRightButtonDown += (_, e) => SelectContextRow(grid, e.OriginalSource as DependencyObject);
             }
-            ContextMenu = BuildHistoryMenu(null);
+            var pane = ScanCards.Menu();
+            ContextMenu = pane;
+            ContextMenuOpening += (_, e) => { if (ReferenceEquals(e.Source, this) || e.Source is not DataGrid) PrepareHistoryCard(pane, null); };
         }
 
         private static void SelectContextRow(DataGrid grid, DependencyObject? source)
@@ -35,45 +41,53 @@ namespace KillerScan.Controls
             grid.Focus();
         }
 
-        private ContextMenu BuildHistoryMenu(DataGrid? grid)
+        /// <summary>
+        /// On a table, the saved-device card: the device's name and address over its copy tiles, then the
+        /// view and export tiles. Nothing live is on it (no ping, rescan or connect): the row is a record of
+        /// a past scan. The pane background has no device to copy from, so its card leaves the copy tiles off.
+        /// Built as it opens, from the selection.
+        /// </summary>
+        internal void PrepareHistoryCard(ContextMenu menu, DataGrid? grid)
         {
-            var menu = new ContextMenu();
-            void Add(string key, string gesture, string action, int glyph)
-            {
-                var item = new MenuItem { InputGestureText = gesture, Tag = action, Icon = MenuGlyph.Create(glyph) };
-                item.SetResourceReference(MenuItem.HeaderProperty, key);
-                item.Click += (_, _) => ExecuteAction(action);
-                menu.Items.Add(item);
-            }
-            Add("Str_Ctx_CopyIp", "Ctrl+C", "ip", 0xE8C8);
-            Add("Str_Ctx_CopyMac", "Ctrl+Shift+C", "mac", 0xE8C8);
-            Add("Str_Ctx_CopyHost", "Ctrl+Alt+C", "host", 0xE8C8);
-            Add("Str_HA_Title", "", "ha", 0xE80F);
-            Add("Str_History_CopyDetails", "Ctrl+Shift+Y", "details", 0xE8C8);
-            menu.Items.Add(new Separator());
-            Add("Str_Export_Csv", "Ctrl+E", "export", 0xE896);
-            Add("Str_History_ViewChanges", "Ctrl+Shift+H", "changes", 0xE8FD);
-            Add("Str_History_ViewAll", "Ctrl+Shift+H", "all", 0xE772);
-            menu.Items.Add(new Separator());
-            Add("Str_History_Title", "Ctrl+H", "sidebar", 0xE81C);
-            Add("Str_View_Devices", "F6", "current", 0xE772);
-            menu.Opened += (_, _) =>
-            {
-                foreach (var item in menu.Items.OfType<MenuItem>())
-                {
-                    string action = (string)item.Tag;
-                    item.IsEnabled = action switch
-                    {
-                        "ha" => grid != null && SelectedHistoryDevice != null,
-                        "ip" or "mac" or "host" or "details" => grid != null && CopyValue(action).Length > 0,
-                        "export" => _entry != null && VisibleGrid.Items.Count > 0,
-                        "changes" => _entry != null && _showAll,
-                        "all" => _entry != null && !_showAll,
-                        _ => true
-                    };
-                }
-            };
-            return menu;
+            var card = ScanCards.Prepare(menu);
+            var device = grid == null ? null : SelectedHistoryDevice;
+            string title = device == null ? Loc("Str_History_Title")
+                : string.IsNullOrWhiteSpace(device.Hostname) ? device.IpAddress : device.Hostname;
+            string meta = device == null ? "" : string.Join("  ·  ", new[] { device.IpAddress, device.MacAddress, device.Vendor }
+                .Where(part => !string.IsNullOrWhiteSpace(part) && part != title));
+            // The icon is what was right-clicked: the saved device's type, as on the live device card, or the History view itself.
+            card.Items.Add(ScanCards.Header(card, title, meta,
+                icon: device == null ? KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush") : ScanWorkspace.DeviceHeaderIcon(device.DeviceType)));
+            // Each tile's Id is the action it runs, the same name HandleShortcut dispatches.
+            KillerFamily.Controls.CardTile Tile(string action, string glyph, string key, string? keys, string _, bool enabled) =>
+                new(glyph, Loc(key), keys, () => ExecuteAction(action), false, enabled) { Id = action };
+            var groups = new List<List<KillerFamily.Controls.CardTile>>();
+            if (grid != null)
+                groups.Add(
+                [
+                    Tile("ip", "\uE8C8", "Str_Ctx_CopyIp", "Ctrl+C", "ip", CopyValue("ip").Length > 0),
+                    Tile("mac", "\uE8C8", "Str_Ctx_CopyMac", "Ctrl+Shift+C", "mac", CopyValue("mac").Length > 0),
+                    Tile("host", "\uE8C8", "Str_Ctx_CopyHost", "Ctrl+Alt+C", "host", CopyValue("host").Length > 0),
+                    Tile("ha", "\uE80F", "Str_HA_Title", null, "ha", device != null),
+                    Tile("details", "\uE8C8", "Str_History_CopyDetails", "Ctrl+Shift+Y", "details", CopyValue("details").Length > 0),
+                ]);
+            groups.Add(
+            [
+                Tile("export", "\uE9F9", "Str_Export_Csv", "Ctrl+E", "export", _entry != null && VisibleGrid.Items.Count > 0),
+                Tile("export-html", "\uE943", "Str_Export_Html", "Ctrl+Shift+E", "export-html", _entry != null && VisibleGrid.Items.Count > 0),
+                Tile("changes", "\uE8FD", "Str_History_ViewChanges", "Ctrl+Shift+H", "changes", _entry != null && _showAll),
+                Tile("all", "\uE772", "Str_History_ViewAll", "Ctrl+Shift+H", "all", _entry != null && !_showAll),
+            ]);
+            groups.Add(
+            [
+                Tile("sidebar", "\uE81C", "Str_History_Title", "Ctrl+H", "sidebar", true),
+                Tile("current", "\uE772", "Str_View_Devices", "F6", "current", true),
+            ]);
+            // A row's card is customizable: Copy details, History and Devices start in the drawer. The pane
+            // background's smaller card, without the copy tiles, stays fixed so the two layouts never mix.
+            card.Items.Add(grid != null
+                ? ScanCards.Editable(card, "HistoryRow", ["ip"], ["details", "sidebar", "current"], groups.ToArray())
+                : ScanCards.Grid(card, groups.ToArray()));
         }
 
         private HistoricalDevice? SelectedHistoryDevice => VisibleGrid.SelectedItem switch
@@ -87,15 +101,15 @@ namespace KillerScan.Controls
         {
             var device = SelectedHistoryDevice;
             if (device == null) return string.Empty;
-            return (action switch
+            return action switch
             {
-                "ip" => device.IpAddress,
-                "mac" => device.MacAddress,
-                "host" => device.Hostname,
-                "details" => string.Join("\t", device.IpAddress, device.Hostname, device.MacAddress,
+                "ip" => ReportExport.ClipboardText(device.IpAddress),
+                "mac" => ReportExport.ClipboardText(device.MacAddress),
+                "host" => ReportExport.ClipboardText(device.Hostname),
+                "details" => ReportExport.ClipboardDetails(device.IpAddress, device.Hostname, device.MacAddress,
                     device.Vendor, DeviceTypeConverter.Display(device.DeviceType), string.Join(", ", device.OpenPorts)),
                 _ => string.Empty
-            }) ?? string.Empty;
+            };
         }
 
         private async void ExecuteAction(string action)
@@ -114,6 +128,8 @@ namespace KillerScan.Controls
             if (action == "current") { CurrentScanRequested?.Invoke(); return; }
             if (action == "sidebar") { SidebarRequested?.Invoke(); return; }
             if (action == "export") { ExportCsv(); return; }
+            if (action == "export-html") { ExportHtml(); return; }
+            if (action == "scan") { ScanRequested?.Invoke(); return; }
             string value = CopyValue(action);
             if (value.Length == 0) return;
             for (int attempt = 0; attempt < 5; attempt++)
@@ -147,12 +163,51 @@ namespace KillerScan.Controls
 
         private ContextMenu CreateExportMenu(FrameworkElement target)
         {
-            var item = new MenuItem { InputGestureText = "Ctrl+E", Icon = MenuGlyph.Create(0xE896), IsEnabled = _entry != null && VisibleGrid.Items.Count > 0 };
-            item.SetResourceReference(MenuItem.HeaderProperty, "Str_Export_Csv");
-            item.Click += (_, _) => ExportCsv();
-            var menu = new ContextMenu { PlacementTarget = target, Placement = PlacementMode.Right };
-            menu.Items.Add(item);
-            return menu;
+            var card = ScanCards.Menu();
+            card.PlacementTarget = target;
+            card.Placement = PlacementMode.Right;
+            card.Items.Add(ScanCards.Header(card, Loc("Str_Card_Export"), ""));
+            card.Items.Add(ScanCards.Grid(card, new[]
+            {
+                new KillerFamily.Controls.CardTile("\uE9F9", Loc("Str_Export_Csv"), "Ctrl+E", ExportCsv, false,
+                    _entry != null && VisibleGrid.Items.Count > 0) { Id = "Csv" },
+                new KillerFamily.Controls.CardTile("\uE943", Loc("Str_Export_Html"), "Ctrl+Shift+E", ExportHtml, false,
+                    _entry != null && VisibleGrid.Items.Count > 0) { Id = "Html" },
+            }));
+            return card;
+        }
+
+        /// <summary>The rows in view as scan devices, for the same HTML report a live scan writes.</summary>
+        internal List<NetworkDevice> VisibleDevices()
+        {
+            var devices = new List<NetworkDevice>();
+            foreach (object row in VisibleGrid.Items)
+            {
+                var saved = row is HistoryChangeRow change ? change.Device : ((HistoryDeviceRow)row).Device;
+                devices.Add(new NetworkDevice
+                {
+                    IpAddress = saved.IpAddress, Hostname = saved.Hostname, MacAddress = saved.MacAddress,
+                    Vendor = saved.Vendor, DeviceType = saved.DeviceType, OpenPorts = [.. saved.OpenPorts]
+                });
+            }
+            return devices;
+        }
+
+        internal void ExportHtml()
+        {
+            if (_entry == null || VisibleGrid.Items.Count == 0) return;
+            var dialog = new FileDialog(FileDialogMode.Save) { Filter = Loc("Str_Filter_Html") + "|*.html",
+                DefaultExt = ".html", AddExtension = true, FileName = "KillerScan_History_" + _entry.ScannedAt.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".html" };
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+            try
+            {
+                string html = ReportExport.BuildSnapshotHtml(VisibleDevices(), _entry.Target,
+                    ThemeManager.Current.ToString().ToLowerInvariant(), _entry.ScannedAt, _entry.Completion,
+                    location: _entry.LocationName, adapter: _entry.Adapter);
+                ExportFile.WriteText(dialog.FileName, html, Encoding.UTF8);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            { HistorySummary.Text = string.Format(Loc("Str_Err_Export"), ex.Message); }
         }
 
         internal void ExportCsv()
@@ -176,6 +231,9 @@ namespace KillerScan.Controls
                 (Key.C, ModifierKeys.Control | ModifierKeys.Alt) => "host",
                 (Key.Y, ModifierKeys.Control | ModifierKeys.Shift) => "details",
                 (Key.E, ModifierKeys.Control) => "export",
+                (Key.E, ModifierKeys.Control | ModifierKeys.Shift) => "export-html",
+                // Scan is on the title bar in History too, so its key works here as well.
+                (Key.F5, ModifierKeys.None) => "scan",
                 (Key.H, ModifierKeys.Control | ModifierKeys.Shift) => _showAll ? "changes" : "all",
                 (Key.F6, ModifierKeys.None) => "current",
                 (Key.H, ModifierKeys.Control) => "sidebar",
@@ -185,6 +243,7 @@ namespace KillerScan.Controls
             if (key == Key.Apps && modifiers == ModifierKeys.None || key == Key.F10 && modifiers == ModifierKeys.Shift)
             {
                 var grid = VisibleGrid;
+                PrepareHistoryCard(grid.ContextMenu, grid);
                 var target = (grid.SelectedItem == null ? null : grid.ItemContainerGenerator.ContainerFromItem(grid.SelectedItem)) as UIElement ?? grid;
                 grid.ContextMenu.PlacementTarget = target;
                 grid.ContextMenu.Placement = PlacementMode.Bottom;

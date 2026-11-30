@@ -2,22 +2,27 @@
    Page-specific behavior (screenshot strip, outline scroll-spy) stays inline per page. */
 (function () {
   var root = document.documentElement;
-  var THEMES = ['dark','light','hc','blood','greed','cyanotic','ectoplasm','decay','malaise','sepulchre','delirium','mourning'];
-  var NEUTRAL = ['dark','light','hc'];
+  var THEMES = ['dark','light','hc','blood','greed','cyanotic','ectoplasm','decay','malaise','sepulchre','delirium','mourning','trashpolka'];
+  // Themes that take an accent. Trash Polka keeps its own accent, stored apart from the others.
+  var NEUTRAL = ['dark','light','hc','trashpolka'];
+  var TP_ACCENT_KEY = 'kscan-tp-accent';
   var THEMED = ['blood','greed','cyanotic','ectoplasm','decay','malaise','sepulchre','delirium','mourning'];  // fixed-color wordmark art
   // Per-family palette copied from the app: [ Accent (bright: text/links/logo/outlines), SelectionBg (darker fill: solid buttons, selected tab edges) ].
   var ACCENTS = {
     dark:  { red:['#FF7C77','#5E1C1C'], orange:['#E8962C','#F29A28'], yellow:['#EAD900','#F2E500'], green:['#22BB56','#1C5E38'], teal:['#1FB8A8','#1C5E5C'], blue:['#50AEE8','#1C3B5E'], purple:['#C08FE6','#411C5E'], magenta:['#FF6CD1','#FF2BBD'] },
     light: { red:['#901A1A','#901A1A'], orange:['#E8962C','#E8962C'], yellow:['#F2C500','#F2C500'], green:['#18541D','#18541D'], teal:['#085250','#085250'], blue:['#134D73','#134D73'], purple:['#5A1690','#5A1690'], magenta:['#8F0061','#8F0061'] },
-    hc:    { red:['#FF3131','#FF3131'], orange:['#FF910A','#FF910A'], yellow:['#FFEB00','#FFEB00'], green:['#00FF66','#00FF66'], teal:['#0AFFE7','#0AFFE7'], blue:['#298DFF','#298DFF'], purple:['#C34AFF','#C34AFF'], magenta:['#FF2BBD','#FF2BBD'] }
+    hc:    { red:['#FF3131','#FF3131'], orange:['#FF910A','#FF910A'], yellow:['#FFEB00','#FFEB00'], green:['#00FF66','#00FF66'], teal:['#0AFFE7','#0AFFE7'], blue:['#298DFF','#298DFF'], purple:['#C34AFF','#C34AFF'], magenta:['#FF2BBD','#FF2BBD'] },
+    // Trash Polka: hover and pressed stay on the base color, like the app.
+    trashpolka: { red:['#D7263D','#D7263D'], orange:['#EE7B22','#EE7B22'], yellow:['#EED500','#EED500'], green:['#7A9A3A','#7A9A3A'], teal:['#1E9A96','#1E9A96'], blue:['#3A6FD0','#3A6FD0'], purple:['#8A4CC2','#8A4CC2'], magenta:['#E4588E','#E4588E'] }
   };
   // SelectionBg (muted accent) for inactive tab/card edges; brightens to accent on hover. Mirrors KillerTools themes.ts.
   var SEL = {
     dark:  { red:'#5E1C1C', orange:'#5E3B16', yellow:'#2A2908', green:'#1C5E38', teal:'#1C5E5C', blue:'#1C3B5E', purple:'#411C5E', magenta:'#2A0D24' },
     light: { red:'#901A1A', orange:'#E8962C', yellow:'#F2C500', green:'#18541D', teal:'#085250', blue:'#134D73', purple:'#5A1690', magenta:'#8F0061' },
-    hc:    { red:'#380000', orange:'#4E2900', yellow:'#2E2B00', green:'#003314', teal:'#003832', blue:'#0A2C50', purple:'#250038', magenta:'#2E0022' }
+    hc:    { red:'#380000', orange:'#4E2900', yellow:'#2E2B00', green:'#003314', teal:'#003832', blue:'#0A2C50', purple:'#250038', magenta:'#2E0022' },
+    trashpolka: { red:'#4A1218', orange:'#55300E', yellow:'#EED500', green:'#303A1D', teal:'#153A39', blue:'#1D2D4A', purple:'#352346', magenta:'#502636' }
   };
-  function famFor(t) { return t === 'light' ? 'light' : t === 'hc' ? 'hc' : 'dark'; }
+  function famFor(t) { return t === 'light' ? 'light' : t === 'hc' ? 'hc' : t === 'trashpolka' ? 'trashpolka' : 'dark'; }
   // Text on an accent fill uses white or near-black, whichever contrasts more with that fill.
   // Swatches and filled buttons use a deeper red than the dark red accent text, which stays light for contrast.
   var FILL = { '#FF7C77': '#EA524C' };
@@ -112,7 +117,8 @@
     var fam = famFor(theme);
     // Own keys only: 'constructor' or 'toString' from a stored value must not pass as an accent.
     if (!Object.prototype.hasOwnProperty.call(ACCENTS[fam], name)) name = 'green';
-    ['dark', 'light', 'hc'].forEach(function (neutralTheme) {
+    ['dark', 'light', 'hc', 'trashpolka'].forEach(function (neutralTheme) {
+      if ((neutralTheme === 'trashpolka') !== (fam === 'trashpolka')) return;
       var preview = ACCENTS[neutralTheme][name];
       if (preview) document.querySelectorAll('.sw-' + neutralTheme).forEach(function (dot) {
         dot.style.setProperty('--sw-accent', neutralTheme === 'light' && name === 'yellow' ? 'linear-gradient(#FFF5A3, #FFD43B)' : fillOf(preview[0]));
@@ -142,7 +148,8 @@
       d.setAttribute('aria-pressed', d.dataset.accent === name ? 'true' : 'false');
     });
     if (accToggle) { accToggle.style.background = fillOf(pair[0]); accToggle.title = uiText('ui_accent'); }
-    try { localStorage.setItem('kscan-accent', name); } catch (e) {}
+    try { localStorage.setItem(fam === 'trashpolka' ? TP_ACCENT_KEY : 'kscan-accent', name); } catch (e) {}
+    if (window.TrashPolka) { if (fam === 'trashpolka') window.TrashPolka.apply(pair[0]); else window.TrashPolka.clear(); }
     updateLogos();
     syncLocalPreviewLinks();
   }
@@ -154,7 +161,8 @@
       // PrimaryBrush (make-logo-svgs.py --themes).
       src = 'brand/killerscan-logo-' + theme + '.svg';
     } else {
-      var variant = theme === 'light' ? 'light' : theme === 'hc' ? 'black' : 'dark';
+      // Trash Polka has no wordmark art of its own yet, so it uses the Black one in its accent.
+      var variant = theme === 'light' ? 'light' : (theme === 'hc' || theme === 'trashpolka') ? 'black' : 'dark';
       var color = (NEUTRAL.indexOf(theme) >= 0) ? curAccent : 'orange';
       src = 'brand/killerscan-logo-' + variant + '-' + color + '.svg';
     }
@@ -164,6 +172,12 @@
 
   function setTheme(name) {
     if (THEMES.indexOf(name) < 0) name = 'dark';
+    var wasTp = root.getAttribute('data-theme') === 'trashpolka';
+    if ((name === 'trashpolka') !== wasTp) {
+      var stored = null;
+      try { stored = localStorage.getItem(name === 'trashpolka' ? TP_ACCENT_KEY : 'kscan-accent'); } catch (e) {}
+      curAccent = stored || (name === 'trashpolka' ? 'red' : 'orange');
+    }
     root.setAttribute('data-theme', name);
     try { localStorage.setItem('kscan-theme', name); } catch (e) {}
     swatches.forEach(function (s) { s.setAttribute('aria-pressed', s.dataset.theme === name ? 'true' : 'false'); });
@@ -280,6 +294,7 @@
     "ui_theme_sepulchre": "Sepulchre",
     "ui_theme_delirium": "Delirium",
     "ui_theme_mourning": "Mourning",
+    "ui_theme_trashpolka": "Trash Polka",
     "ui_accent_red": "Red",
     "ui_accent_orange": "Orange",
     "ui_accent_green": "Green",
@@ -374,8 +389,11 @@
   if (features) new MutationObserver(translateCarousel).observe(features, { childList: true, subtree: true });
   window.addEventListener('resize', fitDiagramLabels);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDiagramLabels);
-  var LANGS = ['en','cs','es','de','fr','ja','kk','pl','ru','uk','nb','pt','tr','vi','zh','zh-cn','bn','hu','it', 'sl'];
+  var LANGS = ['en','cs','es','de','fr','ja','kk','pl','ru','uk','nb','pt','tr','vi','zh','zh-cn','bn','hu','it', 'sl','sv','ko'];
   var FLAGS = {
+    sv: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#006aa7"/><rect x="7" width="4" height="24" fill="#fecc00"/><rect y="10" width="24" height="4" fill="#fecc00"/></svg>',
+    // Taegeuk in the middle, a trigram in each corner; solid bars are one rect, broken bars two.
+    ko: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#fff"/><g transform="rotate(34 12 12)"><circle cx="12" cy="12" r="5.2" fill="#0047a0"/><path d="M6.8 12a5.2 5.2 0 0 1 10.4 0a2.6 2.6 0 0 0-5.2 0a2.6 2.6 0 0 1-5.2 0Z" fill="#cd2e3a"/></g><g fill="#000"><g transform="translate(4.3 4.3) rotate(-45)"><rect x="-1.8" y="-1.75" width="3.6" height=".7"/><rect x="-1.8" y="-.35" width="3.6" height=".7"/><rect x="-1.8" y="1.05" width="3.6" height=".7"/></g><g transform="translate(4.3 19.7) rotate(45)"><rect x="-1.8" y="-1.75" width="3.6" height=".7"/><rect x="-1.8" y="-.35" width="1.5" height=".7"/><rect x=".3" y="-.35" width="1.5" height=".7"/><rect x="-1.8" y="1.05" width="3.6" height=".7"/></g><g transform="translate(19.7 4.3) rotate(45)"><rect x="-1.8" y="-1.75" width="1.5" height=".7"/><rect x=".3" y="-1.75" width="1.5" height=".7"/><rect x="-1.8" y="-.35" width="3.6" height=".7"/><rect x="-1.8" y="1.05" width="1.5" height=".7"/><rect x=".3" y="1.05" width="1.5" height=".7"/></g><g transform="translate(19.7 19.7) rotate(-45)"><rect x="-1.8" y="-1.75" width="1.5" height=".7"/><rect x=".3" y="-1.75" width="1.5" height=".7"/><rect x="-1.8" y="-.35" width="1.5" height=".7"/><rect x=".3" y="-.35" width="1.5" height=".7"/><rect x="-1.8" y="1.05" width="1.5" height=".7"/><rect x=".3" y="1.05" width="1.5" height=".7"/></g></g></svg>',
     sl: '<svg viewBox="0 0 24 24"><rect width="24" height="8" fill="#fff"/><rect y="8" width="24" height="8" fill="#005da4"/><rect y="16" width="24" height="8" fill="#ed1c24"/><path d="M4 4h7v6c0 3-3.5 5-3.5 5S4 13 4 10Z" fill="#005da4" stroke="#ed1c24" stroke-width=".5"/><path d="m5 10 1.5-2 1 1 1-1 1.5 2v1H5Z" fill="#fff"/></svg>',
     en: '<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#fff"/><g fill="#b22234"><rect width="24" height="1.85"/><rect y="3.7" width="24" height="1.85"/><rect y="7.4" width="24" height="1.85"/><rect y="11.1" width="24" height="1.85"/><rect y="14.8" width="24" height="1.85"/><rect y="18.5" width="24" height="1.85"/><rect y="22.2" width="24" height="1.8"/></g><rect width="11" height="12.95" fill="#3c3b6e"/></svg>',
     cs: '<svg viewBox="0 0 24 24"><rect width="24" height="12" fill="#fff"/><rect y="12" width="24" height="12" fill="#d7141a"/><polygon points="0,0 12,12 0,24" fill="#11457e"/></svg>',
@@ -397,6 +415,37 @@
     hu: '<svg viewBox="0 0 24 24"><rect width="24" height="8" fill="#ce2939"/><rect y="8" width="24" height="8" fill="#fff"/><rect y="16" width="24" height="8" fill="#477050"/></svg>',
     it: '<svg viewBox="0 0 24 24"><rect width="8" height="24" fill="#009246"/><rect x="8" width="8" height="24" fill="#fff"/><rect x="16" width="8" height="24" fill="#ce2b37"/></svg>'
   };
+  // Each menu row leads with the same round flag the toggle shows and ends with the locale
+  // tag, matching killertools.net. Keys are lowercase: zh is Traditional, zh-cn Simplified.
+  var LANG_CODES = { en: 'en-US', bn: 'bn-BD', cs: 'cs-CZ', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', hu: 'hu-HU', it: 'it-IT', ja: 'ja-JP', kk: 'kk-KZ', ko: 'ko-KR', nb: 'nb-NO', pl: 'pl-PL', pt: 'pt-BR', ru: 'ru-RU', sl: 'sl-SI', sv: 'sv-SE', tr: 'tr-TR', uk: 'uk-UA', vi: 'vi-VN', zh: 'zh-TW', 'zh-tw': 'zh-TW', 'zh-cn': 'zh-CN' };
+  [].forEach.call(document.querySelectorAll('.lang-item[data-lang]'), function (b) {
+    var f = FLAGS[b.dataset.lang];
+    if (f && !b.querySelector('.lang-flag')) b.insertAdjacentHTML('afterbegin', '<span class="lang-flag" aria-hidden="true">' + f + '</span>');
+    var c = LANG_CODES[String(b.getAttribute('data-lang')).toLowerCase()];
+    if (c && !b.querySelector('.lang-code')) b.insertAdjacentHTML('beforeend', '<span class="lang-code">' + c + '</span>');
+  });
+  // The language menu matches killertools.net row for row: the same native names in the
+  // same order (English first, then by locale code). CSS adds the check on the active row.
+  var LANG_NAMES = { en: 'English', bn: 'বাংলা', cs: 'Čeština', de: 'Deutsch', es: 'Español', fr: 'Français', hu: 'Magyar', it: 'Italiano', ja: '日本語', kk: 'Қазақша', ko: '한국어', nb: 'Norsk', pl: 'Polski', pt: 'Português', ru: 'Русский', sl: 'Slovenščina', sv: 'Svenska', tr: 'Türkçe', uk: 'Українська', vi: 'Tiếng Việt', 'zh-cn': '简体中文', zh: '繁體中文', 'zh-tw': '繁體中文' };
+  var LANG_ORDER = ['en', 'bn', 'cs', 'de', 'es', 'fr', 'hu', 'it', 'ja', 'kk', 'ko', 'nb', 'pl', 'pt', 'ru', 'sl', 'sv', 'tr', 'uk', 'vi', 'zh-cn', 'zh', 'zh-tw'];
+  (function () {
+    var menu = document.getElementById('langMenu');
+    if (!menu) return;
+    var key = function (b) { return String(b.getAttribute('data-lang')).toLowerCase(); };
+    var rows = [].slice.call(menu.querySelectorAll('.lang-item[data-lang]'));
+    rows.forEach(function (b) {
+      var name = LANG_NAMES[key(b)];
+      if (!name || b.querySelector('.lang-name')) return;
+      [].slice.call(b.childNodes).forEach(function (n) { if (n.nodeType === 3) b.removeChild(n); });
+      var span = document.createElement('span');
+      span.className = 'lang-name';
+      span.textContent = name;
+      var flag = b.querySelector('.lang-flag');
+      b.insertBefore(span, flag ? flag.nextSibling : b.firstChild);
+    });
+    rows.sort(function (a, b) { return LANG_ORDER.indexOf(key(a)) - LANG_ORDER.indexOf(key(b)); });
+    rows.forEach(function (b) { menu.appendChild(b); });
+  })();
   var langItems = [].slice.call(document.querySelectorAll('.lang-item'));
   var langToggle = document.getElementById('langToggle');
   var langMenu = document.getElementById('langMenu');
@@ -475,6 +524,10 @@
     savedLang   = localStorage.getItem('kscan-lang')   || savedLang;
   } catch (e) {}
   savedTheme = savedTheme || 'hc';
+  if (savedTheme === 'trashpolka' && !localPreviewSetting('accent')) {
+    try { savedAccent = localStorage.getItem(TP_ACCENT_KEY); } catch (e) { savedAccent = null; }
+    savedAccent = savedAccent || 'red';
+  }
   savedAccent = savedAccent || 'orange';
   curAccent = savedAccent;
   setTheme(savedTheme);
@@ -582,7 +635,7 @@
     fr: 'Grain de film', hu: 'Filmszemcse', it: 'Grana pellicola', ja: 'フィルムグレイン',
     kk: 'Пленка түйіршігі', nb: 'Filmkorn', no: 'Filmkorn', pl: 'Ziarno filmowe', pt: 'Granulação de filme',
     ru: 'Зернистость плёнки', sl: 'Filmska zrnatost', tr: 'Film greni', uk: 'Зернистість плівки',
-    vi: 'Hạt phim', 'zh-hant': '底片顆粒', 'zh-hans': '胶片颗粒'
+    vi: 'Hạt phim', sv: 'Filmkorn', ko: '필름 그레인', 'zh-hant': '底片顆粒', 'zh-hans': '胶片颗粒'
   };
   var box = null, text = null;
   function apply(on) {

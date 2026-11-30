@@ -4,6 +4,7 @@
         xmlns:theme="clr-namespace:KillerFamily.Theming"
         xmlns:a11y="clr-namespace:KillerFamily.Accessibility"
         xmlns:kl="clr-namespace:KillerFamily.Layout"
+        xmlns:kfc="clr-namespace:KillerFamily.Controls"
         xmlns:icons="clr-namespace:KillerScan.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -33,7 +34,7 @@
          WindowChrome.cs). The 36px title bar becomes the draggable caption; interactive bits in
          it opt back in with WindowChrome.IsHitTestVisibleInChrome. -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="32"
+        <WindowChrome CaptionHeight="29"
                       ResizeBorderThickness="8"
                       CornerRadius="0"
                       GlassFrameThickness="0"
@@ -50,13 +51,16 @@
     <!-- Exact KillerNotes frame hierarchy: outer directional ring, a separate 3px gradient
          face, then the inner directional ring. Keeping the face in its own Border prevents the
          right and bottom from becoming alternating full-height stripes. -->
+    <!-- Trash Polka: the window background piece behind everything (Controls/ThemeMotif.cs). Marking the
+         window's root also keeps EnableForAllWindows from marking the main window's own surfaces. -->
     <Border x:Name="WindowFrame" BorderBrush="{DynamicResource WindowEdgeBrush}"
-            BorderThickness="{DynamicResource WindowEdgeThickness}" SnapsToDevicePixels="True">
+            BorderThickness="{DynamicResource WindowEdgeThickness}" SnapsToDevicePixels="True"
+            controls:ThemeMotif.Part="Chrome" controls:ThemeMotif.BaseBrush="BackgroundBrush">
         <Grid x:Name="FrameHost">
 
     <Grid x:Name="RootGrid" Opacity="0" Panel.ZIndex="9500" Margin="{DynamicResource WindowFramePadding}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="32"/>     <!-- 0: title bar -->
+            <RowDefinition Height="29"/>     <!-- 0: title bar (Theme.cs sets it from TitleBarHeight) -->
             <RowDefinition Height="Auto"/>   <!-- 1: scan toolbar -->
             <RowDefinition Height="*"/>      <!-- 2: devices pane -->
             <RowDefinition Height="24"/>     <!-- 3: footer / status bar (24px + 11.5/10.5 type, family standard) -->
@@ -70,8 +74,10 @@
              there) and "Scan" is PrimaryBrush (navy by default there). Same answer KillerShell
              reached. Theme.cs drives the visibilities. -->
         <!-- ZIndex 1 so the wordmark's drips can hang into the top of the toolbar row below. -->
-        <Border Grid.Row="0" Background="{DynamicResource TitleBarBrush}" Panel.ZIndex="1">
-            <Grid>
+        <Border Grid.Row="0" Background="{DynamicResource TitleBarBrush}" Panel.ZIndex="1"
+                controls:ThemeMotif.Part="Chrome" controls:ThemeMotif.BaseBrush="TitleBarBrush">
+            <!-- TitleBarGrid also carries the view tabs when they sit in the title bar (Shell/TitleBarTabs.cs). -->
+            <Grid x:Name="TitleBarGrid">
                 <!-- Film grain over the whole bar (behind content). Stopping it short of the bottom
                      edge left a bare one-pixel line under the title bar on every grained theme. -->
                 <Border IsHitTestVisible="False" Opacity="{DynamicResource GrainOpacity}">
@@ -80,7 +86,9 @@
                                     ViewportUnits="Absolute" Viewport="0,0,256,256" Stretch="None"/>
                     </Border.Background>
                 </Border>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{DynamicResource ScanTitleBarPadding}">
+                <!-- KillerPDF's logo block: TitleLogoMargin and its TitleLogoTransform, never an app inset. -->
+                <StackPanel x:Name="TitleLeftStack" Orientation="Horizontal" VerticalAlignment="Center" Margin="{DynamicResource TitleLogoMargin}"
+                            RenderTransform="{DynamicResource TitleLogoTransform}">
                     <icons:AppIcon x:Name="TitleIcon" Width="27" Height="27"
                             VerticalAlignment="Center" Margin="0,0,7,0"
                             WindowChrome.IsHitTestVisibleInChrome="True"
@@ -141,7 +149,7 @@
 
                 <!-- Window Controls (Segoe MDL2 glyphs, matched to KillerPDF) -->
                 <!-- The classic caption gives its buttons the original two-pixel insets. -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                             Margin="{DynamicResource ScanCaptionButtonsMargin}"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                     <!-- The device filter, where KillerShell keeps its search: left of the window
@@ -201,7 +209,8 @@
             </Grid.ColumnDefinitions>
 
         <!-- Chrome strip behind the pane, so the side margins carry the grain like the other bars -->
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource BackgroundBrush}">
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource BackgroundBrush}"
+                controls:ThemeMotif.Part="Chrome" controls:ThemeMotif.BaseBrush="BackgroundBrush">
             <Border IsHitTestVisible="False" Opacity="{DynamicResource GrainOpacity}">
                 <Border.Background><ImageBrush x:Name="GrainBrush" TileMode="Tile"
                     ViewportUnits="Absolute" Viewport="0,0,256,256" Stretch="None"/></Border.Background>
@@ -269,6 +278,7 @@
                             <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="Black"     Content="{DynamicResource Str_Theme_Black}"     Checked="ThemeRadio_Checked"/>
                             <!-- Tag is SE98, the enum member; the label reads "98SE". -->
                             <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="SE98"      Content="{DynamicResource Str_Theme_SE98}"      Checked="ThemeRadio_Checked"/>
+                            <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="TrashPolka" Content="{DynamicResource Str_Theme_TrashPolka}" Checked="ThemeRadio_Checked"/>
                             <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="Blood"     Content="{DynamicResource Str_Theme_Blood}"     Checked="ThemeRadio_Checked"/>
                             <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="Greed"     Content="{DynamicResource Str_Theme_Greed}"     Checked="ThemeRadio_Checked"/>
                             <RadioButton Style="{StaticResource ThemeRadio}" GroupName="ThemeGroup" Tag="Cyanotic"  Content="{DynamicResource Str_Theme_Cyanotic}"  Checked="ThemeRadio_Checked"/>
@@ -282,7 +292,7 @@
                         <Grid x:Name="AccentStripHost" Grid.Column="1" Width="0" ClipToBounds="True">
                             <Border Width="1" HorizontalAlignment="Left" Margin="0,6"
                                     Background="{DynamicResource MenuBorderBrush}"/>
-                            <Grid x:Name="AccentStrip" Margin="7,6,2,6">
+                            <Grid x:Name="AccentStrip" Margin="7,0,2,6">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="*"/><RowDefinition Height="*"/>
                                     <RowDefinition Height="*"/><RowDefinition Height="*"/>
@@ -386,16 +396,21 @@
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="bg" Background="Transparent" Margin="0,0,0,2"
-                                                CornerRadius="{DynamicResource ControlCornerRadius}">
+                                        <Grid Margin="0,0,0,2">
+                                            <Border x:Name="bg" Background="Transparent" CornerRadius="{DynamicResource ControlCornerRadius}"/>
+                                            <!-- Grain over the hover fill, under the row, as on menu rows and card tiles. -->
+                                            <Border x:Name="RowGrain" IsHitTestVisible="False" Visibility="Collapsed" CornerRadius="{DynamicResource ControlCornerRadius}"
+                                                    Background="{DynamicResource GrainTileBrush}" Opacity="{DynamicResource GrainOpacity}"/>
                                             <ContentPresenter Margin="{TemplateBinding Padding}"/>
-                                        </Border>
+                                        </Grid>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="bg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                                                <Setter TargetName="RowGrain" Property="Visibility" Value="Visible"/>
                                             </Trigger>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="bg" Property="Background" Value="{DynamicResource SelectionBg}"/>
+                                                <Setter TargetName="RowGrain" Property="Visibility" Value="Collapsed"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -474,21 +489,9 @@
                     <ListBox.Resources>
                         <!-- On the row container, not inside the template, so the Menu key and Shift+F10
                              open it for the focused row. -->
-                        <ContextMenu x:Key="LocationRowMenu" x:Shared="False">
-                                        <MenuItem Header="{DynamicResource Str_Loc_Open}" InputGestureText="Enter" Click="LocationOpen_Click">
-                                            <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE707;"/></MenuItem.Icon>
-                                        </MenuItem>
-                                        <MenuItem Header="{DynamicResource Str_Loc_Edit}" InputGestureText="F2" Click="LocationRename_Click">
-                                            <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE70F;"/></MenuItem.Icon>
-                                        </MenuItem>
-                                        <MenuItem Header="{DynamicResource Str_Loc_Export}" Click="LocationExport_Click">
-                                            <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE896;"/></MenuItem.Icon>
-                                        </MenuItem>
-                                        <Separator/>
-                                        <MenuItem Header="{DynamicResource Str_Loc_Delete}" InputGestureText="Delete" Click="LocationDelete_Click">
-                                            <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE74D;"/></MenuItem.Icon>
-                                        </MenuItem>
-                                    </ContextMenu>
+                        <!-- The Location card: the row's name and detail over its tiles, filled as it opens
+                             (LocationRow_ContextMenuOpening), Delete in the header. -->
+                        <ContextMenu x:Key="LocationRowMenu" x:Shared="False" Style="{StaticResource CardMenu}"/>
                     </ListBox.Resources>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
@@ -496,19 +499,25 @@
                             <Setter Property="SnapsToDevicePixels" Value="True"/>
                             <Setter Property="AutomationProperties.Name" Value="{Binding}"/>
                             <Setter Property="ContextMenu" Value="{StaticResource LocationRowMenu}"/>
+                            <EventSetter Event="ContextMenuOpening" Handler="LocationRow_ContextMenuOpening"/>
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="bg" Background="Transparent" Margin="0,0,0,2"
-                                                CornerRadius="{DynamicResource ControlCornerRadius}">
+                                        <Grid Margin="0,0,0,2">
+                                            <Border x:Name="bg" Background="Transparent" CornerRadius="{DynamicResource ControlCornerRadius}"/>
+                                            <!-- Grain over the hover fill, under the row, as on menu rows and card tiles. -->
+                                            <Border x:Name="RowGrain" IsHitTestVisible="False" Visibility="Collapsed" CornerRadius="{DynamicResource ControlCornerRadius}"
+                                                    Background="{DynamicResource GrainTileBrush}" Opacity="{DynamicResource GrainOpacity}"/>
                                             <ContentPresenter Margin="{TemplateBinding Padding}"/>
-                                        </Border>
+                                        </Grid>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="bg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                                                <Setter TargetName="RowGrain" Property="Visibility" Value="Visible"/>
                                             </Trigger>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="bg" Property="Background" Value="{DynamicResource SelectionBg}"/>
+                                                <Setter TargetName="RowGrain" Property="Visibility" Value="Collapsed"/>
                                                 <Setter Property="Foreground" Value="{DynamicResource SelectionFg}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
@@ -611,14 +620,9 @@
                     Content="&#xE81C;" FontSize="15"
                     Click="HistoryButton_Click" ContextMenuOpening="HistorySettingsMenu_Opening" Margin="0,0,0,10">
                 <Button.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="{DynamicResource Str_History_Settings}" InputGestureText="Ctrl+Alt+R"
-                                  Click="HistorySettings_Click">
-                            <MenuItem.Icon><a11y:Glyph Style="{StaticResource MenuIcon}" Text="&#xE81C;"/></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem x:Name="HistoryAllLocationsItem" Header="{DynamicResource Str_History_AllLocations}"
-                                  IsCheckable="True" Click="HistorySettingsMenu_LocationsClick"/>
-                    </ContextMenu>
+                    <!-- The history card: its title over which Locations the list shows and settings, as tiles
+                         filled as it opens (HistorySettingsMenu_Opening). -->
+                    <ContextMenu Style="{StaticResource CardMenu}"/>
                 </Button.ContextMenu>
                 <Button.ToolTip>
                     <TextBlock><Run Text="{DynamicResource Str_History_Title}"/><Run Text=" (Ctrl+H)"/></TextBlock>
@@ -637,25 +641,33 @@
                 </Button.ContextMenu>
             </Button>
             <Button x:Name="ThemeButton" Style="{StaticResource RailButton}"
-                    Content="&#xE790;" FontSize="15"
+                    Content="&#xE790;" FontSize="15" Margin="0,0,0,10"
                     Click="ThemeButton_Click" ToolTip="{DynamicResource Str_TT_Theme}"/>
+            <!-- E713, the standard gear: App Settings (Shell/AppSettings.cs). Last on the rail,
+                 directly below Theme, and held at the edge by the rail order (RailLayout.cs). -->
+            <Button x:Name="SettingsButton" Style="{StaticResource RailButton}"
+                    Content="&#xE713;" FontSize="15"
+                    Click="SettingsButton_Click"
+                    AutomationProperties.Name="{DynamicResource Str_Settings_Title}">
+                <Button.ToolTip><TextBlock><Run Text="{DynamicResource Str_Settings_Title}"/><Run Text=" (Ctrl+,)"/></TextBlock></Button.ToolTip>
+            </Button>
         </StackPanel>
         </Grid>
         </Border>
 
         <!-- Devices pane - the lightest tier, lifted above the chrome with an outward drop shadow
              (kept tight to the bars; the shadow overlays them rather than adding gap) -->
-        <!-- Named so the shadow can be switched off. Windows 98 had no drop shadows anywhere, and
-             PaneShadow is a StaticResource effect that a palette cannot reach - so Theme.cs nulls
-             the Effect on 98SE and restores it otherwise. Same approach KillerShell takes. -->
+        <!-- PaneShadowEffect is built per palette in ThemeManager at that theme's opacity and is
+             null on a flat theme, so 98SE has no shadow here without any code. -->
         <kl:UnclippedGrid x:Name="WorkspaceHost" Grid.Row="1" Grid.Column="1"
               Margin="{DynamicResource DevicesPaneMargin}" Panel.ZIndex="10">
         <Border x:Name="DevicesPaneShadow" Grid.Row="1" IsHitTestVisible="False"
                 Background="{DynamicResource ScanContentPaneBrush}"
                 CornerRadius="{DynamicResource PanelCornerRadius}"
-                Effect="{StaticResource PaneShadow}"/>
+                Effect="{DynamicResource PaneShadowEffect}"/>
         <controls:PickerBorder x:Name="DevicesPane" Grid.Row="1" SnapsToDevicePixels="True" UseLayoutRounding="True"
                 Background="{DynamicResource ScanContentPaneBrush}"
+                controls:ThemeMotif.Part="Window" controls:ThemeMotif.BaseBrush="ScanContentPaneBrush"
                 BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="1"
                 CornerRadius="{DynamicResource PanelCornerRadius}">
             <Grid x:Name="TerminalLayout" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -665,18 +677,21 @@
              one border, because Win32's EDGE_SUNKEN is two tones on each side: #808080 then
              #000000 down the top and left, #ffffff then the face gray up the bottom and right. A
              single two-pixel gray has the right width and the wrong depth. Every thickness here is
-             zero on the flat themes, so those draw nothing at all. Ported from KillerNotes. -->
-        <Border Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
+             zero on the flat themes, so those draw nothing at all. Ported from KillerNotes.
+             Named because 98SE turns them into a RAISED page (Theme.cs ApplyFlatChrome): the
+             view tabs are joined to this pane, and a Win98 tab control's page is a raised box,
+             white top and left, #808080 then black down the right and along the foot. -->
+        <Border x:Name="PaneBevelDark" Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
                 BorderBrush="{DynamicResource PaneBevelDarkBrush}"
                 BorderThickness="{DynamicResource PaneBevelLightThickness}"/>
-        <Border Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
+        <Border x:Name="PaneBevelLight" Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
                 BorderBrush="{DynamicResource PaneBevelLightBrush}"
                 BorderThickness="{DynamicResource PaneBevelDarkThickness}"/>
-        <Border Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
+        <Border x:Name="PaneBevelDark2" Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
                 Margin="{DynamicResource PaneBevelInnerMargin}"
                 BorderBrush="{DynamicResource PaneBevelDark2Brush}"
                 BorderThickness="{DynamicResource PaneBevel2LightThickness}"/>
-        <Border Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
+        <Border x:Name="PaneBevelLight2" Grid.Row="1" Panel.ZIndex="11" IsHitTestVisible="False"
                 Margin="{DynamicResource PaneBevelInnerMargin}"
                 BorderBrush="{DynamicResource PaneBevelLight2Brush}"
                 BorderThickness="{DynamicResource PaneBevel2DarkThickness}"/>
@@ -689,7 +704,8 @@
         <!-- ZIndex -1 so the content pane's shadow lands on the footer rather than being painted
              over by it. The footer is pushed down rather than the content row raised, which would
              also put it above the overlays declared later. -->
-        <Border x:Name="FooterBar" Grid.Row="3" Panel.ZIndex="-1" Background="{DynamicResource FooterBackgroundBrush}">
+        <Border x:Name="FooterBar" Grid.Row="3" Panel.ZIndex="-1" Background="{DynamicResource FooterBackgroundBrush}"
+                controls:ThemeMotif.Part="Chrome" controls:ThemeMotif.BaseBrush="FooterBackgroundBrush">
           <Grid>
             <!-- FooterPadding: 16,0 on the flat themes (one continuous strip); 0 on 98SE, where
                  the strip breaks into sunken cells that run to the edges. -->
@@ -740,24 +756,6 @@
                     <StackPanel x:Name="DeviceCountFooter" Orientation="Horizontal" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
-                <!-- Compact portable install action, centered against the complete footer/window,
-                     not merely the shortened status cell to the left of the version block. -->
-                <StackPanel x:Name="PortableBadge" Grid.ColumnSpan="2" Panel.ZIndex="5"
-                            Orientation="Horizontal" HorizontalAlignment="Center"
-                            VerticalAlignment="Center" Visibility="Collapsed">
-                    <!-- Labelled for the state it reports, not the action it offers, matching
-                         KillerPDF: the badge tells you this copy is portable, and the tooltip
-                         says what clicking it does. -->
-                    <Button x:Name="InstallBtn" Content="{DynamicResource Str_Portable}"
-                            Click="Install_Click" Style="{StaticResource OutlineButton}"
-                            ToolTip="{DynamicResource Str_TT_Portable}"
-                            FontFamily="{DynamicResource ChromeFontFamily}" FontSize="10" Padding="8,1"
-                            VerticalAlignment="Center">
-                        <Button.Resources>
-                            <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>
-                        </Button.Resources>
-                    </Button>
-                </StackPanel>
                 <!-- Version/progress cluster in its own sunken cell (crossed, like the status
                      cell). -->
                 <Grid x:Name="VersionCell" Grid.Column="1" HorizontalAlignment="Right" Margin="{DynamicResource FooterCellMargin}">
@@ -768,7 +766,7 @@
                             BorderBrush="{DynamicResource FooterBevelLightBrush}"
                             BorderThickness="{DynamicResource FooterCellDarkThickness}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Margin="{DynamicResource FooterCellPadding}">
+                            Margin="{DynamicResource FooterCornerPadding}">
                     <!-- Click anywhere on the address or the adapter to show or hide the detail.
                          Transparent background rather than none, so the whole strip is hit-testable
                          and not just the glyphs themselves. -->
@@ -795,21 +793,24 @@
                                  Foreground="{DynamicResource HeaderLineBrush}"
                                  Background="{DynamicResource CardBorderBrush}"
                                  Visibility="Collapsed" Margin="0,0,12,0"/>
+                    <!-- The version, PORTABLE and the copyright are three links with one hover and press look
+                         (Controls/FooterLink.cs). -->
                     <TextBlock x:Name="VersionLabel" Opacity="0.75" Text="v1.5.2"
                                Foreground="{DynamicResource TextFooter}" FontFamily="{DynamicResource BrandSansFont}"
                                FontSize="16" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" Margin="0,0,12,0"
-                               Cursor="Hand" ToolTip="{DynamicResource Str_TT_About}"
-                               MouseLeftButtonUp="VersionLabel_Click"/>
-                    <!-- 20px trailing margin keeps the copyright clear of the corner grip (family standard) -->
-                    <TextBlock Opacity="0.75" FontSize="16" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center"
-                               FontFamily="{DynamicResource BrandSansFont}" Margin="0,0,20,0">
-                        <Run Text="&#x00A9; 2026 " Foreground="{DynamicResource TextFooter}"/>
-                        <Hyperlink NavigateUri="https://thekiller.net"
-                                   RequestNavigate="Hyperlink_RequestNavigate"
-                                   Foreground="{DynamicResource TextFooter}" TextDecorations="None">
-                            <Run Text="Steve the Killer"/>
-                        </Hyperlink>
-                    </TextBlock>
+                               kfc:FooterLink.IsLink="True" ToolTip="{DynamicResource Str_TT_About}"/>
+                    <!-- Shown only when running from outside the installed location; opens the install dialog.
+                         Labelled for the state it reports, and the tooltip says what clicking it does. Its click,
+                         like the version's, is wired in MainWindow's constructor with FooterLink.AddClickHandler:
+                         the markup compiler drops kfc:FooterLink.Click written here, without an error. -->
+                    <TextBlock x:Name="PortableBadge" Visibility="Collapsed" Text="{DynamicResource Str_Portable}"
+                               ToolTip="{DynamicResource Str_TT_Portable}" kfc:FooterLink.IsLink="True"
+                               Opacity="0.75" Foreground="{DynamicResource TextFooter}" FontFamily="{DynamicResource BrandSansFont}"
+                               FontSize="16" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <!-- 25px trailing margin ends the copyright 8px before the corner grip (family standard) -->
+                    <TextBlock Text="&#x00A9; 2026 Steve the Killer" kfc:FooterLink.NavigateUri="https://thekiller.net"
+                               Opacity="0.75" Foreground="{DynamicResource TextFooter}" FontSize="16" TextOptions.TextFormattingMode="Ideal"
+                               VerticalAlignment="Center" FontFamily="{DynamicResource BrandSansFont}" Margin="0,0,25,0"/>
                 </StackPanel>
                 </Grid>
             </Grid>
@@ -817,7 +818,7 @@
                  nothing scanned or a scan stopped short, red while scanning, blue during a deep
                  pass, green when a scan finished. Outside the padded grid so it sits at the
                  window's own edge, and fixed colors rather than theme tokens, because a traffic
-                 light means the same thing in all thirteen themes. -->
+                 light means the same thing in all fourteen themes. -->
             <Border x:Name="ScanLight" Width="9" Height="9" CornerRadius="5" Panel.ZIndex="60"
                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0"
                     Background="#E0A317" BorderThickness="1" BorderBrush="#40000000"/>
@@ -861,7 +862,7 @@
               Margin="{DynamicResource OverlayFrameBleed}"
               Background="#88000000" MouseLeftButtonDown="ShortcutsOverlay_Click">
             <Grid x:Name="ShortcutCardGrid" MaxWidth="420" Margin="24"
-                  HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
                   MouseLeftButtonDown="ShortcutsCard_Click">
                 <Border Background="{DynamicResource OverlayWindowBrush}" CornerRadius="{DynamicResource PanelCornerRadius}" IsHitTestVisible="False">
                     <Border.Effect>
@@ -872,7 +873,9 @@
                      FlyoutCornerRadius with 0,0,4,4 - a dropdown shape that hangs off a button, so
                      this centered card came out with square top corners. PanelCornerRadius is 6 on
                      every flat theme and 0 on 98SE, which is the shape a card wants. -->
+                <!-- Trash Polka: the card carries the split piece, as KillerPDF's shortcut card does. -->
                 <Border Background="{DynamicResource OverlayWindowBrush}" BorderBrush="{DynamicResource OverlayEdgeBrush}"
+                        controls:ThemeMotif.Part="Split" controls:ThemeMotif.BaseBrush="OverlayWindowBrush"
                         BorderThickness="1" CornerRadius="{DynamicResource PanelCornerRadius}">
                     <Grid>
                         <Border IsHitTestVisible="False" CornerRadius="{DynamicResource PanelCornerRadius}"
@@ -892,8 +895,8 @@
                              the hover would never take - the same trap the About overlay documents. -->
                         <Button Content="{DynamicResource AboutCloseGlyph}" Click="ShortcutsClose_Click" AutomationProperties.Name="{DynamicResource Str_Sys_Close}"
                                 Style="{StaticResource OverlayCloseButton}" HorizontalAlignment="Right"
-                                VerticalAlignment="Top" Width="{DynamicResource AboutCloseWidth}"
-                                Height="{DynamicResource AboutCloseHeight}" Margin="{DynamicResource AboutCloseMargin}"
+                                VerticalAlignment="Top" Width="{DynamicResource DialogCloseWidth}"
+                                Height="{DynamicResource DialogCloseHeight}" Margin="{DynamicResource AboutCloseMargin}"
                                 Panel.ZIndex="7"/>
 
                         <Grid Margin="{DynamicResource ShortcutsContentMargin}">
@@ -980,7 +983,9 @@
                      FlyoutCornerRadius with 0,0,4,4 - a dropdown shape that hangs off a button, so
                      this centered card came out with square top corners. PanelCornerRadius is 6 on
                      every flat theme and 0 on 98SE, which is the shape a card wants. -->
+                <!-- Trash Polka: the card carries the split piece, as KillerPDF's About card does. -->
                 <Border Background="{DynamicResource OverlayWindowBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                        controls:ThemeMotif.Part="Split" controls:ThemeMotif.BaseBrush="OverlayWindowBrush"
                         BorderThickness="1" CornerRadius="{DynamicResource PanelCornerRadius}">
                     <Grid>
                         <!-- Raised card bevel, KillerShell's About verbatim: FrameOuter pair, so on
@@ -1007,8 +1012,8 @@
                              Foreground is a Style setter (not a local value) so the hover trigger can win. -->
                         <Button Content="{DynamicResource AboutCloseGlyph}" Click="AboutClose_Click" AutomationProperties.Name="{DynamicResource Str_Sys_Close}"
                                 Style="{StaticResource OverlayCloseButton}" HorizontalAlignment="Right"
-                                VerticalAlignment="Top" Width="{DynamicResource AboutCloseWidth}"
-                                Height="{DynamicResource AboutCloseHeight}" Margin="{DynamicResource AboutCloseMargin}"
+                                VerticalAlignment="Top" Width="{DynamicResource DialogCloseWidth}"
+                                Height="{DynamicResource DialogCloseHeight}" Margin="{DynamicResource AboutCloseMargin}"
                                 Panel.ZIndex="7"/>
 
                         <StackPanel Margin="{DynamicResource ScanAboutContentMargin}">
@@ -1075,16 +1080,17 @@
                                     <StackPanel>
                                         <StackPanel Margin="0,0,0,10">
                                             <TextBlock Text="{DynamicResource Str_About_Version}" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="10"/>
-                                            <!-- One row, two ends: version accent left, release date muted and
-                                                 italic hard right. Bottom-aligned so the two sizes share a
-                                                 baseline. Only the version text is clickable. -->
+                                            <!-- One row, two ends: version accent left, release date muted, bold
+                                                 and italic hard right (bold so the slant stays readable, as in
+                                                 KillerPDF). Bottom-aligned so the two sizes share a baseline.
+                                                 Only the version text is clickable. -->
                                             <Grid Margin="0,1,0,0">
                                                 <TextBlock x:Name="AboutVersionBlock" Foreground="{DynamicResource PrimaryBrush}"
                                                            FontFamily="{DynamicResource UiFont}" FontSize="13" Cursor="Hand"
                                                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                            MouseLeftButtonUp="AboutVersion_Click"/>
                                                 <TextBlock x:Name="AboutReleaseDateBlock" Foreground="{DynamicResource MutedTextBrush}"
-                                                           FontFamily="{DynamicResource UiFont}" FontSize="11" FontStyle="Italic"
+                                                           FontFamily="{DynamicResource UiFont}" FontSize="11" FontStyle="Italic" FontWeight="Bold"
                                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                                             </Grid>
                                         </StackPanel>
@@ -1103,14 +1109,6 @@
                                         <StackPanel Margin="0,0,0,10">
                                             <TextBlock Text="{DynamicResource Str_About_Sha}" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="10"/>
                                             <TextBlock x:Name="AboutSha256Block" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="11" TextWrapping="NoWrap" Margin="0,1,0,0"/>
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,0,10">
-                                            <TextBlock Text="{DynamicResource Str_About_Db}" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="10"/>
-                                            <TextBlock x:Name="AboutDbBlock" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,0"/>
-                                            <TextBlock FontFamily="{DynamicResource UiFont}" FontSize="11" Margin="0,2,0,0">
-                                                <Hyperlink x:Name="AboutDbUpdateLink" Click="AboutDbUpdate_Click" Foreground="{DynamicResource PrimaryBrush}"><Run Text="{DynamicResource Str_About_DbUpdate}"/></Hyperlink>
-                                            </TextBlock>
-                                            <TextBlock x:Name="AboutDbStatus" Foreground="{DynamicResource DimTextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="10.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
@@ -1136,22 +1134,8 @@
                                         Height="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneBottomBrush}"/>
                             </Grid>
 
-                            <!-- About options sit below the identity pane, the startup check first. -->
-                            <Grid Margin="0,12,0,0" Width="{Binding ActualWidth, ElementName=AboutInfoGrid}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <CheckBox x:Name="AboutStartupUpdateCheck"
-                                          FontSize="11" Click="AboutStartupUpdateCheck_Click">
-                                    <TextBlock Text="{DynamicResource Str_About_StartupUpdateCheck}" TextWrapping="Wrap"/>
-                                </CheckBox>
-                                <CheckBox x:Name="AboutShowShortcutsInMenus" Grid.Column="2" FontSize="11"
-                                          IsChecked="{Binding Source={x:Static kl:ShortcutHints.Current}, Path=Enabled, Mode=TwoWay}">
-                                    <TextBlock Text="{DynamicResource Str_About_ShowShortcutsInMenus}" TextWrapping="Wrap"/>
-                                </CheckBox>
-                            </Grid>
+                            <!-- The settings that sat here moved to App Settings (Ctrl+, or the rail's gear,
+                                 Shell/AppSettings.cs), and so did the vendor database rows. -->
 
                             <!-- Update notice: shown only when a newer release is found -->
                             <Button x:Name="AboutUpdateButton" Style="{StaticResource OutlineButton}" Padding="14,7" Visibility="Collapsed" Margin="0,14,0,0"
@@ -1161,6 +1145,150 @@
                             </Button>
 
                         </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- What's new overlay (Shell/WhatsNew.cs): once after an update, this version's changelog.
+             Built like the About card above. The header row carries the icon, wordmark, title and
+             the buttons, so the notes pane below sits 8px in from the card, lifted like the About
+             info panel. The caption band shows on 98SE only (ApplyFlatChrome, Theme.cs). -->
+        <Grid x:Name="WhatsNewOverlay" Grid.RowSpan="4" Panel.ZIndex="9001" Visibility="Collapsed"
+              Margin="{DynamicResource OverlayFrameBleed}"
+              Background="#88000000" MouseLeftButtonDown="WhatsNewOverlay_Click"
+              MouseRightButtonDown="WhatsNewOverlay_Click">
+            <Grid VerticalAlignment="Center" HorizontalAlignment="Center" Width="560" Margin="40"
+                  MouseLeftButtonDown="WhatsNewCard_Click" MouseRightButtonDown="WhatsNewCard_Click">
+                <!-- Named so ApplyFlatChrome can collapse it on 98SE, as it does AboutShadow. -->
+                <Border x:Name="WhatsNewShadow" Background="{DynamicResource OverlayWindowBrush}" CornerRadius="{DynamicResource PanelCornerRadius}" IsHitTestVisible="False">
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="26" ShadowDepth="5" Direction="270" Opacity="0.6"/>
+                    </Border.Effect>
+                </Border>
+                <Border Background="{DynamicResource OverlayWindowBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                        controls:ThemeMotif.Part="Split" controls:ThemeMotif.BaseBrush="OverlayWindowBrush"
+                        BorderThickness="1" CornerRadius="{DynamicResource PanelCornerRadius}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.RowSpan="3" IsHitTestVisible="False" Panel.ZIndex="6"
+                                BorderBrush="{DynamicResource FrameOuterLightBrush}"
+                                BorderThickness="{DynamicResource FrameOuterLightThickness}"/>
+                        <Border Grid.RowSpan="3" IsHitTestVisible="False" Panel.ZIndex="6"
+                                BorderBrush="{DynamicResource FrameOuterDarkBrush}"
+                                BorderThickness="{DynamicResource FrameOuterDarkThickness}"/>
+                        <Border Grid.RowSpan="3" IsHitTestVisible="False" CornerRadius="{DynamicResource PanelCornerRadius}"
+                                Opacity="{DynamicResource GrainOpacity}" Background="{DynamicResource GrainTileBrush}"/>
+
+                        <Border x:Name="WhatsNewCaption" Grid.Row="0" ClipToBounds="True" Visibility="Collapsed"
+                                Height="{DynamicResource AboutCaptionHeight}"
+                                Margin="{DynamicResource AboutCaptionMargin}"
+                                Background="{DynamicResource TitleBarBrush}">
+                            <Grid>
+                                <TextBlock Text="KillerScan" VerticalAlignment="Center" Margin="8,0,0,0"
+                                           FontFamily="{DynamicResource ChromeFontFamily}" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource ChromeTextBrush}"/>
+                                <Button Content="{DynamicResource AboutCloseGlyph}" Click="WhatsNewClose_Click" AutomationProperties.Name="{DynamicResource Str_Sys_Close}"
+                                        Style="{StaticResource OverlayCloseButton}" HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" Width="{DynamicResource DialogCloseWidth}"
+                                        Height="{DynamicResource DialogCloseHeight}" Margin="0,0,2,0"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Header: the app's title bar, as in KillerPDF. One row of its height with the
+                             title bar's icon and wordmark copied verbatim, and the choice and Got it on the
+                             right. The version title is the notes pane's heading. 98SE names the card in
+                             its caption band above, so the logo collapses there (ApplyFlatChrome). -->
+                        <Grid x:Name="WhatsNewHeader" Grid.Row="1" Height="{DynamicResource TitleBarHeight}" Margin="0,0,6,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel x:Name="WhatsNewLogo" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="{DynamicResource TitleLogoMargin}"
+                                        RenderTransform="{DynamicResource TitleLogoTransform}" IsHitTestVisible="False">
+                                <icons:AppIcon Source="pack://application:,,,/Resources/ks-icon.ico" Width="27" Height="27"
+                                       VerticalAlignment="Center" Margin="0,0,7,0" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                <Grid VerticalAlignment="Center" Margin="0,-18,0,-22">
+                                    <Grid.RenderTransform><TranslateTransform Y="-5"/></Grid.RenderTransform>
+                                    <StackPanel Orientation="Horizontal" Margin="1,2,0,0" Opacity="{DynamicResource WordmarkShadowOpacity}">
+                                        <StackPanel.Effect><BlurEffect Radius="3"/></StackPanel.Effect>
+                                        <TextBlock FontFamily="{DynamicResource WordmarkFont}" FontSize="{DynamicResource TitleWordmarkSize}"><Run Text="Killer" Foreground="#D8000000"/><Run FontFamily="{DynamicResource WordmarkAccentFont}" Text="Scan" FontSize="{DynamicResource TitleWordmarkBoldSize}" Foreground="#D8000000"/></TextBlock>
+                                    </StackPanel>
+                                    <TextBlock FontFamily="{DynamicResource WordmarkFont}" FontSize="{DynamicResource TitleWordmarkSize}"
+                                               Margin="1,2,0,0" Opacity="{DynamicResource WordmarkAccentShadowOpacity}">
+                                        <TextBlock.Effect><BlurEffect Radius="3"/></TextBlock.Effect>
+                                        <Run Text="Killer" Foreground="Transparent"/><Run FontFamily="{DynamicResource WordmarkAccentFont}" Text="Scan" FontSize="{DynamicResource TitleWordmarkBoldSize}" Foreground="#D8000000"/>
+                                    </TextBlock>
+                                    <TextBlock theme:Bevel.Enabled="True" FontFamily="{DynamicResource WordmarkFont}" FontSize="{DynamicResource TitleWordmarkSize}"><Run Text="Killer" Foreground="{DynamicResource TextBrush}"/><Run FontFamily="{DynamicResource WordmarkAccentFont}" Text="Scan" FontSize="{DynamicResource TitleWordmarkBoldSize}" Foreground="{DynamicResource AccentLogo}"/></TextBlock>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel x:Name="WhatsNewActions" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox x:Name="WhatsNewShowCheck" VerticalAlignment="Center" Margin="0,0,12,0" Padding="8,0,0,0"
+                                          Style="{StaticResource ThemeCheck}" FontSize="11"
+                                          Click="WhatsNewShowCheck_Click">
+                                    <TextBlock Text="{DynamicResource Str_WhatsNew_ShowAfterUpdates}"/>
+                                </CheckBox>
+                                <Button x:Name="WhatsNewGotIt" Style="{StaticResource OutlineButton}" Padding="12,3" FontSize="12"
+                                        VerticalAlignment="Center" Click="WhatsNewClose_Click">
+                                    <TextBlock Text="{DynamicResource Str_WhatsNew_GotIt}"
+                                               FontFamily="{DynamicResource UiFont}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- The notes pane: 4px in from the card, lifted like the About info panel. Its top
+                             margin (About.Extras.cs) leaves the gap above the header's icon below it too. -->
+                        <Grid x:Name="WhatsNewNotes" Grid.Row="2" Margin="4,0,4,4">
+                            <Border Background="{DynamicResource AboutPanelBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" IsHitTestVisible="False">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="{DynamicResource FlyoutShadowOpacity}"/>
+                                </Border.Effect>
+                            </Border>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource AboutPanelBevelTopBrush}"
+                                    BorderThickness="{DynamicResource AboutPanelBevelTopThickness}"/>
+                            <Border IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource AboutPanelBevelBottomBrush}"
+                                    BorderThickness="{DynamicResource AboutPanelBevelBottomThickness}"/>
+                            <Border IsHitTestVisible="False" CornerRadius="{DynamicResource ControlCornerRadius}"
+                                    Opacity="{DynamicResource GrainOpacity}" Background="{DynamicResource GrainTileBrush}"/>
+                            <Border Background="Transparent"
+                                    BorderBrush="{DynamicResource AboutPanelEdgeBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                                <!-- Clipped to the pane's rounded inner edge (About.Extras.cs), so notes scrolling
+                                     past the top and bottom stay inside the corners. -->
+                                <Grid x:Name="WhatsNewNotesClip" SizeChanged="WhatsNewNotesClip_SizeChanged">
+                                    <ScrollViewer x:Name="WhatsNewScroller" Style="{StaticResource ShadowScrollViewer}"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"
+                                                  MaxHeight="520" Focusable="False">
+                                        <!-- "What's new in 1.9.8" is the first line of the notes and scrolls with them. -->
+                                        <StackPanel Margin="14,8,14,8">
+                                            <TextBlock x:Name="WhatsNewTitle" HorizontalAlignment="Center" TextAlignment="Center"
+                                                       FontFamily="{DynamicResource UiFont}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"
+                                                       TextWrapping="Wrap"/>
+                                            <StackPanel x:Name="WhatsNewList"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                            <Control Panel.ZIndex="20" Style="{StaticResource PaneBevelOverlay}"/>
+                            <Border IsHitTestVisible="False" VerticalAlignment="Top"
+                                    Height="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneTopBrush}"/>
+                            <Border IsHitTestVisible="False" HorizontalAlignment="Left"
+                                    Width="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneLeftBrush}"/>
+                            <Border IsHitTestVisible="False" HorizontalAlignment="Right"
+                                    Width="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneRightBrush}"/>
+                            <Border IsHitTestVisible="False" VerticalAlignment="Bottom"
+                                    Height="{DynamicResource ScanPaneBandSize}" Background="{DynamicResource ScanPaneBottomBrush}"/>
+                        </Grid>
                     </Grid>
                 </Border>
             </Grid>

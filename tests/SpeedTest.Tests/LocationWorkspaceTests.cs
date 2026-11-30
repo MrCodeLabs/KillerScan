@@ -101,6 +101,7 @@ internal static class LocationWorkspaceTests
             ResultsFollowLocation(a, b, scanner);
             SaveResultsIsDurable(Path.Combine(root, "move"));
             SaveResultsEdges(Path.Combine(root, "edges"));
+            NewLocationKeepsResults(Path.Combine(root, "newloc"));
             RetryRepeatsTheChange(Path.Combine(root, "retry", "history.json"));
             ImportedNullsReachHistorySafely(Path.Combine(root, "nulls"));
             GatewayFollowsTheScan(Path.Combine(root, "gateway"));
@@ -216,6 +217,13 @@ internal static class LocationWorkspaceTests
             Pick("Normal");
             Run(false);
             Pick("Deep");
+            // The loaded scan's deep pass belongs to its own target; a manual scan of another one stays shallow.
+            workspace.Targets = "192.168.1.20";
+            int deepBeforeOther = scanner.DeepCalls;
+            workspace.Scan();
+            PumpUntil(() => !workspace.IsScanning);
+            Require(scanner.DeepCalls == deepBeforeOther && location.History.Entries.Last().Deep == false,
+                "A loaded saved scan's deep pass does not carry over to a manual scan of a different target.");
             workspace.SetLocation(LocationData.Temporary());
             workspace.Scan();
             PumpUntil(() => !workspace.IsScanning);
@@ -224,6 +232,18 @@ internal static class LocationWorkspaceTests
             Console.WriteLine("PASS: 10 picker cases cover imported depth, repeat, normal, invalid, canceled, failed and changed Location.");
         }
         finally { NetworkPlatform.Current = platform; }
+    }
+
+    // The card heading's title: its first semibold 14px text, found through the logical tree.
+    private static string HeadingText(object root)
+    {
+        if (root is System.Windows.Controls.TextBlock text && text.FontSize == 14 && text.FontWeight == FontWeights.SemiBold) return text.Text;
+        if (root is System.Windows.Controls.HeaderedItemsControl headered && headered.Header is { } header)
+        { string found = HeadingText(header); if (found.Length > 0) return found; }
+        if (root is DependencyObject node)
+            foreach (object child in LogicalTreeHelper.GetChildren(node))
+            { string found = HeadingText(child); if (found.Length > 0) return found; }
+        return string.Empty;
     }
 
     private static HistoryStore Reread(string path)
@@ -591,8 +611,8 @@ internal static class LocationWorkspaceTests
             grid.SelectedIndex = 0;
             foreach (string action in new[] { "ip", "mac", "host" }) Require(Copy(action).Length == 0, "A copy of null text is empty: " + action);
             Require(Copy("details").Split('\t').Length == 6, "Copy details still has every column.");
-            grid.ContextMenu.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.ContextMenu.OpenedEvent, grid.ContextMenu));
-            Require(grid.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>().Any(item => (string)item.Tag == "ip" && !item.IsEnabled),
+            history.PrepareHistoryCard(grid.ContextMenu, grid);
+            Require(!CardMenuTestHelpers.Actions(grid.ContextMenu)["ip"].IsEnabled,
                 "The menu opens, with nothing to copy disabled.");
             string csv = (string)typeof(HistoryWorkspace).GetMethod("BuildCsv", Hidden)!.Invoke(history, null)!;
             Require(csv.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries).Length == 3, "CSV export has a header and both devices.");
@@ -609,6 +629,41 @@ internal static class LocationWorkspaceTests
             Require(!LocationTransfer.Import(catalog, damaged, out _, out string? why) && why != null && why.Length > 0, "A damaged file is refused with a reason.");
             Require(catalog.Items.Count == locations && Files().SequenceEqual(before), "A refused import changes nothing that was there.");
         }
+    }
+
+    // The sidebar's New Location (and Ctrl+Alt+S) right after a scan: the unsaved results go into
+    // the new Location instead of being cleared by the switch. A saved scan still switches empty,
+    // because it is in its own Location's history.
+    private static void NewLocationKeepsResults(string root)
+    {
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "devices.json"), "{}");
+        LocationService.Root = root;
+        LocationService.Load("Unassigned");
+        var unassigned = LocationService.Get(LocationService.Find(LocationCatalog.UnassignedId)!);
+        var scanner = new SiteScanner();
+        using var workspace = new ScanWorkspace("192.168.1.10", false, scanner);
+        workspace.ConfirmDiscard = _ => true;
+        workspace.AskNewLocation = () => ("Fresh site", LocationIcons.Default, string.Empty);
+        workspace.SetLocation(unassigned);
+        workspace.Scan();
+        PumpUntil(() => !workspace.IsScanning && unassigned.History.Entries.Count == 1);
+        Require(workspace.Session.Devices.Count == 1, "The scan found its device.");
+        workspace.NewLocation();
+        var fresh = LocationService.Items.Single(item => item.Name == "Fresh site");
+        Require(workspace.Location.Info?.Id == fresh.Id, "New Location moves the tab to the Location it made.");
+        Require(workspace.Session.Devices.Count == 1, "The unsaved scan's results stay on screen in the new Location.");
+        Require(Reread(Path.Combine(root, "locations", fresh.Id, "history.json")).Entries.Count == 1
+            && unassigned.History.Entries.Count == 0, "The run moved from Unassigned into the new Location.");
+
+        // From a saved Location the scan is already kept, so a new Location starts empty.
+        workspace.AskNewLocation = () => ("Second site", LocationIcons.Default, string.Empty);
+        workspace.NewLocation();
+        var second = LocationService.Items.Single(item => item.Name == "Second site");
+        Require(workspace.Location.Info?.Id == second.Id && workspace.Session.Devices.Count == 0,
+            "A new Location made from a saved scan opens empty; the scan stays in its own Location.");
+        workspace.AskNewLocation = null;
+        Console.WriteLine("PASS: New Location keeps an unsaved scan's results.");
     }
 
     // What a save has to get right beyond the writes themselves: results that are in no run yet, a
@@ -674,8 +729,19 @@ internal static class LocationWorkspaceTests
         scanner.StopAfterFinding = false;
         var locationMenu = (System.Windows.Controls.ContextMenu)typeof(ScanWorkspace)
             .GetMethod("BuildLocationMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(workspace, null)!;
-        Require(locationMenu.Items.OfType<System.Windows.Controls.MenuItem>().Any(item => Equals(item.Header, Application.Current.FindResource("Str_Loc_SaveResults"))),
+        Require(CardMenuTestHelpers.Tile(locationMenu, "SaveResults") != null,
             "Save results to Location is offered for results that are in no run yet.");
+
+        // A rename while the tab holds the Location shows in the card's heading, as it does on the button.
+        Require(LocationService.Create("Before rename", out var renamedInfo), "A Location is created.");
+        Require(workspace.SetLocation(LocationService.Get(renamedInfo!)), "The tab moves to it.");
+        Require(LocationService.Rename(renamedInfo!, "After rename"), "The Location is renamed.");
+        var renamedMenu = (System.Windows.Controls.ContextMenu)typeof(ScanWorkspace)
+            .GetMethod("BuildLocationMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(workspace, null)!;
+        string heading = HeadingText(renamedMenu.Items[0]);
+        Require(heading == "After rename" && workspace.LocationName == "After rename",
+            "The Location card's heading shows the new name, not \"" + heading + "\".");
+        Require(workspace.SetLocation(stoppedFirst), "The tab goes back.");
 
         // A finished Temporary run and stopped results on screen both move.
         var temporary = LocationData.Temporary();
@@ -988,15 +1054,13 @@ internal static class LocationWorkspaceTests
             workspace.SetLocation(site);
 
             // Scan settings offers Automatic and each connected adapter.
-            var settings = (System.Windows.Controls.Button)workspace.FindName("ScanOptionsButton");
-            settings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            var adapterMenu = settings.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>()
-                .Single(item => Equals(item.Header, Application.Current.FindResource("Str_Options_Adapter")));
-            var choices = adapterMenu.Items.OfType<System.Windows.Controls.MenuItem>().ToList();
+            var settings = ScanOptionsUiChecks.OpenSettings((System.Windows.Controls.Button)workspace.FindName("ScanMenuButton"));
+            var adapterTile = CardMenuTestHelpers.Tile(settings, "Adapter")!;
+            var choices = KillerScan.Controls.ScanCards.GetFlyoutRows(adapterTile)!.OfType<System.Windows.Controls.MenuItem>().ToList();
             Require(choices.Count == 2 && choices[0].IsChecked && Equals(choices[1].Header, "Ethernet"),
                 "Network adapter lists Automatic, checked, and the connected adapter.");
             choices[1].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
-            settings.ContextMenu.IsOpen = false;
+            settings.IsOpen = false;
             Require(workspace.AdapterChoice == "Ethernet" && scanner.Binding == ethernet, "Choosing an adapter binds the tab's scanner.");
 
             workspace.Scan();

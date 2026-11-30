@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Mégse</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Sötét</sys:String>
     <sys:String x:Key="Str_Theme_Light">Világos</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Sír</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Delírium</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Gyász</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Filmszemcse</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">EXE SHA-256</sys:String>
     <sys:String x:Key="Str_About_Db">GYÁRTÓI ADATBÁZIS</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Frissítés a legújabb nyilvántartásokból</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Bezárás az értesítési területre</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Ha be van kapcsolva, az ablak bezárása után az alkalmazás tovább fut az értesítési területen.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">A(z) {0} megnyitása</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Kilépés</sys:String>
     <sys:String x:Key="Str_About_DbHint">A Wireshark OUI listából.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">{0} bejegyzés</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">frissítve: {0}</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Visszaállítás</sys:String>
     <sys:String x:Key="Str_Sys_Move">Áthelyezés</sys:String>
     <sys:String x:Key="Str_Sys_Size">Méret</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Lapok a címsorban</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Minimalizálás</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Maximalizálás</sys:String>
     <sys:String x:Key="Str_Sys_Close">Bezárás</sys:String>
@@ -264,6 +270,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Tedd nagyobbá az alkalmazást</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Csökkentse az alkalmazást</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Állítsa vissza az alkalmazás méretét</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Az ablak áthelyezése</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Az ablak átméretezése a legközelebbi széltől vagy saroktól</sys:String>
     <sys:String x:Key="Str_Sc_Help">Billentyűparancsok megjelenítése vagy elrejtése</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Eszközök megjelenítése</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Terminál megjelenítése</sys:String>
@@ -272,6 +280,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Másolás</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Beillesztés</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Összes kijelölése</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Műveletek</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Böngésző</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Diagnosztika</sys:String>
+    <sys:String x:Key="Str_Card_Devices">{0} eszköz</sys:String>
+    <sys:String x:Key="Str_Card_Services">{0} szolgáltatás</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Végpont</sys:String>
+    <sys:String x:Key="Str_Card_Port">Port</sys:String>
+    <sys:String x:Key="Str_Card_Open">Megnyitás</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Szerkesztés</sys:String>
+    <sys:String x:Key="Str_Card_Export">Exportálás</sys:String>
+    <sys:String x:Key="Str_Card_Details">Részletek</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Átnevezés</sys:String>
+    <sys:String x:Key="Str_Card_Check">Ellenőrzés</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Nullázás</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Eltávolítás</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Összes másolása</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Törlés</sys:String>
     <sys:String x:Key="Str_Sc_About">Nyissa meg a névjegy ablakát</sys:String>
     <sys:String x:Key="Str_Sc_Hint">Az alkalmazás mérete is követi az egér görgőjét a szójel felett.</sys:String>
 
@@ -312,6 +337,8 @@
     <sys:String x:Key="Str_Db_SaveFailed">Az adatbázist nem sikerült menteni: {0}</sys:String>
     <sys:String x:Key="Str_Db_Failed">A frissítés sikertelen: {0}</sys:String>
     <sys:String x:Key="Str_About_UpdateAvailable">Elérhető frissítés: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">A letöltött frissítést nem sikerült ellenőrizni, ezért elvetettük. Semmi sem lett telepítve.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">A frissítést nem sikerült elindítani.&#10;{0}&#10;&#10;Megnyitja a kiadások oldalát, hogy saját maga letöltse?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Letöltés...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">Letölti és telepíti a következőt: {0} {1}?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">Az alkalmazás bezárul, és automatikusan újraindul.</sys:String>
@@ -336,6 +363,10 @@ A beállítások nem törlődnek.</sys:String>
     <sys:String x:Key="Str_Uninstall_NoAdmin">Az eltávolítás nem tudott rendszergazdai jogosultságot kérni:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">A KillerScan eltávolítva.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">A KillerScan még meg van nyitva. Zárja be a KillerScan összes ablakát, majd kattintson az „Újra” gombra.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Újra</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">A minden felhasználó számára telepített KillerScan meg van nyitva egy másik ablakban vagy munkamenetben, ezért nem lett eltávolítva. Zárja be, majd indítsa el újra a KillerScant.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">A minden felhasználó számára telepített KillerScant nem sikerült eltávolítani (hibakód: {0}).</sys:String>
     <sys:String x:Key="Str_Err_Export">Exportálási hiba: {0}</sys:String>
     <sys:String x:Key="Str_Err_Scan">Vizsgálati hiba: {0}</sys:String>
     <sys:String x:Key="Str_Filter_Csv">CSV-fájl</sys:String>
@@ -386,6 +417,7 @@ A beállítások nem törlődnek.</sys:String>
     <sys:String x:Key="Str_Dlg_NoPreview">Nincs elérhető előnézet</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Ez a fájl nem létezik.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Ez a mappa nem létezik.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Adjon meg érvényes fájlnevet vagy elérési utat.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">Lecseréli a következőt: {0}?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Csere</sys:String>
     <sys:String x:Key="Str_Btn_Select">Kiválasztás</sys:String>
@@ -615,9 +647,25 @@ A beállítások nem törlődnek.</sys:String>
     <sys:String x:Key="Str_Topology_Radial">Sugárirányú</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Fentről lefelé</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Balról jobbra</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Alulról felfelé</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Jobbról balra</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Gyűrű</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Rács</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Rendezés szerep szerint</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Rendezés típus szerint</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">Rendezés IP szerint</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Rendezés gyártó szerint</sys:String>
     <sys:String x:Key="Str_Topology_Default">Alapértelmezett</sys:String>
     <sys:String x:Key="Str_Topology_Links">Kapcsolatok megjelenítése</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Vonalstílus</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Egyenes</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Íves</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Topológia beállításainak visszaállítása</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Oszlop</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Oszlop elrejtése</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Szélesség visszaállítása</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Oszlopok visszaállítása</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Oszlopok</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Cím és port másolása</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Szolgáltatásnév másolása</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Port másolása</sys:String>
@@ -638,6 +686,8 @@ A beállítások nem törlődnek.</sys:String>
     <sys:String x:Key="Str_History_Delete">Vizsgálatok törlése</sys:String>
     <sys:String x:Key="Str_History_Rename">Vizsgálat átnevezése...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Görgetés felfelé</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Előző hónap</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Következő hónap</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Görgetés lefelé</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Görgetés balra</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Görgetés jobbra</sys:String>
@@ -650,6 +700,7 @@ A beállítások nem törlődnek.</sys:String>
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Vizsgálati beállítások</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Vizsgálati lehetőségek</sys:String>
     <sys:String x:Key="Str_Options_Detail">Erre a lapra érvényesek, és a profilokkal együtt menthetők. Kevesebb ellenőrzés kevesebb eredményt adhat. A HTTP, TLS és SSH portvizsgálatot igényel; az SNMP és NetBIOS nem.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Alapértékek visszaállítása (minden engedélyezve)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Szomszédgyorsítótár olvasása</sys:String>
@@ -672,6 +723,63 @@ A beállítások nem törlődnek.</sys:String>
     <sys:String x:Key="Str_Sidebar_Left">Bal</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">Jobb</sys:String>
     <sys:String x:Key="Str_Sidebar">OLDALSÁV</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Törlés</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Vizsgálat törlése</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Gyorsítótár</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">TCP-portok</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Ismeretlen portok</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Keresés</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Portok</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Nevek</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Mély</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Mind be</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Minden ellenőrzés bekapcsolása, az ismeretlen portokkal együtt</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Felderítés</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Csak felderítés: eszközök keresése lekérdezésük nélkül</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">{0} mentett vizsgálat</sys:String>
+    <sys:String x:Key="Str_Card_New">Új</sys:String>
+    <sys:String x:Key="Str_Card_Import">Importálás</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Sorrend</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Oldalsáv</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Oldal</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Munkaterület lapjai</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Hely</sys:String>
+    <sys:String x:Key="Str_Layout_Top">Fent</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">Lent</sys:String>
+    <sys:String x:Key="Str_History_Show">Mutat</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Ez a Helyszín</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Összes Helyszín</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Új mappa (Ctrl+Shift+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Új mappa</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Adjon nevet a mappának.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">A mappa neve nem tartalmazhatja a következő karakterek egyikét sem: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Ezt a nevet a Windows fenntartja. Válasszon másikat.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">A mappa neve nem végződhet ponttal vagy szóközzel.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Ez a név túl hosszú. Legfeljebb 255 karaktert használjon.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Itt már van ilyen nevű mappa vagy fájl.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">A mappát nem sikerült létrehozni:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Gyorsműveletek</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Kártya testreszabása</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Kész</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Alapértelmezés visszaállítása</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Visszaállítás</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Rejtett</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Húzzon ide egy csempét az elrejtéséhez</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Mindig látható</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, {1}. hely a {2} közül</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">A {0} újdonságai</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Értem</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Biztonság</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Javítva</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Módosítva</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Új</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Eltávolítva</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Elavult</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Változások mutatása frissítés után</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Alkalmazásbeállítások</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Indítás</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Működés</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">Gyártói adatbázis</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Felismerési adatok</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Megbízhatóság</sys:String>
     <sys:String x:Key="Str_Evidence_None">Nem érhető el</sys:String>

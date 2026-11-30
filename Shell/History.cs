@@ -13,9 +13,31 @@ namespace KillerScan.Shell
 
         private void HistorySettingsMenu_Opening(object sender, ContextMenuEventArgs e)
         {
-            HistoryAllLocationsItem.IsChecked = _historyAllLocations;
-            HistoryAllLocationsItem.IsEnabled = LocationService.Loaded && !DemoData.Enabled && LocationService.Items.Count > 0;
+            PrepareHistorySettingsCard();
             FlyoutPlacement.Attach(HistoryButton.ContextMenu, HistoryButton);
+        }
+
+        /// <summary>The history card: its title over This Location and All Locations, the one in use checked, and Settings.</summary>
+        internal void PrepareHistorySettingsCard()
+        {
+            bool canShowAll = LocationService.Loaded && !DemoData.Enabled && LocationService.Items.Count > 0;
+            var card = ScanCards.Prepare(HistoryButton.ContextMenu);
+            // The History rail button's own icon, as on the History view's card.
+            card.Items.Add(ScanCards.Header(card, Loc("Str_History_Title"), Loc("Str_History_Show"),
+                icon: KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush")));
+            card.Items.Add(ScanCards.Grid(card,
+                new[]
+                {
+                    new KillerFamily.Controls.CardTile("", Loc("Str_History_ThisLocation"), null, () => SetHistoryAllLocations(false))
+                        { Id = "ThisLocation", Checked = !_historyAllLocations },
+                    new KillerFamily.Controls.CardTile("", Loc("Str_History_AllLocations"), null, () => SetHistoryAllLocations(true), false, canShowAll)
+                        { Id = "AllLocations", Shown = Loc("Str_History_AllShort"), Checked = _historyAllLocations },
+                },
+                new[]
+                {
+                    new KillerFamily.Controls.CardTile("", Loc("Str_History_Settings"), "Ctrl+Alt+R", () => HistorySettings_Click(this, new RoutedEventArgs()))
+                        { Id = "Settings" },
+                }));
         }
 
         private bool HandleHistorySettingsShortcut(Key key, ModifierKeys modifiers)
@@ -107,19 +129,20 @@ namespace KillerScan.Shell
         // Any run can be deleted from the list: right-click Delete, or the Delete key.
         private void InitHistoryDelete()
         {
-            var delete = new MenuItem { InputGestureText = "Delete", Icon = MenuGlyph.Create(0xE74D) };
-            delete.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Loc_DeleteButton");
-            delete.Click += (_, _) => DeleteSelectedHistoryEntry();
-            var rename = new MenuItem { InputGestureText = "F2", Icon = MenuGlyph.Create(0xE8AC) };
-            rename.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_History_Rename");
-            rename.Click += (_, _) => RenameSelectedHistoryEntry();
-            HistoryList.ContextMenu = new ContextMenu { Items = { rename, delete } };
+            // The saved-scan card: the run's name over its date and target, and its two verbs.
+            // Rebuilt as it opens, so the header and the captions follow the selection and the
+            // current language.
+            HistoryList.ContextMenu = ScanCards.Menu();
             HistoryList.PreviewMouseRightButtonDown += (_, e) =>
             {
                 if (ItemsControl.ContainerFromElement(HistoryList, e.OriginalSource as DependencyObject) is ListBoxItem row)
                     row.IsSelected = true;
             };
-            HistoryList.ContextMenuOpening += (_, e) => { if (HistoryList.SelectedItem is not ScanHistoryEntry) e.Handled = true; };
+            HistoryList.ContextMenuOpening += (_, e) =>
+            {
+                if (HistoryList.SelectedItem is not ScanHistoryEntry entry) { e.Handled = true; return; }
+                PrepareHistoryRunCard(entry);
+            };
             HistoryList.PreviewKeyDown += (_, e) =>
             {
                 if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None) return;
@@ -128,6 +151,34 @@ namespace KillerScan.Shell
                 else return;
                 e.Handled = true;
             };
+        }
+
+        /// <summary>The saved-scan card: the run's name over its date and target, Delete in the header, then
+        /// Rename and the run's CSV and HTML exports as tiles. The exports write what the History pane shows for
+        /// that run, the same files its own card and Ctrl+E write.</summary>
+        internal void PrepareHistoryRunCard(ScanHistoryEntry entry)
+        {
+            var card = ScanCards.Prepare(HistoryList.ContextMenu);
+            string when = entry.ScannedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+            card.Items.Add(ScanCards.Header(card, entry.DisplayName, entry.DisplayName == entry.Target ? when : when + "  ·  " + entry.Target,
+                Loc("Str_History_DeleteScan"), "Delete", DeleteSelectedHistoryEntry));
+            bool devices = entry.Devices.Count > 0;
+            card.Items.Add(ScanCards.Grid(card, new[]
+            {
+                new KillerFamily.Controls.CardTile("\uE8AC", Loc("Str_History_Rename"), "F2", RenameSelectedHistoryEntry) { Id = "Rename", Shown = Loc("Str_Card_Rename") },
+                new KillerFamily.Controls.CardTile("", Loc("Str_Export_Csv"), "Ctrl+E", () => ExportHistoryRun(entry, html: false), false, devices) { Id = "Csv" },
+                new KillerFamily.Controls.CardTile("", Loc("Str_Export_Html"), "Ctrl+Shift+E", () => ExportHistoryRun(entry, html: true), false, devices) { Id = "Html" },
+            }));
+        }
+
+        // The card can open before the deferred selection change has shown the run, so the pane is pointed
+        // at it first; the export then writes that run and not the one shown before the right-click.
+        private void ExportHistoryRun(ScanHistoryEntry entry, bool html)
+        {
+            if (!ReferenceEquals(HistoryList.SelectedItem, entry)) return;
+            ShowHistoryEntry();
+            if (html) _historyWorkspace!.ExportHtml();
+            else _historyWorkspace!.ExportCsv();
         }
 
         // A scan is named so one Location can keep several networks apart; an empty name
@@ -181,9 +232,10 @@ namespace KillerScan.Shell
             return [.. entries.OrderByDescending(entry => entry.ScannedAt)];
         }
 
-        private void HistorySettingsMenu_LocationsClick(object sender, RoutedEventArgs e)
+        private void SetHistoryAllLocations(bool all)
         {
-            _historyAllLocations = sender is MenuItem { IsChecked: true };
+            if (all == _historyAllLocations) return;
+            _historyAllLocations = all;
             App.SetSetting("HistoryAllLocations", _historyAllLocations ? "1" : "0");
             RefreshHistoryList();
             if (_workspaceView == "history") ShowHistoryEntry();
@@ -242,11 +294,11 @@ namespace KillerScan.Shell
                     SurveySource = history => ReferenceEquals(history, ShellLocation.History) ? ShellLocation.Survey : null
                 };
                 _historyWorkspace.UseTableHeaderStyle(((DataGrid)_scanWorkspace!.FindName("ResultsGrid")).ColumnHeaderStyle);
-                RegisterViewToolbar("history", _historyWorkspace.DetachToolbar());
                 _workspaceSummary.Children.Add(_historyWorkspace.DetachSummary());
                 _workspaceSummary.LayoutTransform = new ScaleTransform(_appScale, _appScale);
                 _historyWorkspace.CurrentScanRequested += () => ShowScanView("devices");
                 _historyWorkspace.SidebarRequested += () => HistoryButton_Click(this, new RoutedEventArgs());
+                _historyWorkspace.ScanRequested += () => { ShowScanView("devices"); _scanWorkspace?.Scan(); };
             }
             _historyWorkspace.ShowEntry(HistoryList.SelectedItem as ScanHistoryEntry);
             ShowWorkspaceContent(_historyWorkspace, "history");

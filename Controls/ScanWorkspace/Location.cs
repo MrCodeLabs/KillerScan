@@ -263,7 +263,16 @@ namespace KillerScan.Controls
 
         private ContextMenu BuildLocationMenu()
         {
-            var menu = new ContextMenu { PlacementTarget = LocationButton, Placement = PlacementMode.Bottom, VerticalOffset = 4 };
+            // The Location card: where this tab is over the Locations to switch to, its saved
+            // scans, and the Location verbs as tiles.
+            var menu = ScanCards.Menu();
+            ScanCards.DropFrom(menu, LocationButton);
+            var savedHere = SavedScansHere();
+            // Read through the catalog, as LocationName does: the tab's Info is the copy taken when it was chosen.
+            var current = _location.Info is { } held ? LocationService.Find(held.Id) ?? held : null;
+            menu.Items.Add(ScanCards.Header(menu, current?.ToString() ?? Loc("Str_Loc_Title"),
+                savedHere.Count > 0 ? string.Format(Loc("Str_Loc_SavedCount"), savedHere.Count) : null,
+                icon: KillerFamily.Controls.CardBuilder.HeaderGlyph(LocationIcons.Glyph(current?.Icon), "PrimaryBrush")));
             // Unassigned is not a place, so it is never listed or switched to; scans run there
             // still keep their results in Scan history.
             foreach (var info in LocationService.Items.Where(item => item.Id != LocationCatalog.UnassignedId)
@@ -301,47 +310,53 @@ namespace KillerScan.Controls
                 }
             }
 
+            // The verbs, as tiles: a tile with a list opens it beside itself.
+            var scanTiles = new List<KillerFamily.Controls.CardTile>();
             if (!DemoMode && LocationService.Editable)
             {
-                menu.Items.Add(new Separator());
-                menu.Items.Add(BuildSaveScanItem());
+                var save = BuildSaveScanItem();
+                scanTiles.Add(save.Items.Count > 0
+                    ? ScanCards.Flyout("", Loc("Str_Loc_SaveScan"), null, ScanCards.RowsOf(save), !IsScanning) with { Id = "SaveScan", Mirror = true }
+                    : new KillerFamily.Controls.CardTile("", Loc("Str_Loc_SaveScan"), null,
+                        () => save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)), false, !IsScanning) { Id = "SaveScan" });
                 if (scans.Count > 0 && !_location.IsShared)
                 {
-                    menu.Items.Add(ScanSubmenu("Str_History_Rename", 0xE8AC, scans, RenameSavedScan));
-                    menu.Items.Add(ScanSubmenu("Str_Loc_DeleteScan", 0xE74D, scans, DeleteSavedScan));
+                    scanTiles.Add(ScanCards.Flyout("", Loc("Str_History_Rename"), null,
+                        ScanCards.RowsOf(ScanSubmenu("Str_History_Rename", 0xE8AC, scans, RenameSavedScan)), !IsScanning) with { Id = "RenameScan", Mirror = true });
+                    scanTiles.Add(ScanCards.Flyout("", Loc("Str_Loc_DeleteScan"), null,
+                        ScanCards.RowsOf(ScanSubmenu("Str_Loc_DeleteScan", 0xE74D, scans, DeleteSavedScan)), !IsScanning) with { Id = "DeleteScan", Mirror = true });
                 }
             }
 
             if (_location.IsTemporary && (_location.History.Entries.Count > 0 || _active.Devices.Count > 0)
                 && LocationService.Items.Count > 0 && !DemoMode)
             {
-                menu.Items.Add(new Separator());
-                var saveTo = new MenuItem { IsEnabled = !IsScanning };
-                saveTo.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Loc_SaveResults");
+                var places = new List<object>();
                 foreach (var info in LocationService.Items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
                 {
                     var captured = info;
                     var item = new MenuItem { Header = info.ToString() };
                     item.Click += (_, _) => SaveResultsTo(LocationService.Get(captured));
-                    saveTo.Items.Add(item);
+                    places.Add(item);
                 }
-                menu.Items.Add(saveTo);
+                scanTiles.Add(ScanCards.Flyout("", Loc("Str_Loc_SaveResults"), null, places, !IsScanning) with { Id = "SaveResults", Mirror = true });
             }
 
+            var placeTiles = new List<KillerFamily.Controls.CardTile>();
             if (LocationService.Editable || DemoMode)
             {
                 bool editable = LocationService.Editable && !DemoMode;
                 bool own = editable && _location.Info != null && !_location.IsShared;
-                menu.Items.Add(new Separator());
-                // Icons and shortcuts like every other family menu; only the actions that have a
-                // shortcut show one (Shell/Shortcuts.cs).
-                menu.Items.Add(MenuText("Str_Loc_New", CreateLocation, editable && !IsScanning, 0xE710, "Ctrl+Alt+S"));
-                menu.Items.Add(MenuText("Str_Loc_Edit", RenameLocation, own, 0xE70F, "F2"));
-                menu.Items.Add(new Separator());
-                menu.Items.Add(MenuText("Str_Loc_Export", ExportLocation, own, 0xEDE1));
-                menu.Items.Add(MenuText("Str_Loc_Import", ImportLocation, editable && !IsScanning, 0xE8B5));
-                menu.Items.Add(MenuText("Str_Loc_Manage", () => ManageLocationsRequested?.Invoke(this, EventArgs.Empty), true, 0xE707, "Ctrl+Shift+P"));
+                // Shortcuts like every other family menu; only the actions that have a shortcut
+                // show one (Shell/Shortcuts.cs).
+                placeTiles.Add(new("", Loc("Str_Loc_New"), "Ctrl+Alt+S", CreateLocation, false, editable && !IsScanning) { Id = "New", Shown = Loc("Str_Card_New") });
+                placeTiles.Add(new("", Loc("Str_Loc_Edit"), "F2", RenameLocation, false, own) { Id = "Edit", Shown = Loc("Str_Card_Edit") });
+                placeTiles.Add(new("", Loc("Str_Loc_Export"), null, ExportLocation, false, own) { Id = "Export", Shown = Loc("Str_Card_Export") });
+                placeTiles.Add(new("", Loc("Str_Loc_Import"), null, ImportLocation, false, editable && !IsScanning) { Id = "Import", Shown = Loc("Str_Card_Import") });
+                placeTiles.Add(new("", Loc("Str_Loc_Manage"), "Ctrl+Shift+P", () => ManageLocationsRequested?.Invoke(this, EventArgs.Empty)) { Id = "Manage" });
             }
+            if (scanTiles.Count > 0 || placeTiles.Count > 0)
+                menu.Items.Add(ScanCards.Grid(menu, scanTiles, placeTiles));
             return menu;
         }
 
@@ -361,6 +376,7 @@ namespace KillerScan.Controls
             if (IsScanning) return;
             LoadProfile(profile);
             _runDeepAfterScan = profile.DeepScanAfter;
+            _deepAfterTarget = profile.Target;
             AdapterChoice = profile.Adapter ?? string.Empty;
             _loadedScan = profile;
         }
@@ -681,12 +697,16 @@ namespace KillerScan.Controls
         internal bool OpenLocation(LocationInfo info) => SetLocation(LocationService.Get(info));
 
         /// <summary>New Location from the sidebar or Ctrl+Alt+S, with the same gates as the menu
-        /// item: not while scanning (it could not be entered), in demo mode or read-only.</summary>
+        /// item: not while scanning (it could not be entered), in demo mode or read-only. An
+        /// unsaved scan on screen goes into the new Location with it, as Save's own New Location
+        /// does: a new Location made right after a scan is where that scan was meant to live,
+        /// and switching there empty threw the results away.</summary>
         internal void NewLocation()
         {
             if (IsScanning) { StatusText.Text = Loc("Str_Loc_Busy"); return; }
             if (DemoMode || !LocationService.Editable) return;
-            CreateLocation();
+            if (IsUnsaved && _active.Devices.Count > 0) CreateLocationAndSave();
+            else CreateLocation();
         }
 
         /// <summary>The largest .ksloc file Import reads. Tests lower it.</summary>
@@ -959,21 +979,35 @@ namespace KillerScan.Controls
 
         private void CreateLocation() => CreateLocation(switchTo: true);
 
+        /// <summary>Answers the New Location dialog (name, icon, notes), or null for Cancel. Tests set it.</summary>
+        internal Func<(string Name, string Icon, string Notes)?>? AskNewLocation { get; set; }
+
         /// <summary>Asks for a new Location's name, icon and notes and creates it; returns it.
         /// switchTo moves the tab there (clearing the table), which Save's own path must not do.</summary>
         private LocationInfo? CreateLocation(bool switchTo)
         {
-            // No subtitle: the current Location is not what a new one is named after.
-            var dialog = new InputDialog(Loc("Str_Loc_NewTitle"), string.Empty, Loc("Str_Rename_Label"), string.Empty,
-                Loc("Str_Rename_Save"), Loc("Str_Btn_Cancel")) { Owner = Window.GetWindow(this) };
-            dialog.UseIcons(LocationIcons.All, LocationIcons.Default);
-            dialog.UseNotes(Loc("Str_Loc_NotesLabel"), string.Empty);
-            dialog.ShowDialog();
-            if (!dialog.Confirmed || string.IsNullOrWhiteSpace(dialog.Value)) return null;
-            if (LocationService.Create(dialog.Value.Trim(), out var created) && created != null)
+            string name, icon, notes;
+            if (AskNewLocation != null)
             {
-                LocationService.SetIcon(created, dialog.SelectedIcon);
-                if (dialog.Notes.Trim().Length > 0) LocationService.SetNotes(created, dialog.Notes);
+                if (AskNewLocation() is not { } answer) return null;
+                (name, icon, notes) = answer;
+            }
+            else
+            {
+                // No subtitle: the current Location is not what a new one is named after.
+                var dialog = new InputDialog(Loc("Str_Loc_NewTitle"), string.Empty, Loc("Str_Rename_Label"), string.Empty,
+                    Loc("Str_Rename_Save"), Loc("Str_Btn_Cancel")) { Owner = Window.GetWindow(this) };
+                dialog.UseIcons(LocationIcons.All, LocationIcons.Default);
+                dialog.UseNotes(Loc("Str_Loc_NotesLabel"), string.Empty);
+                dialog.ShowDialog();
+                if (!dialog.Confirmed) return null;
+                (name, icon, notes) = (dialog.Value, dialog.SelectedIcon, dialog.Notes);
+            }
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            if (LocationService.Create(name.Trim(), out var created) && created != null)
+            {
+                LocationService.SetIcon(created, icon);
+                if (notes.Trim().Length > 0) LocationService.SetNotes(created, notes);
                 if (switchTo) SetLocation(LocationService.Get(created));
                 return created;
             }

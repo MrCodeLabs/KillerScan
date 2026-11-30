@@ -84,9 +84,9 @@ function Invoke-KsText {
 }
 
 function Invoke-KsJson {
-    param([string[]]$Arguments)
+    param([string[]]$Arguments, [int[]]$Answer = @(0))
 
-    $text = Invoke-KsText $Arguments
+    $text = Invoke-KsText $Arguments -Answer $Answer
     if ([string]::IsNullOrWhiteSpace($text)) { return @() }
 
     try { $parsed = $text | ConvertFrom-Json } catch { throw $text }
@@ -94,8 +94,24 @@ function Invoke-KsJson {
     return @($parsed)
 }
 
+# Device text comes from the network: names, page titles, banners, certificate subjects, the
+# evidence built from them. Control characters in it (ESC, CSI, OSC, C1, line breaks) would act
+# on the console instead of printing, so each becomes U+FFFD before anything shows it. Tabs stay.
+function Remove-KsControl {
+    param($Value)
+    if ($Value -is [string]) { return [regex]::Replace($Value, '[\x00-\x08\x0A-\x1F\x7F-\x9F]', [string][char]0xFFFD) }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($property in $Value.PSObject.Properties) { $property.Value = Remove-KsControl $property.Value }
+        return $Value
+    }
+    if ($Value -is [System.Collections.IList]) { return , @(foreach ($item in $Value) { Remove-KsControl $item }) }
+    return $Value
+}
+
 function ConvertTo-KsDevice {
     param($Device)
+
+    $Device = Remove-KsControl $Device
 
     # Flattened and renamed for the console: short property names, ports as an int
     # array you can test with -contains, and the fingerprint fields kept but out of
@@ -233,11 +249,12 @@ function vendor {
     )
 
     process {
-        # /vendor accepts no options at all, so it is called bare and its single line
-        # of output is the answer. "Unknown" comes back as $null rather than a word
-        # you would have to test for.
-        $name = Invoke-KsText @('/vendor', $Mac) -Answer 0, 3
-        if ($name -eq 'Unknown') { $null } else { $name }
+        # Asked for as JSON so the answer never depends on the wording of the text output.
+        # Exit 3 is an unknown maker, which comes back as $null rather than a word you
+        # would have to test for.
+        $text = Invoke-KsText @('/vendor', $Mac, '/json') -Answer 0, 3
+        $found = $text | ConvertFrom-Json
+        if ($found.known) { Remove-KsControl $found.vendor } else { $null }
     }
 }
 
@@ -253,23 +270,20 @@ function netinfo {
     [CmdletBinding()]
     param()
 
-    # /network takes no options, so its labelled lines are parsed into an object here
-    # rather than asked for as JSON. A field the app could not read comes back as $null
-    # instead of the dash it prints.
-    $map = @{}
-    foreach ($line in (Invoke-KsText @('/network')) -split "`r?`n") {
-        if ($line -match '^(INTERFACE|LOCAL IP|SUBNET|GATEWAY|DNS)\s+(.+)$') {
-            $value = $Matches[2].Trim()
-            $map[$Matches[1]] = if ($value -eq '-') { $null } else { $value }
-        }
-    }
+    # A field the app could not read comes back as $null rather than an empty string.
+    $net = @(Invoke-KsJson @('/network', '/json'))[0]
+    function Get-KsValue($Value) { if ([string]::IsNullOrEmpty($Value)) { $null } else { Remove-KsControl $Value } }
 
     [pscustomobject]@{
-        Interface = $map['INTERFACE']
-        Address   = $map['LOCAL IP']
-        Subnet    = $map['SUBNET']
-        Gateway   = $map['GATEWAY']
-        Dns       = $map['DNS']
+        Interface = Get-KsValue $net.interface
+        Adapter   = Get-KsValue $net.adapter
+        Address   = Get-KsValue $net.localIp
+        Subnet    = Get-KsValue $net.subnet
+        Gateway   = Get-KsValue $net.gateway
+        Dns       = Get-KsValue $net.dns
+        Wireless  = [bool]$net.wireless
+        # Bits per second, as Windows reports it. $null when Windows reported none.
+        LinkSpeed = if ($net.linkSpeed -gt 0) { [long]$net.linkSpeed } else { $null }
     }
 }
 
@@ -296,4 +310,203 @@ function locations {
     }
 }
 
-Export-ModuleMember -Function scan, probe, vendor, netinfo, locations
+<#
+.SYNOPSIS
+    Saved scans from History, newest first. Reads the history files and changes nothing.
+.DESCRIPTION
+    With no -Run, lists the saved runs. With -Run, returns that run's devices, or with
+    -Compare, what changed since the run before it. -Run takes the Number or the
+    ScannedAt a listing gave; ScannedAt stays the same when newer scans are saved.
+.EXAMPLE
+    scanhistory
+.EXAMPLE
+    scanhistory -Run 1 | Where-Object Ports -contains 3389
+.EXAMPLE
+    scanhistory -Location 'Acme Dental' -Run 1 -Compare
+#>
+function scanhistory {
+    [CmdletBinding()]
+    param(
+        # A number from the listing (1 is the newest) or a run's ScannedAt.
+        [Parameter(Position = 0)]
+        [object]$Run,
+
+        # Keep to one saved Location, by name or ID.
+        [string]$Location,
+
+        # What changed since the run before this one: Added, Removed and Changed devices.
+        [switch]$Compare
+    )
+
+    if ($Compare -and -not $Run) { throw '-Compare needs -Run.' }
+    # The app matches a ScannedAt by the moment it names, so a date goes back in its round-trip
+    # form. PowerShell 7 reads the listing's dates as DateTime, and its own text form would not parse.
+    if ($Run -is [DateTimeOffset] -or $Run -is [DateTime]) {
+        $Run = ([DateTimeOffset]$Run).ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    $arguments = @('/history')
+    if ($Run)      { $arguments += [string]$Run }
+    if ($Location) { $arguments += @('/location', $Location) }
+    if ($Compare)  { $arguments += '/compare' }
+    $arguments += '/json'
+
+    if (-not $Run) {
+        foreach ($item in (Invoke-KsJson $arguments)) {
+            $item = Remove-KsControl $item
+            [pscustomobject]@{
+                Number     = $item.number
+                # A DateTimeOffset on both editions: Windows PowerShell leaves the JSON text a
+                # string, PowerShell 7 turns it into a local DateTime.
+                ScannedAt  = if ($item.scannedAt -is [DateTime]) { [DateTimeOffset]$item.scannedAt }
+                             else { [DateTimeOffset]::Parse($item.scannedAt, [System.Globalization.CultureInfo]::InvariantCulture) }
+                Location   = $item.location
+                Target     = $item.target
+                Name       = $item.name
+                Devices    = $item.devices
+                Completion = $item.completion
+                Adapter    = $item.adapter
+            }
+        }
+        return
+    }
+
+    $found = @(Invoke-KsJson $arguments)[0]
+    if (-not $Compare) {
+        foreach ($device in @($found.devices)) { if ($null -ne $device) { ConvertTo-KsDevice $device } }
+        return
+    }
+    [pscustomobject]@{
+        Baseline = if ($null -eq $found.baseline) { $null }
+                   elseif ($found.baseline.scannedAt -is [DateTime]) { [DateTimeOffset]$found.baseline.scannedAt }
+                   else { [DateTimeOffset]::Parse($found.baseline.scannedAt, [System.Globalization.CultureInfo]::InvariantCulture) }
+        Added    = @(foreach ($device in @($found.added)) { if ($null -ne $device) { ConvertTo-KsDevice $device } })
+        Removed  = @(foreach ($device in @($found.removed)) { if ($null -ne $device) { ConvertTo-KsDevice $device } })
+        Changed  = @(foreach ($device in @($found.changed)) { if ($null -ne $device) { ConvertTo-KsDevice $device } })
+    }
+}
+
+<#
+.SYNOPSIS
+    Ping one host with KillerScan and return the replies and loss as one object.
+.DESCRIPTION
+    Named pinghost so the Windows ping command keeps its name. A host that never
+    answers is a result with Received 0, not an error.
+.EXAMPLE
+    pinghost 192.168.8.1 -Count 10
+#>
+function pinghost {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Target,
+
+        # 1 to 20 checks. KillerScan sends 4 when this is left out.
+        [ValidateRange(1, 20)]
+        [int]$Count
+    )
+
+    $arguments = @('/ping', $Target)
+    if ($Count) { $arguments += @('/count', $Count) }
+    $arguments += '/json'
+    Invoke-KsJson $arguments -Answer 0, 3 | ForEach-Object { Remove-KsControl $_ }
+}
+
+<#
+.SYNOPSIS
+    Trace the network path to one host and return its hops.
+.EXAMPLE
+    (trace 1.1.1.1).hops | Format-Table
+#>
+function trace {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Target,
+
+        # 1 to 64 hops. KillerScan stops at 30 when this is left out.
+        [ValidateRange(1, 64)]
+        [int]$MaxHops
+    )
+
+    $arguments = @('/trace', $Target)
+    if ($MaxHops) { $arguments += @('/max-hops', $MaxHops) }
+    $arguments += '/json'
+    Invoke-KsJson $arguments -Answer 0, 3 | ForEach-Object { Remove-KsControl $_ }
+}
+
+<#
+.SYNOPSIS
+    Check one host's reverse DNS, ping, route and TCP ports.
+.EXAMPLE
+    diagnose 192.168.8.20 -Ports 22, 80, 443
+#>
+function diagnose {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, Mandatory = $true)]
+        [string]$Target,
+
+        # The TCP ports to try. KillerScan tries 22, 80, 443, 445 and 3389 when this is left out.
+        [ValidateRange(1, 65535)]
+        [int[]]$Ports
+    )
+
+    $arguments = @('/diagnose', $Target)
+    if ($Ports) { $arguments += @('/ports', ($Ports -join ',')) }
+    $arguments += '/json'
+    Invoke-KsJson $arguments -Answer 0, 3 | ForEach-Object { Remove-KsControl $_ }
+}
+
+<#
+.SYNOPSIS
+    Sample availability and latency for up to 16 hosts over several rounds.
+.EXAMPLE
+    watch 192.168.8.1, 192.168.8.20 -Count 6 -Interval 2
+.EXAMPLE
+    (watch 192.168.8.1 -Count 60 -MaxSeconds 30).samples | Group-Object Success
+#>
+function watch {
+    [CmdletBinding()]
+    param(
+        # One to 16 IPv4 addresses.
+        [Parameter(Position = 0, Mandatory = $true, ValueFromRemainingArguments = $true)]
+        [string[]]$Target,
+
+        # 1 to 60 rounds. KillerScan runs 4 when this is left out.
+        [ValidateRange(1, 60)]
+        [int]$Count,
+
+        # 1 to 60 seconds between rounds. KillerScan waits 1 when this is left out.
+        [ValidateRange(1, 60)]
+        [int]$Interval,
+
+        # Stop after 1 to 600 seconds and keep the samples so far.
+        [ValidateRange(1, 600)]
+        [int]$MaxSeconds
+    )
+
+    $arguments = @('/watch') + @($Target)
+    if ($Count)      { $arguments += @('/count', $Count) }
+    if ($Interval)   { $arguments += @('/interval', $Interval) }
+    if ($MaxSeconds) { $arguments += @('/max-seconds', $MaxSeconds) }
+    $arguments += '/json'
+    Invoke-KsJson $arguments -Answer 0, 3 | ForEach-Object { Remove-KsControl $_ }
+}
+
+<#
+.SYNOPSIS
+    Run the KillerSpeed test and return download, upload and latency.
+.DESCRIPTION
+    Contacts speed.killerscan.net and moves real test data, so it uses your connection
+    for the length of the test.
+.EXAMPLE
+    speedtest | Select-Object downloadMbps, uploadMbps
+#>
+function speedtest {
+    [CmdletBinding()]
+    param()
+
+    Invoke-KsJson @('/speedtest', '/json') | ForEach-Object { Remove-KsControl $_ }
+}
+
+Export-ModuleMember -Function scan, probe, vendor, netinfo, locations, scanhistory, pinghost, trace, diagnose, watch, speedtest

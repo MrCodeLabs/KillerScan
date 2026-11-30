@@ -78,10 +78,30 @@ namespace KillerScan.Shell
             if (NewScan().OpenLocation(row.Info)) RefreshLocationsList();
         }
 
-        private void LocationOpen_Click(object sender, RoutedEventArgs e) { if (LocationFor(sender) is { } row) OpenLocation(row); }
-        private void LocationRename_Click(object sender, RoutedEventArgs e) { if (LocationFor(sender) is { } row) _scanWorkspace?.RenameLocation(row.Info); }
-        private void LocationExport_Click(object sender, RoutedEventArgs e) { if (LocationFor(sender) is { } row) _scanWorkspace?.ExportLocation(row.Info); }
-        private void LocationDelete_Click(object sender, RoutedEventArgs e) { if (LocationFor(sender) is { } row) _scanWorkspace?.DeleteLocation(row.Info); }
+        /// <summary>
+        /// The Location card, built as it opens for the row it belongs to: the name and detail over Open,
+        /// Edit and Export, with Delete in the header. A tile closes the card before it acts, so the
+        /// dialog Edit, Export or Delete opens never sits under it.
+        /// </summary>
+        private void LocationRow_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            if (sender is not FrameworkElement { ContextMenu: { } menu, DataContext: LocationRow row }) return;
+            PrepareLocationRowCard(menu, row);
+        }
+
+        internal void PrepareLocationRowCard(ContextMenu menu, LocationRow row)
+        {
+            var card = ScanCards.Prepare(menu);
+            card.Items.Add(ScanCards.Header(card, row.Name, row.Detail,
+                Loc("Str_Loc_Delete"), "Delete", () => _scanWorkspace?.DeleteLocation(row.Info),
+                icon: KillerFamily.Controls.CardBuilder.HeaderGlyph(row.Glyph, "PrimaryBrush")));
+            card.Items.Add(ScanCards.Grid(card, new[]
+            {
+                new KillerFamily.Controls.CardTile("", Loc("Str_Loc_Open"), "Enter", () => OpenLocation(row)) { Id = "Open", Shown = Loc("Str_Card_Open") },
+                new KillerFamily.Controls.CardTile("", Loc("Str_Loc_Edit"), "F2", () => _scanWorkspace?.RenameLocation(row.Info)) { Id = "Edit", Shown = Loc("Str_Card_Edit") },
+                new KillerFamily.Controls.CardTile("", Loc("Str_Loc_Export"), null, () => _scanWorkspace?.ExportLocation(row.Info)) { Id = "Export", Shown = Loc("Str_Card_Export") },
+            }));
+        }
         private void NewLocation_Click(object sender, RoutedEventArgs e) => _scanWorkspace?.NewLocation();
         private void ImportLocation_Click(object sender, RoutedEventArgs e) => _scanWorkspace?.ImportLocationFromSidebar();
     }

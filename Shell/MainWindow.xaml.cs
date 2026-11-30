@@ -13,18 +13,19 @@ namespace KillerScan.Shell
     public partial class MainWindow : Window
     {
         private static bool DemoMode => DemoData.Enabled;
-        private readonly StackPanel _portableBadge = null!;
+        private readonly TextBlock _portableBadge = null!;
         private readonly ImageBrush _grainBrush = null!;
         private readonly string? _startupScanTarget;
         private readonly bool _startScanOnLoad;
         private bool _closeFaded;
+        private readonly KillerFamily.Shell.CloseToTray? _tray;
 
         public MainWindow(string? startupScanTarget = null, bool startScanOnLoad = false)
         {
             _startupScanTarget = startupScanTarget;
             _startScanOnLoad = startScanOnLoad;
             InitializeComponent();
-            new KillerFamily.Accessibility.OverlayFocus(this).Track(ShortcutsOverlay, AboutOverlay);
+            new KillerFamily.Accessibility.OverlayFocus(this).Track(ShortcutsOverlay, AboutOverlay, WhatsNewOverlay);
             InitRailOrder();
             InitHistoryDelete();
             var titleFrames = System.Windows.Media.Imaging.BitmapDecoder.Create(
@@ -32,10 +33,23 @@ namespace KillerScan.Shell
                 System.Windows.Media.Imaging.BitmapCreateOptions.None,
                 System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames;
             TitleIcon.Source = titleFrames[0];
+            // Close to system tray (App Settings, off by default): a close hides the window and
+            // leaves an icon in the notification area, so scans and Keep Alive keep running.
+            // The setting is read on every close, so the box takes effect at once.
+            if (Application.Current != null)
+                _tray = KillerFamily.Shell.CloseToTray.Attach(this, "KillerScan", Loc,
+                    () => App.GetSetting(KillerFamily.Shell.CloseToTray.SettingName) == "1",
+                    brand: () => KillerFamily.Shell.CloseToTray.Brand(new AppIcon { Source = TitleIcon.Source }, "Killer", "Scan"));
             // Family standard: rail flyouts hug the results pane's lower-left corner. That is
             // inside the window, above the footer, and just to the right of the icon rail.
             FlyoutPlacement.UsePane(DevicesPane, RootGrid);
-            _portableBadge = (StackPanel)FindName("PortableBadge")!;
+            _portableBadge = (TextBlock)FindName("PortableBadge")!;
+            // In code, not XAML: the markup compiler drops kfc:FooterLink.Click without an error.
+            // The kit's About.cs takes mouse button arguments; FooterLink's Click also comes from Enter and Space.
+            KillerFamily.Controls.FooterLink.AddClickHandler(VersionLabel, (sender, e) =>
+                VersionLabel_Click(sender, new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                    System.Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent }));
+            KillerFamily.Controls.FooterLink.AddClickHandler(_portableBadge, Install_Click);
             _grainBrush    = (ImageBrush)FindName("GrainBrush")!;
 
             OuiLookup.Load();
@@ -64,6 +78,10 @@ namespace KillerScan.Shell
 
             ApplyGrainTexture();                                    // WindowChrome.cs
             SourceInitialized += MainWindow_SourceInitialized;      // WindowChrome.cs
+            // The tab tuck follows the monitor's scaling, known once the window is on screen and again
+            // when it moves to another monitor (WorkspaceTabs.ApplyTabTuck, KillerUI TabTuck).
+            Loaded += (_, _) => ApplyTabTuck();
+            DpiChanged += (_, _) => ApplyTabTuck();
 
             Loaded += (_, _) =>
             {
@@ -82,6 +100,10 @@ namespace KillerScan.Shell
                 if (_startScanOnLoad && !DemoMode)
                     Dispatcher.BeginInvoke(new Action(() => ActiveScan?.Scan()),
                         System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                // Once after an update, the new version's changelog (Shell/WhatsNew.cs). Queued at
+                // the recovery offers' priority, after them, so it never lands ahead of one.
+                Dispatcher.BeginInvoke(new Action(ShowWhatsNewAfterUpdate),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 // After the first paint, so an update offer never lands before the window (About.cs).
                 Dispatcher.BeginInvoke(new Action(_about.CheckOnStartup),
                     System.Windows.Threading.DispatcherPriority.Background);
@@ -211,6 +233,8 @@ namespace KillerScan.Shell
 
         protected override void OnClosing(CancelEventArgs e)
         {
+            // Ahead of the fade, so a hide to the tray brings the window back exactly as it was.
+            if (_tray?.HideInstead(e) == true) return;
             if (Anim.FadeOutAndClose(this, ref _closeFaded))
             {
                 e.Cancel = true;

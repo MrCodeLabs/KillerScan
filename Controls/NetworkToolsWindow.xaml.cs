@@ -214,6 +214,22 @@ namespace KillerScan.Controls
             sender is FrameworkElement element && element.DataContext is WatchCard card
                 ? _targets.FirstOrDefault(t => t.Card == card) : null;
 
+        /// <summary>A button on a target's card: close the card, then run the verb on the target
+        /// the button belongs to (it inherits the card's WatchCard).</summary>
+        private void WatchCard_ButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase { CommandParameter: string action } button) return;
+            e.Handled = true;
+            KillerFamily.Controls.CardBuilder.Close(button);
+            switch (action)
+            {
+                case "Copy": CardCopy_Click(button, e); break;
+                case "Check": CardDiagnose_Click(button, e); break;
+                case "Reset": CardReset_Click(button, e); break;
+                case "Remove": CardRemove_Click(button, e); break;
+            }
+        }
+
         private void CardCopy_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not WatchCard card) return;
@@ -227,6 +243,7 @@ namespace KillerScan.Controls
             var target = TargetFor(sender);
             if (target == null) return;
             target.Sample = new ConnectionSample(target.Address.ToString());
+            CancelCardRun(target.Card);
             target.Card.Reset(L("Str_Watch_Waiting"));
         }
 
@@ -286,10 +303,16 @@ namespace KillerScan.Controls
         /// <summary>True while a check asks the shell for a target's ports (RunChecksAsync).</summary>
         private bool _portsOnly;
 
+        /// <summary>Tests only: replaces the traceroute, the slowest check, so a run can be caught in flight.</summary>
+        internal static Func<IPAddress, Action<ConnectionChecks.Hop>, CancellationToken, Task>? TraceOverride { get; set; }
+
         private void CardDiagnose_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not WatchCard card) return;
-            RunChecks(card, _checks?.Token ?? CancellationToken.None);
+            // After Stop the last sweep's token is canceled; a fresh one lets Check again run. The old source
+            // is left for RunAllChecks to dispose, because a sweep may still hold its token.
+            if (_checks == null || _checks.IsCancellationRequested) _checks = new CancellationTokenSource();
+            RunChecks(card, _checks.Token);
         }
 
         /// <summary>
@@ -312,7 +335,25 @@ namespace KillerScan.Controls
             catch (OperationCanceledException) { }
         }
 
-        private async Task RunChecksAsync(WatchCard card, CancellationToken token)
+        // Each card's checks in flight. A new run on a card (Check again, a new sweep) or a Reset
+        // cancels the one before, so two runs never write rows to the same card.
+        private readonly Dictionary<WatchCard, CancellationTokenSource> _cardRuns = new();
+
+        private void CancelCardRun(WatchCard card)
+        {
+            if (_cardRuns.TryGetValue(card, out var running)) running.Cancel();
+        }
+
+        private async Task RunChecksAsync(WatchCard card, CancellationToken sweep)
+        {
+            CancelCardRun(card);
+            using var run = CancellationTokenSource.CreateLinkedTokenSource(sweep);
+            _cardRuns[card] = run;
+            try { await RunCardChecksAsync(card, run.Token); }
+            finally { if (_cardRuns.TryGetValue(card, out var current) && current == run) _cardRuns.Remove(card); }
+        }
+
+        private async Task RunCardChecksAsync(WatchCard card, CancellationToken token)
         {
             if (!IPAddress.TryParse(card.Address, out var address)) return;
             // Ask the shell for this target's scan record before probing, so the checks cover
@@ -326,9 +367,9 @@ namespace KillerScan.Controls
                 try { DiagnoseRequested?.Invoke(card.Address); }
                 finally { _portsOnly = false; }
             }
-            card.Checks.Clear();
             var slots = _checkSlots;
             if (slots != null) await slots.WaitAsync(token);
+            card.Checks.Clear();
             try { await InspectAsync(card, address, token); }
             catch (OperationCanceledException) { }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -361,7 +402,7 @@ namespace KillerScan.Controls
             if (DemoData.Enabled)
             {
                 FillDemoChecks(address, routeRow, reverseRow, forwardRow, icmpRow, ports, portRows);
-                card.Checks.Add(new CheckRow { Check = L("Str_Diag_Time"), Result = DateTime.Now.ToString("h:mm:ss tt") });
+                card.Checks.Add(CheckedAtRow());
                 return;
             }
 
@@ -411,21 +452,37 @@ namespace KillerScan.Controls
             {
                 // TraceAsync reports from a pool thread, so hop rows go back through the
                 // dispatcher before they touch the bound collection.
-                await ConnectionChecks.TraceAsync(address, 30, hop => Dispatcher.Invoke(() =>
+                Action<ConnectionChecks.Hop> report = hop => Dispatcher.Invoke(() =>
+                {
+                    // A hop that arrives after this run was replaced or reset belongs to nobody.
+                    if (token.IsCancellationRequested) return;
                     card.Checks.Add(new CheckRow
                     {
                         Check = string.Format(L("Str_Trace_Hop"), hop.Ttl),
                         Result = hop.Address == null ? L("Str_Trace_Timeout")
                             : hop.Address + (hop.Latency.HasValue ? "  " + hop.Latency + " ms" : string.Empty)
-                    })), token);
+                    });
+                });
+                if (TraceOverride is { } fake) await fake(address, report, token);
+                else await ConnectionChecks.TraceAsync(address, 30, report, token);
             }
 
             await Task.WhenAll(DnsAsync(), IcmpAsync(), PortsAsync(), TraceAsync());
             token.ThrowIfCancellationRequested();
-            card.Checks.Add(new CheckRow
-            { Check = L("Str_Diag_Time"), Result = DateTime.Now.ToString("h:mm:ss tt") });
+            card.Checks.Add(CheckedAtRow());
         }
 
+        /// <summary>The "Checked at" row: 24-hour like the event log on screen, invariant in the exports.</summary>
+        private CheckRow CheckedAtRow()
+        {
+            var now = DateTime.Now;
+            return new CheckRow
+            {
+                Check = L("Str_Diag_Time"),
+                Result = now.ToString("HH:mm:ss"),
+                ExportOverride = now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
+            };
+        }
         /// <summary>Repaints the cards after a theme swap. Past log lines keep the colors they were written with.</summary>
         private void OnThemeChanged()
         {
@@ -444,7 +501,8 @@ namespace KillerScan.Controls
             string reply = L("Str_Watch_Reply"), noReply = L("Str_Watch_NoReply"), waiting = L("Str_Watch_Waiting");
             foreach (var card in _cards) card.Relabel(reply, noReply, waiting);
             if (Status.Text.Length > 0 && _run == null) Status.Text = L("Str_Watch_Stopped");
-            if (_targets.Count > 0) RunAllChecks();
+            // Only an active run re-words its rows; a stopped run keeps what it showed and reruns nothing.
+            if (_targets.Count > 0 && _run != null) RunAllChecks();
         }
 
         /// <summary>
@@ -518,11 +576,11 @@ namespace KillerScan.Controls
             foreach (var card in _cards)
             {
                 csv.AppendLine(string.Join(",", Cell(card.Address), Cell(card.State),
-                    Cell(card.Latest + " / " + card.Average), Cell(card.Loss), Cell(card.Sent)));
+                    Cell(card.Latest + " / " + card.ExportAverage), Cell(card.ExportLoss), Cell(card.Sent)));
                 foreach (var check in card.Checks)
-                    csv.AppendLine(string.Join(",", Cell(card.Address), Cell(check.Check), Cell(check.Result), "", ""));
+                    csv.AppendLine(string.Join(",", Cell(card.Address), Cell(check.Check), Cell(check.ExportResult), "", ""));
                 foreach (var entry in card.Events)
-                    csv.AppendLine(string.Join(",", Cell(card.Address), Cell(entry.Time), Cell(entry.State), "", ""));
+                    csv.AppendLine(string.Join(",", Cell(card.Address), Cell(entry.ExportTime), Cell(entry.State), "", ""));
             }
             return csv.ToString();
         }
@@ -545,15 +603,15 @@ namespace KillerScan.Controls
 
             foreach (var card in _cards)
             {
-                html.Append("<h2>").Append(Esc(card.Address)).Append(" &mdash; ").Append(Esc(card.State)).Append("</h2>\n<table>\n");
+                html.Append("<h2>").Append(Esc(card.Address)).Append(" - ").Append(Esc(card.State)).Append("</h2>\n<table>\n");
                 html.Append("<tr><td>").Append(Esc(L("Str_Watch_Latency"))).Append("</td><td>")
-                    .Append(Esc(card.Latest + " / " + card.Average)).Append("</td></tr>\n");
-                html.Append("<tr><td>").Append(Esc(L("Str_Watch_Loss"))).Append("</td><td>").Append(Esc(card.Loss)).Append("</td></tr>\n");
+                    .Append(Esc(card.Latest + " / " + card.ExportAverage)).Append("</td></tr>\n");
+                html.Append("<tr><td>").Append(Esc(L("Str_Watch_Loss"))).Append("</td><td>").Append(Esc(card.ExportLoss)).Append("</td></tr>\n");
                 html.Append("<tr><td>").Append(Esc(L("Str_Watch_Sent"))).Append("</td><td>").Append(Esc(card.Sent)).Append("</td></tr>\n");
                 foreach (var check in card.Checks)
-                    html.Append("<tr><td>").Append(Esc(check.Check)).Append("</td><td>").Append(Esc(check.Result)).Append("</td></tr>\n");
+                    html.Append("<tr><td>").Append(Esc(check.Check)).Append("</td><td>").Append(Esc(check.ExportResult)).Append("</td></tr>\n");
                 foreach (var entry in card.Events)
-                    html.Append("<tr><td>").Append(Esc(entry.Time)).Append("</td><td>").Append(Esc(entry.State)).Append("</td></tr>\n");
+                    html.Append("<tr><td>").Append(Esc(entry.ExportTime)).Append("</td><td>").Append(Esc(entry.State)).Append("</td></tr>\n");
                 html.Append("</table>\n");
             }
             return html.Append("</body>\n</html>\n").ToString();
@@ -577,11 +635,11 @@ namespace KillerScan.Controls
             {
                 text.AppendLine();
                 text.AppendLine(string.Join("\t", card.Address, card.State,
-                    L("Str_Watch_Latency") + " " + card.Latest + " / " + card.Average,
-                    L("Str_Watch_Loss") + " " + card.Loss,
+                    L("Str_Watch_Latency") + " " + card.Latest + " / " + card.ExportAverage,
+                    L("Str_Watch_Loss") + " " + card.ExportLoss,
                     L("Str_Watch_Sent") + " " + card.Sent));
-                foreach (var check in card.Checks) text.AppendLine("\t" + check.Check + "\t" + check.Result);
-                foreach (var entry in card.Events) text.AppendLine("\t" + entry.Time + "\t" + entry.State);
+                foreach (var check in card.Checks) text.AppendLine("\t" + check.Check + "\t" + check.ExportResult);
+                foreach (var entry in card.Events) text.AppendLine("\t" + entry.ExportTime + "\t" + entry.State);
             }
             return text.ToString();
         }

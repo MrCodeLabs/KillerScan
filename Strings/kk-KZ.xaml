@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Болдырмау</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Қараңғы</sys:String>
     <sys:String x:Key="Str_Theme_Light">Ашық</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Кесене</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Сандырақ</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Аза</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Пленка түйіршігі</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">EXE SHA-256</sys:String>
     <sys:String x:Key="Str_About_Db">ӨНДІРУШІЛЕР ДЕРЕКҚОРЫ</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Соңғы тізілімдерден жаңарту</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Жүйелік науаға жабу</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Қосулы болса, терезені жапқанда қолданба хабарландыру аймағында жұмысын жалғастырады.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">{0} ашу</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Шығу</sys:String>
     <sys:String x:Key="Str_About_DbHint">Wireshark OUI тізімінен.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">{0} жазба</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">{0} жаңартылды</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Қалпына келтіру</sys:String>
     <sys:String x:Key="Str_Sys_Move">Жылжыту</sys:String>
     <sys:String x:Key="Str_Sys_Size">Өлшем</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Қойындылар тақырып жолында</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Жиыру</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Жаю</sys:String>
     <sys:String x:Key="Str_Sys_Close">Жабу</sys:String>
@@ -264,6 +270,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Қолданбаны үлкейту</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Қолданбаны кішірейту</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Қолданба өлшемін қалпына келтіру</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Терезені жылжыту</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Терезе өлшемін ең жақын жиектен не бұрыштан өзгерту</sys:String>
     <sys:String x:Key="Str_Sc_Help">Перне тіркесімдерін көрсету немесе жасыру</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Құрылғыларды көрсету</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Терминалды көрсету</sys:String>
@@ -272,6 +280,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Көшіру</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Қою</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Барлығын таңдау</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Әрекеттер</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Браузер</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Диагностика</sys:String>
+    <sys:String x:Key="Str_Card_Devices">{0} құрылғы</sys:String>
+    <sys:String x:Key="Str_Card_Services">{0} қызмет</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Соңғы нүкте</sys:String>
+    <sys:String x:Key="Str_Card_Port">Порт</sys:String>
+    <sys:String x:Key="Str_Card_Open">Ашу</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Өңдеу</sys:String>
+    <sys:String x:Key="Str_Card_Export">Экспорт</sys:String>
+    <sys:String x:Key="Str_Card_Details">Мәліметтер</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Атын өзгерту</sys:String>
+    <sys:String x:Key="Str_Card_Check">Тексеру</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Нөлдеу</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Алып тастау</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Бәрін көшіру</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Тазалау</sys:String>
     <sys:String x:Key="Str_Sc_About">Қолданба туралы терезесін ашу</sys:String>
     <sys:String x:Key="Str_Sc_Hint">Қолданба өлшемі логотиптің үстінде тінтуір дөңгелегімен де өзгереді.</sys:String>
 
@@ -299,6 +324,8 @@
 
     <!-- Self-update. {0} is the release tag; in the heading {0} is the app name and {1} the tag. -->
     <sys:String x:Key="Str_About_UpdateAvailable">Жаңарту бар: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">Жүктелген жаңартуды тексеру мүмкін болмады, сондықтан ол жойылды. Ештеңе орнатылған жоқ.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">Жаңартуды іске қосу мүмкін болмады.&#10;{0}&#10;&#10;Өзіңіз жүктеп алу үшін шығарылымдар бетін ашу керек пе?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Жүктелуде...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">{0} {1} жүктеп орнату керек пе?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">Қолданба автоматты түрде жабылып, қайта ашылады.</sys:String>
@@ -326,6 +353,10 @@
     <sys:String x:Key="Str_Uninstall_NoAdmin">Жою әкімші құқығын сұрай алмады:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">KillerScan жойылды.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">KillerScan әлі ашық. KillerScan терезелерінің барлығын жауып, содан кейін Қайталау түймесін басыңыз.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Қайталау</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">KillerScan бағдарламасының барлық пайдаланушыларға арналған көшірмесі басқа терезеде немесе сеанста ашық, сондықтан жойылмады. Оны жауып, KillerScan бағдарламасын қайта іске қосыңыз.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">KillerScan бағдарламасының барлық пайдаланушыларға арналған көшірмесін жою мүмкін болмады (қате {0}).</sys:String>
 
     <!-- Errors and file dialogs. The text before the | in a save filter is what Windows shows
          in its type dropdown; the *.ext pattern after it is not interface text. -->
@@ -412,6 +443,7 @@
     <sys:String x:Key="Str_Dlg_NoPreview">Алдын ала қарау қолжетімсіз</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Мұндай файл жоқ.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Мұндай қалта жоқ.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Жарамды файл атауын немесе жолын енгізіңіз.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">{0} ауыстырылсын ба?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Ауыстыру</sys:String>
     <sys:String x:Key="Str_Btn_Select">Таңдау</sys:String>
@@ -641,9 +673,25 @@
     <sys:String x:Key="Str_Topology_Radial">Радиалды</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Жоғарыдан төмен</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Солдан оңға</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Төменнен жоғары</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Оңнан солға</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Сақина</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Тор</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Рөлі бойынша реттеу</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Түрі бойынша реттеу</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">IP бойынша реттеу</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Өндіруші бойынша реттеу</sys:String>
     <sys:String x:Key="Str_Topology_Default">Әдепкі</sys:String>
     <sys:String x:Key="Str_Topology_Links">Байланыстарды көрсету</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Сызық мәнері</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Түзу</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Иілген</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Топология параметрлерін қалпына келтіру</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Баған</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Бағанды жасыру</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Енін қалпына келтіру</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Бағандарды қалпына келтіру</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Бағандар</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Мекенжай мен портты көшіру</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Қызмет атауын көшіру</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Портты көшіру</sys:String>
@@ -664,6 +712,8 @@
     <sys:String x:Key="Str_History_Delete">Сканерлеулерді жою</sys:String>
     <sys:String x:Key="Str_History_Rename">Сканерлеу атын өзгерту...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Жоғары айналдыру</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Алдыңғы ай</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Келесі ай</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Төмен айналдыру</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Солға айналдыру</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Оңға айналдыру</sys:String>
@@ -676,6 +726,7 @@
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Сканерлеу параметрлері</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Сканерлеу опциялары</sys:String>
     <sys:String x:Key="Str_Options_Detail">Осы қойындыға қолданылады және профильдерде сақталады. Тексерулер азайса, нәтижелер де азаюы мүмкін. HTTP, TLS және SSH үшін порттарды сканерлеу қажет; SNMP және NetBIOS үшін қажет емес.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Әдепкі мәндерді қалпына келтіру (бәрі қосулы)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Көршілер кэшін оқу</sys:String>
@@ -698,6 +749,63 @@
     <sys:String x:Key="Str_Sidebar_Left">Сол</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">Оң</sys:String>
     <sys:String x:Key="Str_Sidebar">БҮЙІРЛІК ПАНЕЛЬ</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Жою</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Сканерлеуді жою</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Кэш</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">TCP порттары</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Белгісіз порттар</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Іздеу</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Порттар</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Атаулар</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Терең</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Барлығы қосулы</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Барлық тексерулерді, оның ішінде белгісіз порттарды қосу</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Анықтау</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Тек анықтау: құрылғыларды сұрамай табу</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">Сақталған сканерлеулер: {0}</sys:String>
+    <sys:String x:Key="Str_Card_New">Жаңа</sys:String>
+    <sys:String x:Key="Str_Card_Import">Импорттау</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Рет</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Бүйірлік панель</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Жақ</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Жұмыс аймағының қойындылары</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Орын</sys:String>
+    <sys:String x:Key="Str_Layout_Top">Жоғарыда</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">Төменде</sys:String>
+    <sys:String x:Key="Str_History_Show">Көрсету</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Осы Локация</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Барлық Локация</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Жаңа қалта (Ctrl+Shift+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Жаңа қалта</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Қалтаның атауын енгізіңіз.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">Қалта атауында мына таңбалардың ешқайсысы болмауы керек: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Бұл атауды Windows сақтап қойған. Басқасын таңдаңыз.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">Қалта атауы нүктемен немесе бос орынмен аяқталмауы керек.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Бұл атау тым ұзын. Ең көбі 255 таңба пайдаланыңыз.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Мұнда мұндай атаумен қалта немесе файл бұрыннан бар.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">Қалтаны жасау мүмкін болмады:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Жылдам әрекеттер</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Бұл картаны баптау</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Дайын</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Әдепкіге қайтару</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Қалпына келтіру</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Жасырын</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Жасыру үшін тақтаны осында сүйреңіз</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Әрқашан көрсетіледі</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, {2} ішінен {1}-орын</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">{0} нұсқасындағы жаңалықтар</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Түсінікті</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Қауіпсіздік</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Түзетілді</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Өзгертілді</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Қосылды</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Алынып тасталды</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Ескірген</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Жаңартудан кейін өзгерістер тізімін көрсету</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Қолданба параметрлері</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Іске қосу</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Әрекет</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">Өндірушілер дерекқоры</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Тану негіздері</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Сенімділік</sys:String>
     <sys:String x:Key="Str_Evidence_None">Қолжетімсіз</sys:String>

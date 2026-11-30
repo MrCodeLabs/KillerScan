@@ -1,9 +1,11 @@
 using System;
+using System.ComponentModel;
+using KillerScan.Controls;
 using KillerScan.Services;
 
 namespace KillerScan.Features.About
 {
-    /// <summary>The About card's vendor-database rows (KillerScan's own, beside the shared core).</summary>
+    /// <summary>The vendor-database rows in App Settings (KillerScan's own, beside the shared core).</summary>
     internal interface IAboutVendorDb
     {
         /// <summary>Vendor-database size and origin, and the line under the refresh link that
@@ -22,10 +24,13 @@ namespace KillerScan.Features.About
     internal sealed partial class AboutController
     {
         private IAboutVendorDb? VendorDb => _host as IAboutVendorDb;
+        private bool _dbUpdating;
 
-        partial void OnShow()
+        /// <summary>Fills the vendor-database rows as App Settings opens. While a refresh is still
+        /// running, its own progress line stays put instead of being reset to the hint.</summary>
+        internal void ShowVendorDb()
         {
-            if (VendorDb is not { } db) return;
+            if (VendorDb is not { } db || _dbUpdating) return;
             RefreshDbInfo();
             db.DbStatus = _host.Loc("Str_About_DbHint");
         }
@@ -45,6 +50,27 @@ namespace KillerScan.Features.About
         {
             if (value is "(none)" or "(unavailable)") value = _host.Loc("Str_Diag_Unavailable");
         }
+
+        partial void UpdateNotVerified(Exception failure)
+        {
+            // The download arrived but was refused, so the releases page is no remedy: say so.
+            new ConfirmDialog(AppInfo.DisplayName, _host.Loc("Str_About_UpdateNotVerified"), _host.Loc("Str_Sys_Close"), notice: true)
+                { Owner = _host.Window }.ShowDialog();
+        }
+
+        partial void UpdateHandoffFailed(Exception failure)
+        {
+            if (!OffersManualDownload(failure)) return;
+            var dialog = new ConfirmDialog(AppInfo.DisplayName, string.Format(_host.Loc("Str_About_UpdateHandoffFailed"), failure.Message),
+                _host.Loc("Str_Btn_Open"), _host.Loc("Str_Btn_Cancel")) { Owner = _host.Window };
+            dialog.ShowDialog();
+            if (dialog.Confirmed) WebLink.Open(UpdateService.ReleasesUrl);
+        }
+
+        /// <summary>Whether a failed hand-off tells the user and offers the releases page. Declining the UAC
+        /// prompt (Win32 1223) is the user's own answer, so it stays quiet.</summary>
+        internal static bool OffersManualDownload(Exception failure)
+            => !(failure is Win32Exception { NativeErrorCode: 1223 });
 
         // Captures stay clean under --demo.
         partial void SkipStartupCheck(ref bool skip) => skip |= DemoData.Enabled;
@@ -66,7 +92,8 @@ namespace KillerScan.Features.About
         /// status is reported inline under the link.</summary>
         internal async void UpdateVendorDb()
         {
-            if (VendorDb is not { } db) return;
+            if (VendorDb is not { } db || _dbUpdating) return;
+            _dbUpdating = true;
             db.DbUpdateEnabled = false;
             db.DbStatus = _host.Loc("Str_Db_Checking");
             // The updater reports progress and its outcome as RESOURCE KEYS plus arguments, not as
@@ -84,6 +111,7 @@ namespace KillerScan.Features.About
                 db.DbStatus = string.Format(_host.Loc("Str_Db_Failed"), ex.Message);
             }
             RefreshDbInfo();
+            _dbUpdating = false;
             db.DbUpdateEnabled = true;
         }
 

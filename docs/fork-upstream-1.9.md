@@ -1,5 +1,18 @@
 # Fork synchronization with upstream 1.9.0
 
+## Update to upstream 1.9.9 (30 November 2026)
+
+This sync brings in upstream commit `3fdb6c8` and retains the fork's Home Assistant
+advisor and per-Location inventory. The HA toolbar and device column remain
+available, and advice opens from the new device, service and history cards.
+Saved inventory files still use survey schema 1. On the new Korean and Swedish
+locales, the fork-only HA and inventory text currently uses English fallback.
+
+The app data root now uses the upstream AppDataFolder service and still honors
+`KILLERSCAN_DATA_ROOT` for development and portable copies. The hosted workflow
+runs storage and offscreen HA tests. Suites marked as real app checks use a
+separate Windows desktop with the demo startup option.
+
 Prepared **2 November 2026** from upstream
 [`bb1a384`](https://github.com/SteveTheKiller/KillerScan/commit/bb1a38412a3a0cfc5edabff226a1abc9a1d8ac89)
 and fork `418e1ee`. The merge retains both histories. Shared scanning, Locations,

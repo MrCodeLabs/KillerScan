@@ -18,6 +18,114 @@ namespace KillerScan.Engine
         public NetworkScanner(IScanDiscovery discovery) => _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         private static readonly SemaphoreSlim NativeMacSlots = new(8);
 
+        // A dead address holds its SendARP call for about 3.7 seconds. Measured on SN02 on a /24 with
+        // four live hosts: 64 at a time added 16 seconds to a 6-second quick scan, 256 added 4.
+        private static readonly SemaphoreSlim ArpSweepSlots = new(256);
+
+        /// <summary>The most silent on-link addresses the ARP sweep asks one by one: 1,024 (a /22)
+        /// is four waves of 256, about 15 seconds. A larger range relies on ping, TCP liveness and
+        /// the neighbor cache.</summary>
+        internal static int ArpSweepLimit = 1024;
+
+        /// <summary>The sweep starts this many ARP requests at a time, then waits
+        /// <see cref="ArpStartInterval"/> before the next batch. The pool above stays wide so dead
+        /// addresses can hold their calls, but no instant carries a burst the customer's switches
+        /// would drop as a broadcast storm: 254 addresses start over about a second, and the
+        /// quick-failure retry waits a batch interval too.</summary>
+        internal static int ArpStartBatch = 64;
+        internal static TimeSpan ArpStartInterval = TimeSpan.FromMilliseconds(250);
+
+        /// <summary>A SendARP that fails faster than this never waited out Windows' retransmits
+        /// (a dead address takes about 4 seconds), so the sweep asks that address once more.</summary>
+        internal static TimeSpan ArpQuickFailure = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>Tests only: this PC's adapter MACs and IPv4 addresses, in place of the real adapters.</summary>
+        internal static Func<(HashSet<string> Macs, HashSet<string> Addresses)>? LocalIdentityOverride { get; set; }
+
+        // This PC's own adapter MACs and addresses, read once per run on first use (off the UI
+        // thread). SendARP for the subnet broadcast succeeds with this PC's own MAC, so an
+        // answer carrying one of our MACs is only believed for one of our own addresses.
+        private static Lazy<(HashSet<string> Macs, HashSet<string> Addresses)> _localIdentity = new(ReadLocalIdentity);
+
+        private static (HashSet<string> Macs, HashSet<string> Addresses) ReadLocalIdentity()
+        {
+            if (LocalIdentityOverride is { } fake) return fake();
+            var macs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var addresses = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    byte[] bytes = adapter.GetPhysicalAddress().GetAddressBytes();
+                    if (bytes.Length == 6) macs.Add(string.Join(":", bytes.Select(b => b.ToString("X2"))));
+                    try
+                    {
+                        foreach (var unicast in adapter.GetIPProperties().UnicastAddresses)
+                            if (unicast.Address.AddressFamily == AddressFamily.InterNetwork) addresses.Add(unicast.Address.ToString());
+                    }
+                    catch (NetworkInformationException) { }
+                }
+            }
+            catch (NetworkInformationException) { }
+            return (macs, addresses);
+        }
+
+        private static bool IsOwnMacElsewhere(IPAddress address, string mac)
+        {
+            var local = _localIdentity.Value;
+            return local.Macs.Contains(mac) && !local.Addresses.Contains(address.ToString());
+        }
+
+        /// <summary>Echo deadlines for the initial liveness passes. Recovery uses a separate,
+        /// longer deadline. A timeout does not establish why a target did not answer.</summary>
+        internal const int FirstPingTimeoutMs = 1500, SecondPingTimeoutMs = 1200;
+
+        /// <summary>The most silent addresses the second liveness pass asks again.</summary>
+        internal static int SecondPassLimit = 1024;
+
+        /// <summary>The extra rounds after the sweep: how many pings each keeps in flight, how
+        /// long each waits, and how many rounds at most. Every unresolved target gets a first
+        /// recovery round; later rounds continue when new hosts are found.</summary>
+        internal const int ConvergeWidth = 16;
+        internal const int ConvergePingTimeoutMs = 2000;
+        internal const int MaxConvergeRounds = 3;
+
+        /// <summary>The most time all extra rounds together may take. A dead address costs the full
+        /// ping wait, so on a flat /22 three rounds would otherwise add minutes to every scan.</summary>
+        internal static TimeSpan ConvergeBudget = TimeSpan.FromSeconds(30);
+
+        /// <summary>The limits for a link that drops replies. Some NICs, a Realtek 2.5GbE in the
+        /// field, lose a third of the first wave's answers and keep surfacing hosts on every later
+        /// pass. When the second pass and ARP sweep recover more than a tenth of the first wave
+        /// (and at least <see cref="LossyMinRecovered"/> hosts), the rounds keep going while they
+        /// still add hosts, up to these limits. A healthy network never reaches them.</summary>
+        internal const int LossyMaxConvergeRounds = 8;
+        internal const int LossyMinRecovered = 3;
+
+        /// <summary>Pings in flight per extra round on a lossy link. Field data showed the loss is
+        /// spread over every reply rather than in bursts, so a narrower round only costs time.</summary>
+        internal const int LossyConvergeWidth = 32;
+        internal static TimeSpan LossyConvergeBudget = TimeSpan.FromSeconds(120);
+
+        /// <summary>What each discovery phase of the last scan found, for the CLI and bug reports:
+        /// "first wave 97, second pass +12, ARP sweep +3, extra rounds +9 in 2".</summary>
+        public string DiscoverySummary { get; private set; } = string.Empty;
+
+        /// <summary>Discovery timings and neighbor cache measurements for diagnostic reports.
+        /// These observations alone do not establish why a target was missed.</summary>
+        public string DiscoveryDetail { get; private set; } = string.Empty;
+
+        /// <summary>Reads Windows' neighbor cache limit, or null when it cannot be read. Replaced in tests.</summary>
+        internal static Func<int?> NeighborCacheLimitReader = () =>
+#if NET
+            OperatingSystem.IsWindows() &&
+#endif
+            NetworkPlatform.Current is WindowsNetworkPlatform ? WindowsNetworkPlatform.ReadNeighborCacheLimit() : null;
+
+        /// <summary>The maximum concurrent hosts in either initial liveness pass.
+        /// This bounds pending work, not packets per second or a switch's storm threshold.</summary>
+        internal const int PacedPassWidth = 64;
+
         // Common ports to probe for device type detection
         private static readonly int[] ProbePorts = [
             22,    // SSH
@@ -75,6 +183,10 @@ namespace KillerScan.Engine
         public event Action<ScanStatus>? StatusChanged;
         public event Action<int>? ProgressChanged;
         public event Action<NetworkDevice>? DeviceFound;
+
+        /// <summary>Raised the moment an address answers a liveness ping, before any probing, so a
+        /// window can list it right away. <see cref="DeviceFound"/> later carries the full device.</summary>
+        public event Action<string>? HostAnswered;
         protected void ReportDeviceFound(NetworkDevice device) => DeviceFound?.Invoke(device);
 
         /// <summary>
@@ -111,6 +223,8 @@ namespace KillerScan.Engine
                             " A bound scan only reaches its own network and what Windows routes through it.");
             }
             ScanSource.Current = Binding;
+            // Adapters come and go between runs (a VPN, a dock), so each run reads them afresh.
+            _localIdentity = new(ReadLocalIdentity);
         }
 
         /// <summary>
@@ -130,11 +244,7 @@ namespace KillerScan.Engine
 
         private void Finish(NetworkDevice device)
         {
-            // A scan bound to another adapter is on another network: the default adapter's gateway
-            // is not its router, so no device there is made Router by that address.
-            bool foreign = Binding != null && IPAddress.TryParse(GatewayIp, out var gateway) && !Binding.Contains(gateway);
-            device.Recognition = AssessDevice(device, ManualTypes ?? ManualTypeLookup, foreign ? string.Empty : GatewayIp, foreign ? string.Empty : DnsIp);
-            device.DeviceType = device.Recognition.Type;
+            Assess(device);
             device.MdnsObservedAtUtc = device.MdnsServices.Count > 0 ? _mdnsCaptured : null;
             device.SsdpObservedAtUtc = device.SsdpServer.Length > 0 ? _ssdpCaptured : null;
             device.ObservationCompletedAtUtc = DateTimeOffset.UtcNow;
@@ -142,10 +252,22 @@ namespace KillerScan.Engine
             (Completed ?? DeviceCompleted)?.Invoke(device);
         }
 
+        private void Assess(NetworkDevice device)
+        {
+            // A scan bound to another adapter is on another network: the default adapter's gateway
+            // is not its router, so no device there is made Router by that address.
+            bool foreign = Binding != null && IPAddress.TryParse(GatewayIp, out var gateway) && !Binding.Contains(gateway);
+            device.Recognition = AssessDevice(device, ManualTypes ?? ManualTypeLookup, foreign ? string.Empty : GatewayIp, foreign ? string.Empty : DnsIp);
+            device.DeviceType = device.Recognition.Type;
+        }
+
         // Network-wide service discovery results (collected once per scan, keyed by IP).
         private Dictionary<string, MulticastDiscovery.MdnsInfo> _mdns = [];
         private Dictionary<string, string> _ssdp = [];
         private DateTimeOffset? _mdnsCaptured, _ssdpCaptured;
+        // Completes once this scan's multicast replies are in _mdns and _ssdp. A probe that starts
+        // during discovery waits on it before it reads them.
+        private Task _multicastReady = Task.CompletedTask;
 
         /// <summary>
         /// Parse a CIDR subnet string into a list of IP addresses.
@@ -211,6 +333,7 @@ namespace KillerScan.Engine
             if (options.ReverseDns) FlushLocalDnsCache();
             _mdns = [];
             _ssdp = [];
+            _mdnsCaptured = _ssdpCaptured = null;
             var addresses = parsed.Addresses;
             // Status text uses the short summary ("192.168.9.0/24 +2"), not the raw box contents,
             // so a long multi-target list does not overrun the status bar.
@@ -225,8 +348,20 @@ namespace KillerScan.Engine
 
             // Grab existing ARP cache first (catches IoT devices). It starts arp.exe, so it runs on the
             // pool: this is still the synchronous start of the scan, on the caller's UI thread.
+            int cacheAfter = 0;
+            async Task<IReadOnlyDictionary<string, string>> ReadCacheAsync()
+            {
+                var read = await Task.Run(GetArpCache, ct);
+                cacheAfter = read.Count;
+                return read;
+            }
+            var limitTask = Task.Run(() => { try { return NeighborCacheLimitReader(); } catch { return (int?)null; } });
+            var passClock = Stopwatch.StartNew();
+            var passTimes = new List<double>(4);
+            void Lap() { passTimes.Add(passClock.Elapsed.TotalSeconds); passClock.Restart(); }
             IReadOnlyDictionary<string, string> arpCache = options.NeighborCache
-                ? await Task.Run(GetArpCache, ct) : new Dictionary<string, string>();
+                ? await ReadCacheAsync() : new Dictionary<string, string>();
+            int cacheBefore = arpCache.Count;
             var addressSet = new HashSet<string>(addresses.Select(a => a.ToString()));
             foreach (var entry in arpCache)
             {
@@ -240,50 +375,287 @@ namespace KillerScan.Engine
                 : Task.FromResult(new Dictionary<string, MulticastDiscovery.MdnsInfo>());
             var ssdpTask = options.Ssdp ? _discovery.CollectSsdpAsync(ct)
                 : Task.FromResult(new Dictionary<string, string>());
+            _multicastReady = Task.Run(async () =>
+            {
+                try { _mdns = await mdnsTask; _mdnsCaptured = DateTimeOffset.UtcNow; } catch { }
+                try { _ssdp = await ssdpTask; _ssdpCaptured = DateTimeOffset.UtcNow; } catch { }
+            });
 
-            // Fast parallel ping sweep (async, no blocking ARP calls)
-            var semaphore = new SemaphoreSlim(200);
+            // A host that answers a ping is announced and, on a full scan, probed right away rather
+            // than after discovery: the list fills while the recovery passes are still running.
+            // Only a ping answer counts; a cached or ARP-only entry can still be filtered below.
+            var announced = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>();
+            var earlyProbes = new System.Collections.Concurrent.ConcurrentDictionary<string, Task<NetworkDevice>>();
+            var probeSemaphore = new SemaphoreSlim(20);
+            async Task<NetworkDevice> ProbeNowAsync(IPAddress addr)
+            {
+                await probeSemaphore.WaitAsync(ct);
+                try
+                {
+                    string ip = addr.ToString();
+                    string mac = discoveredHosts.TryGetValue(ip, out var known) ? known.Mac : string.Empty;
+                    if (options.Arp && string.IsNullOrEmpty(mac))
+                    {
+                        mac = await ResolveMacAsync(addr, ct);
+                        // Shared with the MAC pass and the shared-MAC filter, so neither asks again
+                        // nor judges this host without it.
+                        if (mac.Length > 0) discoveredHosts[ip] = (addr, mac);
+                    }
+                    var device = await ProbeHostAsync(addr, mac, ct, options);
+                    ct.ThrowIfCancellationRequested();
+                    ReportDeviceFound(device);
+                    return device;
+                }
+                finally { probeSemaphore.Release(); }
+            }
+            void Announce(string ip)
+            {
+                if (!announced.TryAdd(ip, 0)) return;
+                HostAnswered?.Invoke(ip);
+                if (!fullScan) return;
+                var probe = ProbeNowAsync(IPAddress.Parse(ip));
+                _ = probe.ObserveFault();
+                earlyProbes[ip] = probe;
+            }
+
+            // Liveness wave: ping, then TCP on a few ports for hosts that drop ICMP (Windows Firewall
+            // default). ARP cannot reach a host across a router or VPN, so for those this is the
+            // only evidence, and it is what closes the "20 found vs 200 real" gap over a VPN.
+            // Paced at PacedPassWidth: this wave is what fills the neighbor cache, and a wider burst
+            // is what the switch drops.
+            var semaphore = new SemaphoreSlim(PacedPassWidth);
+            async Task<bool> AliveAsync(IPAddress addr, int pingTimeoutMs)
+            {
+                if (options.Icmp && (await ScanSource.PingAsync(addr, pingTimeoutMs)).Success) return true;
+                return options.TcpLiveness && await TcpAliveAsync(addr);
+            }
+
             var scanTasks = addresses.Select(async addr =>
             {
                 await semaphore.WaitAsync(ct);
                 try
                 {
-                    bool alive = false;
-                    if (options.Icmp)
-                    {
-                        alive = (await ScanSource.PingAsync(addr, 500)).Success;
-                    }
-                    // ICMP is commonly blocked (Windows Firewall default), and ARP can't reach a host
-                    // across a routed/VPN link, so a silent host isn't necessarily down. Fall back to a
-                    // quick TCP connect on a few common ports - anything that answers is alive even when
-                    // it drops ping. This is what closes the "20 found vs 200 real" gap over a VPN.
-                    if (!alive && options.TcpLiveness)
-                        alive = await TcpAliveAsync(addr);
-                    if (alive)
-                        discoveredHosts.TryAdd(addr.ToString(), (addr, ""));
+                    // Pings cannot be canceled; a canceled scan stops waiting for them instead.
+                    if (await AwaitWithCancellation(AliveAsync(addr, FirstPingTimeoutMs), ct))
+                        { discoveredHosts.TryAdd(addr.ToString(), (addr, "")); Announce(addr.ToString()); }
                 }
+                catch (OperationCanceledException) { throw; }
                 catch { }
                 finally
                 {
                     semaphore.Release();
                     int done = Interlocked.Increment(ref completed);
-                    ProgressChanged?.Invoke((int)(done * 30.0 / total));
+                    ProgressChanged?.Invoke((int)(done * 25.0 / total));
                 }
             });
 
             await Task.WhenAll(scanTasks);
             ct.ThrowIfCancellationRequested();
+            int foundByFirstWave = discoveredHosts.Count;
+            Lap();
 
             // Second ARP cache read: the ping wave stimulates ARP responses from devices
             // that are too slow (or don't reply to ICMP at all). Reading the cache again
             // catches them without requiring a second full scan.
             IReadOnlyDictionary<string, string> arpCache2 = options.NeighborCache
-                ? await Task.Run(GetArpCache, ct) : new Dictionary<string, string>();
+                ? await ReadCacheAsync() : new Dictionary<string, string>();
             foreach (var entry in arpCache2)
             {
                 if (addressSet.Contains(entry.Key))
                     discoveredHosts.TryAdd(entry.Key, (IPAddress.Parse(entry.Key), entry.Value));
             }
+
+            // Second, paced liveness pass for every address still silent, with a longer wait: a
+            // routed host whose first ping was lost while its next hop resolved, and an on-link
+            // device that throttled after the first probe, answer here. What this pass and the
+            // sweep add is also the evidence that decides whether the extra rounds below run.
+            var silentNow = addresses.Where(a => !discoveredHosts.ContainsKey(a.ToString())).ToList();
+            // Which silent addresses Windows reaches directly, and so can be swept with ARP. Only
+            // asked when ARP is on: one route lookup per address, off the caller's (UI) thread.
+            var onLink = options.Arp
+                ? await Task.Run(() => new HashSet<string>(silentNow.Where(a =>
+                    { ct.ThrowIfCancellationRequested(); return IsOnLink(a); }).Select(a => a.ToString())), ct)
+                : new HashSet<string>();
+            if ((options.Icmp || options.TcpLiveness) && silentNow.Count > 0)
+            {
+                // The pass has a budget. A routed address has nothing else, since no sweep reaches
+                // it, so routed addresses spend the budget first and on-link ones take what is left.
+                var secondPass = silentNow.Where(a => !onLink.Contains(a.ToString()))
+                    .Concat(silentNow.Where(a => onLink.Contains(a.ToString())))
+                    .Take(SecondPassLimit).ToList();
+                var paced = new SemaphoreSlim(PacedPassWidth);
+                int pacedDone = 0;
+                await Task.WhenAll(secondPass.Select(async addr =>
+                {
+                    await paced.WaitAsync(ct);
+                    try
+                    {
+                        // Pings cannot be canceled; a canceled scan stops waiting for them instead.
+                        if (await AwaitWithCancellation(AliveAsync(addr, SecondPingTimeoutMs), ct))
+                            { discoveredHosts.TryAdd(addr.ToString(), (addr, "")); Announce(addr.ToString()); }
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch { }
+                    finally
+                    {
+                        paced.Release();
+                        int done = Interlocked.Increment(ref pacedDone);
+                        ProgressChanged?.Invoke(25 + (int)(done * 3.0 / secondPass.Count));
+                    }
+                }));
+                ct.ThrowIfCancellationRequested();
+                silentNow = silentNow.Where(a => !discoveredHosts.ContainsKey(a.ToString())).ToList();
+            }
+            int foundBySecondPass = discoveredHosts.Count - foundByFirstWave;
+            Lap();
+
+            // ARP sweep: phones, printers and locked-down devices often drop ping, expose none of the
+            // liveness ports and age out of the neighbor cache before the second read. Ask every
+            // remaining on-link address directly, the way an ARP scanner does. Dead addresses block
+            // SendARP for a few seconds, so the sweep has its own wider pool of dedicated threads and
+            // reports progress (28 to 30) as each address answers or times out. Requests start in
+            // batches of ArpStartBatch with a pause between, so the whole range never goes out as
+            // one broadcast burst for a switch to drop. A range with more silent addresses than
+            // ArpSweepLimit is left to the checks above.
+            var sweptOnly = new HashSet<string>();
+            if (options.Arp)
+            {
+                var silent = silentNow.Where(a => onLink.Contains(a.ToString()) && !discoveredHosts.ContainsKey(a.ToString())).ToList();
+                if (silent.Count <= ArpSweepLimit)
+                {
+                    int swept = 0;
+                    var answered = new System.Collections.Concurrent.ConcurrentBag<string>();
+                    var arpTasks = new List<Task>(silent.Count);
+                    for (int start = 0; start < silent.Count; start += ArpStartBatch)
+                    {
+                        if (start > 0) await Task.Delay(ArpStartInterval, ct);
+                        arpTasks.AddRange(silent.Skip(start).Take(ArpStartBatch).Select(async addr =>
+                        {
+                            var (mac, took) = await ResolveMacTimedAsync(addr, ArpSweepSlots, ct, dedicated: true);
+                            // A dead address holds SendARP for seconds while Windows retransmits. One
+                            // that fails at once never got those retransmits, so it is asked once
+                            // more, after a batch interval so the retry lands outside the burst.
+                            if (string.IsNullOrEmpty(mac) && took < ArpQuickFailure)
+                            {
+                                await Task.Delay(ArpStartInterval, ct);
+                                mac = await ResolveMacAsync(addr, ArpSweepSlots, ct, dedicated: true);
+                            }
+                            if (!string.IsNullOrEmpty(mac) && discoveredHosts.TryAdd(addr.ToString(), (addr, mac)))
+                                answered.Add(addr.ToString());
+                            int done = Interlocked.Increment(ref swept);
+                            ProgressChanged?.Invoke(28 + (int)(done * 2.0 / silent.Count));
+                        }));
+                    }
+                    await Task.WhenAll(arpTasks);
+                    ct.ThrowIfCancellationRequested();
+                    sweptOnly.UnionWith(answered);
+                }
+            }
+
+            // Last look at the neighbor cache: SendARP can give up on a host whose reply Windows
+            // records a moment later, and reading the cache sends nothing.
+            if (options.NeighborCache)
+            {
+                foreach (var entry in await ReadCacheAsync())
+                    if (addressSet.Contains(entry.Key))
+                        discoveredHosts.TryAdd(entry.Key, (IPAddress.Parse(entry.Key), entry.Value));
+            }
+            int foundBySweep = discoveredHosts.Count - foundByFirstWave - foundBySecondPass;
+            Lap();
+
+            // Extra recovery rounds run when the second pass or ARP sweep had to recover hosts, or
+            // when nothing has answered at all; every silent target has already had the second
+            // pass. Rounds continue while they add hosts, within the time budget, which is checked
+            // as each ask starts, so asks already in flight may run one ping deadline past it.
+            var sharedArpHosts = new HashSet<string>(discoveredHosts
+                .Where(host => host.Value.Mac.Length > 0)
+                .GroupBy(host => host.Value.Mac)
+                .Where(group => group.Count() > MaxIpsPerMac)
+                .SelectMany(group => group.Select(host => host.Key)));
+            var confirmedArpHosts = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>();
+            int foundByRounds = 0, rounds = 0;
+            bool lastPassAdded = true, outOfTime = false;
+            int recovered = foundBySecondPass + foundBySweep;
+            bool lossyLink = recovered >= LossyMinRecovered && recovered * 10 > foundByFirstWave;
+            int roundCap = lossyLink ? LossyMaxConvergeRounds : MaxConvergeRounds;
+            TimeSpan budget = lossyLink ? LossyConvergeBudget : ConvergeBudget;
+            var roundClock = Stopwatch.StartNew();
+            // A healthy link answers the first wave; when neither the second pass nor the ARP sweep
+            // recovered anything, extra rounds only add dead time before the list fills. A scan that
+            // has heard nothing at all still gets them, for a lone phone that answers late.
+            bool needRounds = recovered > 0 || foundByFirstWave == 0;
+            while (needRounds && lastPassAdded && !outOfTime && rounds < roundCap && (options.Icmp || options.TcpLiveness))
+            {
+                // An ARP candidate that will fail the shared-MAC filter still needs an
+                // independent liveness attempt; treating it as finished would skip recovery.
+                var still = addresses.Where(a => !discoveredHosts.ContainsKey(a.ToString()) ||
+                    (sweptOnly.Contains(a.ToString()) && sharedArpHosts.Contains(a.ToString()) &&
+                        !confirmedArpHosts.ContainsKey(a.ToString()))).Take(SecondPassLimit).ToList();
+                if (still.Count == 0) break;
+                rounds++;
+                int countBefore = discoveredHosts.Count, confirmationsBefore = confirmedArpHosts.Count, asked = 0;
+                int roundBase = 30 + (rounds - 1) * 10 / roundCap;
+                var narrow = new SemaphoreSlim(lossyLink ? LossyConvergeWidth : ConvergeWidth);
+                // On a lossy link each silent on-link address is also asked by ARP, so a host gets
+                // two independent chances per round instead of one.
+                bool arpToo = lossyLink && options.Arp;
+                var arpAnswered = new System.Collections.Concurrent.ConcurrentBag<string>();
+                await Task.WhenAll(still.Select(async addr =>
+                {
+                    await narrow.WaitAsync(ct);
+                    try
+                    {
+                        if (roundClock.Elapsed >= budget) { outOfTime = true; return; }
+                        string ip = addr.ToString();
+                        Task<string> arp = arpToo && onLink.Contains(ip) && !discoveredHosts.ContainsKey(ip)
+                            ? ResolveMacAsync(addr, ArpSweepSlots, ct, dedicated: true) : Task.FromResult("");
+                        if (await AwaitWithCancellation(AliveAsync(addr, ConvergePingTimeoutMs), ct))
+                        {
+                            discoveredHosts.TryAdd(ip, (addr, "")); Announce(ip);
+                            if (sweptOnly.Contains(ip)) confirmedArpHosts.TryAdd(ip, 0);
+                        }
+                        string mac = await arp;
+                        if (!string.IsNullOrEmpty(mac) && discoveredHosts.TryAdd(ip, (addr, mac)))
+                            arpAnswered.Add(ip);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch { }
+                    finally
+                    {
+                        narrow.Release();
+                        int done = Interlocked.Increment(ref asked);
+                        ProgressChanged?.Invoke(roundBase + (int)(done * (10.0 / roundCap) / still.Count));
+                    }
+                }));
+                ct.ThrowIfCancellationRequested();
+                sweptOnly.UnionWith(arpAnswered);
+                if (options.NeighborCache)
+                {
+                    foreach (var entry in await ReadCacheAsync())
+                        if (addressSet.Contains(entry.Key))
+                            discoveredHosts.TryAdd(entry.Key, (IPAddress.Parse(entry.Key), entry.Value));
+                }
+                int added = discoveredHosts.Count - countBefore;
+                foundByRounds += added;
+                lastPassAdded = added > 0 || confirmedArpHosts.Count > confirmationsBefore;
+            }
+            // A multicast reply is discovery evidence, not just a name for an already-found
+            // host. Merge it before MAC resolution and before freezing the probe list.
+            await AwaitWithCancellation(_multicastReady, ct);
+            var multicastHosts = new HashSet<string>(_mdns.Keys.Concat(_ssdp.Keys).Where(addressSet.Contains));
+            int foundByMulticast = 0;
+            foreach (string ip in multicastHosts)
+                if (discoveredHosts.TryAdd(ip, (IPAddress.Parse(ip), ""))) foundByMulticast++;
+
+            Lap();
+            int? cacheLimit = await limitTask;
+            string cache = options.NeighborCache
+                ? $"neighbor cache {cacheBefore} entries before, {cacheAfter} after, "
+                    + (cacheLimit is int limit ? $"limit {limit} per interface" : "limit unknown")
+                : "neighbor cache not read";
+            DiscoveryDetail = cache + string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "; first wave {0:0.0} s, second pass {1:0.0} s, ARP sweep {2:0.0} s, extra rounds {3:0.0} s",
+                passTimes[0], passTimes[1], passTimes[2], passTimes[3]);
 
             // Resolve MAC addresses via ARP for discovered hosts (fast, they're alive)
             StatusChanged?.Invoke(new ScanStatus(ScanStage.ResolvingMacs, discoveredHosts.Count));
@@ -310,6 +682,7 @@ namespace KillerScan.Engine
                 .GroupBy(h => h.Mac)
                 .Where(g => g.Count() > MaxIpsPerMac)
                 .Select(g => g.Key));
+            int filteredArpHosts = 0;
             if (bogusMacs.Count > 0)
             {
                 foreach (var ip in discoveredHosts.Keys.ToList())
@@ -317,10 +690,20 @@ namespace KillerScan.Engine
                     var (hAddr, hMac) = discoveredHosts[ip];
                     // The gateway is the one host that really owns that MAC: off-link hosts
                     // resolve to it, so it keeps its own and the rest lose the borrowed copy.
-                    if (!string.IsNullOrEmpty(hMac) && bogusMacs.Contains(hMac) && ip != GatewayIp)
-                        discoveredHosts[ip] = (hAddr, "");
+                    if (string.IsNullOrEmpty(hMac) || !bogusMacs.Contains(hMac) || ip == GatewayIp) continue;
+                    // Suppress an ARP-only proxy answer, but retain a host that independently
+                    // answered a recovery probe or multicast discovery. Discard its borrowed MAC.
+                    if (sweptOnly.Contains(ip) && !multicastHosts.Contains(ip) && !confirmedArpHosts.ContainsKey(ip))
+                    {
+                        if (discoveredHosts.TryRemove(ip, out _)) filteredArpHosts++;
+                    }
+                    else discoveredHosts[ip] = (hAddr, "");
                 }
             }
+
+            DiscoverySummary = $"first wave {foundByFirstWave}, second pass +{foundBySecondPass}, ARP sweep +{foundBySweep}, extra rounds +{foundByRounds} in {rounds}, multicast +{foundByMulticast}, ARP confirmed {confirmedArpHosts.Count}, filtered -{filteredArpHosts}"
+                + (lossyLink ? " (lossy link, longer recovery)" : "")
+                + (outOfTime ? " (time budget reached)" : "");
 
             // Phase 2: Probe discovered hosts for details (parallel, throttled)
             var sortedHosts = discoveredHosts.Values
@@ -335,16 +718,31 @@ namespace KillerScan.Engine
             completed = 0;
             total = sortedHosts.Count;
 
-            // Collect the mDNS/SSDP results before probing (best-effort; empty maps on failure).
-            try { _mdns = await mdnsTask; _mdnsCaptured = DateTimeOffset.UtcNow; } catch { }
-            try { _ssdp = await ssdpTask; _ssdpCaptured = DateTimeOffset.UtcNow; } catch { }
-
             if (fullScan)
             {
                 StatusChanged?.Invoke(new ScanStatus(ScanStage.Probing, total));
-                var probeSemaphore = new SemaphoreSlim(20);
                 var probeTasks = sortedHosts.Select(async entry =>
                 {
+                    if (earlyProbes.TryGetValue(entry.Addr.ToString(), out var early))
+                    {
+                        var probed = await AwaitWithCancellation(early, ct);
+                        // This probe ran before the shared-MAC filter: drop a MAC the filter ruled
+                        // borrowed, or take one only the later resolution found. Finish again so
+                        // the completion hook (a Location's device record) sees the correction.
+                        string ip = entry.Addr.ToString();
+                        bool borrowed = probed.MacAddress.Length > 0 && bogusMacs.Contains(probed.MacAddress) && ip != GatewayIp;
+                        bool learned = probed.MacAddress.Length == 0 && entry.Mac.Length > 0;
+                        if (borrowed || learned)
+                        {
+                            probed.MacAddress = borrowed ? string.Empty : entry.Mac;
+                            probed.Vendor = borrowed ? string.Empty : ResolveVendor(entry.Mac);
+                            Finish(probed);
+                            ReportDeviceFound(probed);
+                        }
+                        int doneEarly = Interlocked.Increment(ref completed);
+                        ProgressChanged?.Invoke(40 + (int)(doneEarly * 60.0 / total));
+                        return probed;
+                    }
                     await probeSemaphore.WaitAsync(ct);
                     try
                     {
@@ -371,14 +769,15 @@ namespace KillerScan.Engine
                     await quickSemaphore.WaitAsync(ct);
                     try
                     {
+                        var quickLookup = options.ReverseDns
+                            ? await AwaitWithCancellation(ResolveHostnameAsync(entry.Addr), ct) : HostnameLookup.None;
                         var device = new NetworkDevice
                         {
                             ObservationStartedAtUtc = DateTimeOffset.UtcNow, RecognitionScope = "quick",
                             RecognitionDisabledFeatures = ScanOptions.Features.Where(feature => !options.IsEnabled(feature)).ToArray(),
                             IpAddress = entry.Addr.ToString(),
                             MacAddress = entry.Mac,
-                            Hostname = options.ReverseDns
-                                ? await AwaitWithCancellation(ResolveVerifiedHostnameAsync(entry.Addr), ct) : string.Empty
+                            Hostname = quickLookup.Verified
                         };
 
                         if (!string.IsNullOrEmpty(entry.Mac))
@@ -390,6 +789,7 @@ namespace KillerScan.Engine
                             device.MdnsServices = DeviceText.Services(quickMd.Services);
                             if (string.IsNullOrEmpty(device.Hostname) && !string.IsNullOrEmpty(quickMd.Name))
                                 device.Hostname = quickMd.Name;
+                            PreferCorroboratedPtr(device, quickLookup, quickMd.Name);
                         }
                         if (options.Ssdp && _ssdp.TryGetValue(device.IpAddress, out var quickSrv))
                             device.SsdpServer = quickSrv;
@@ -434,7 +834,19 @@ namespace KillerScan.Engine
         /// <summary>Replaces the reverse-then-forward lookup in tests.</summary>
         internal static Func<IPAddress, Task<string>>? HostnameResolverOverride { get; set; }
 
-        private static async Task<string> ResolveVerifiedHostnameAsync(IPAddress addr)
+        /// <summary>
+        /// A reverse lookup's outcome: <see cref="Verified"/> is a PTR name whose forward lookup
+        /// returns the address; <see cref="Ptr"/> is the PTR name either way.
+        /// </summary>
+        private readonly struct HostnameLookup
+        {
+            public static readonly HostnameLookup None = new(string.Empty, string.Empty);
+            public HostnameLookup(string verified, string ptr) { Verified = verified; Ptr = ptr; }
+            public string Verified { get; }
+            public string Ptr { get; }
+        }
+
+        private static async Task<HostnameLookup> ResolveHostnameAsync(IPAddress addr)
         {
             var deadline = Task.Delay(HostnameBudget);
             var slot = HostnameSlots.WaitAsync();
@@ -442,44 +854,149 @@ namespace KillerScan.Engine
             {
                 // Release a slot this abandoned wait may still be granted later.
                 _ = slot.ContinueWith(_ => HostnameSlots.Release(), TaskScheduler.Default);
-                return string.Empty;
+                return HostnameLookup.None;
             }
             var lookup = LookupHostnameAsync(addr);
             _ = lookup.ContinueWith(_ => HostnameSlots.Release(), TaskScheduler.Default);
-            return await Task.WhenAny(lookup, deadline) == lookup ? await lookup : string.Empty;
+            return await Task.WhenAny(lookup, deadline) == lookup ? await lookup : HostnameLookup.None;
         }
 
-        private static async Task<string> LookupHostnameAsync(IPAddress addr)
+        private static async Task<HostnameLookup> LookupHostnameAsync(IPAddress addr)
         {
+            string hostname = string.Empty;
             try
             {
-                if (HostnameResolverOverride is { } resolve) return await resolve(addr) ?? string.Empty;
+                if (HostnameResolverOverride is { } resolve)
+                {
+                    string named = await resolve(addr) ?? string.Empty;
+                    return new HostnameLookup(named, named);
+                }
                 var reverse = await Dns.GetHostEntryAsync(addr);
-                string hostname = reverse.HostName?.Trim() ?? string.Empty;
+                hostname = reverse.HostName?.Trim() ?? string.Empty;
                 if (hostname.Length == 0 || string.Equals(
                         hostname, addr.ToString(), StringComparison.OrdinalIgnoreCase))
-                    return string.Empty;
+                    return HostnameLookup.None;
 
                 var forward = await Dns.GetHostAddressesAsync(hostname);
-                return forward.Any(candidate => candidate.Equals(addr)) ? hostname : string.Empty;
+                return new HostnameLookup(forward.Any(candidate => candidate.Equals(addr)) ? hostname : string.Empty, hostname);
             }
             catch
             {
-                return string.Empty;
+                // A PTR whose forward lookup fails outright (no A record) is still a candidate.
+                return new HostnameLookup(string.Empty, hostname);
             }
         }
 
-        private static async Task<string> ResolveMacAsync(IPAddress address, CancellationToken ct)
+        /// <summary>
+        /// True when an unconfirmed PTR name agrees with a name the device gave about itself
+        /// (mDNS or NetBIOS), comparing the first label by letters and digits only. Printers often
+        /// carry a DHCP-registered PTR with no A record, so the forward check alone drops their real
+        /// name; a stale PTR from address reuse names another machine and still fails here.
+        /// </summary>
+        internal static bool PtrMatchesDeviceName(string? ptr, string? mdnsName, string? netbiosName)
         {
-            await NativeMacSlots.WaitAsync(ct);
+            string key = NameKey(ptr);
+            if (key.Length == 0) return false;
+            return key == NameKey(mdnsName) || key == NameKey(netbiosName);
+        }
+
+        private static string NameKey(string? name)
+        {
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+            int dot = name!.IndexOf('.');
+            string label = dot >= 0 ? name.Substring(0, dot) : name;
+            var key = new StringBuilder(label.Length);
+            foreach (char c in label)
+                if (char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
+            return key.ToString();
+        }
+
+        /// <summary>Swaps in the PTR name when forward DNS did not confirm it but the device's own name does.</summary>
+        private static void PreferCorroboratedPtr(NetworkDevice device, HostnameLookup lookup, string? mdnsName)
+        {
+            if (lookup.Verified.Length == 0 && PtrMatchesDeviceName(lookup.Ptr, mdnsName, device.NetbiosName))
+                device.Hostname = lookup.Ptr;
+        }
+
+        // Suffixes kept for private networks, so a name under one is the host's own and never a vendor's site.
+        private static readonly string[] PrivateNameSuffixes =
+            [".internal", ".lan", ".local", ".home", ".home.arpa", ".localdomain", ".intranet", ".corp", ".private"];
+
+        /// <summary>
+        /// The host name in a TLS certificate's subject, for the last resort once reverse DNS, mDNS and NetBIOS
+        /// have no name: a Proxmox node with no DNS record still serves a certificate for itself on 8006. Only a
+        /// single label or a name under a private suffix counts, so a vendor's default certificate for its
+        /// public site never names a device; localhost, wildcards and addresses never count either.
+        /// </summary>
+        internal static string CertificateHostName(string? subject)
+        {
+            if (string.IsNullOrEmpty(subject)) return string.Empty;
+            var match = System.Text.RegularExpressions.Regex.Match(subject, @"(?:^|,)\s*CN=(""(?:[^""]|"""")*""|[^,]*)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!match.Success) return string.Empty;
+            string name = match.Groups[1].Value.Trim().Trim('"').TrimEnd('.');
+            if (name.Length == 0 || name.Length > 253 || IPAddress.TryParse(name, out _)) return string.Empty;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name,
+                @"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"))
+                return string.Empty;
+            string lower = name.ToLowerInvariant();
+            if (lower is "localhost" or "localhost.localdomain") return string.Empty;
+            bool single = name.IndexOf('.') < 0;
+            return single || PrivateNameSuffixes.Any(suffix => lower.EndsWith(suffix, StringComparison.Ordinal)) ? name : string.Empty;
+        }
+
+        // The certificate's name, when nothing else named the device.
+        private static void NameFromCertificate(NetworkDevice device)
+        {
+            if (string.IsNullOrEmpty(device.Hostname) && CertificateHostName(device.TlsSubject) is { Length: > 0 } name)
+                device.Hostname = name;
+        }
+
+        private static Task<string> ResolveMacAsync(IPAddress address, CancellationToken ct) =>
+            ResolveMacAsync(address, NativeMacSlots, ct);
+
+        private static async Task<string> ResolveMacAsync(IPAddress address, SemaphoreSlim slots, CancellationToken ct, bool dedicated = false) =>
+            (await ResolveMacTimedAsync(address, slots, ct, dedicated)).Mac;
+
+        /// <summary>The MAC and how long the native call itself took, not counting the wait for a slot.</summary>
+        private static async Task<(string Mac, TimeSpan Took)> ResolveMacTimedAsync(IPAddress address, SemaphoreSlim slots, CancellationToken ct, bool dedicated = false)
+        {
+            await slots.WaitAsync(ct);
             // A started native call owns its slot until it actually returns, even when the
             // caller has canceled and a later scan is waiting for the same capacity.
-            var lookup = Task.Run(() =>
+            Func<(string, TimeSpan)> work = () =>
             {
-                try { ct.ThrowIfCancellationRequested(); return GetMacAddress(address); }
-                finally { NativeMacSlots.Release(); }
-            });
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var clock = Stopwatch.StartNew();
+                    // Off-link, SendARP answers with the next hop's MAC, which belongs to the router.
+                    string mac = IsOnLink(address) ? GetMacAddress(address) : string.Empty;
+                    if (mac.Length > 0 && IsOwnMacElsewhere(address, mac)) mac = string.Empty;
+                    return (mac, clock.Elapsed);
+                }
+                finally { slots.Release(); }
+            };
+            // The sweep's calls mostly wait out dead addresses; on their own threads they cannot
+            // starve the pool the rest of the scan runs on.
+            var lookup = dedicated
+                ? Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
+                : Task.Run(work);
             return await AwaitWithCancellation(lookup, ct);
+        }
+
+        /// <summary>
+        /// True when the OS reaches this address directly on a local segment. SendARP to an
+        /// off-link address answers with the next hop's MAC, so only on-link addresses can be
+        /// declared alive by ARP.
+        /// </summary>
+        private static bool IsOnLink(IPAddress address)
+        {
+            // A bound scan sends from its adapter, which reaches its own subnet directly even when
+            // Windows' best route for that subnet goes elsewhere (a client VPN pushing the same range).
+            if (ScanSource.Current is { } binding && binding.Contains(address)) return true;
+            try { return NetworkPlatform.Current.BestRoute(address) is { } route && route.NextHop.Length == 0; }
+            catch { return false; }
         }
 
         private static async Task AwaitWithCancellation(Task task, CancellationToken token)
@@ -520,9 +1037,11 @@ namespace KillerScan.Engine
             };
 
             // Resolve hostname + capture TTL (OS family hint) in parallel with port scan.
+            var lookup = HostnameLookup.None;
             var dnsTask = options.ReverseDns ? Task.Run(async () =>
             {
-                device.Hostname = await ResolveVerifiedHostnameAsync(addr);
+                lookup = await ResolveHostnameAsync(addr);
+                device.Hostname = lookup.Verified;
             }) : Task.CompletedTask;
 
             var ttlTask = options.Icmp ? Task.Run(async () =>
@@ -564,9 +1083,13 @@ namespace KillerScan.Engine
                 device.Vendor = ResolveVendor(device.MacAddress);
 
             // Attach network-wide discovery results + name fallback (reverse DNS -> mDNS .local name).
+            // A probe started during discovery waits here for the multicast replies.
+            await AwaitWithCancellation(_multicastReady, token);
+            string? mdnsName = null;
             if (options.Mdns && _mdns.TryGetValue(device.IpAddress, out var md))
             {
                 device.MdnsServices = DeviceText.Services(md.Services);
+                mdnsName = md.Name;
                 if (string.IsNullOrEmpty(device.Hostname) && !string.IsNullOrEmpty(md.Name))
                     device.Hostname = md.Name;
             }
@@ -590,6 +1113,8 @@ namespace KillerScan.Engine
             // Last-resort name: NetBIOS computer name when reverse DNS and mDNS both came up empty.
             if (string.IsNullOrEmpty(device.Hostname) && !string.IsNullOrEmpty(device.NetbiosName))
                 device.Hostname = device.NetbiosName;
+            PreferCorroboratedPtr(device, lookup, mdnsName);
+            NameFromCertificate(device);
 
             // Classify device type using weighted scoring over all signals.
             Finish(device);
@@ -635,9 +1160,11 @@ namespace KillerScan.Engine
             };
 
             // Hostname + TTL alongside the port sweep.
+            var lookup = HostnameLookup.None;
             var dnsTask = options.ReverseDns ? Task.Run(async () =>
             {
-                device.Hostname = await ResolveVerifiedHostnameAsync(addr);
+                lookup = await ResolveHostnameAsync(addr);
+                device.Hostname = lookup.Verified;
             }, ct) : Task.CompletedTask;
             var ttlTask = options.Icmp ? Task.Run(async () =>
             {
@@ -657,8 +1184,8 @@ namespace KillerScan.Engine
                 await gate.WaitAsync(ct);
                 try
                 {
-                    if (await TryConnectAsync(addr, port, 700)) return port;
-                    if (await TryConnectAsync(addr, port, 900)) return port;   // retry catches slow responders
+                    if (await TryConnectAsync(addr, port, 700, ct)) return port;
+                    if (await TryConnectAsync(addr, port, 900, ct)) return port;   // retry catches slow responders
                     return -1;
                 }
                 finally { gate.Release(); }
@@ -673,8 +1200,10 @@ namespace KillerScan.Engine
                 device.Vendor = ResolveVendor(device.MacAddress);
 
             // Reuse the last full scan's network-wide multicast results for naming.
+            string? mdnsName = null;
             if (options.Mdns && _mdns.TryGetValue(ip, out var md))
             {
+                mdnsName = md.Name;
                 device.MdnsServices = DeviceText.Services(md.Services);
                 if (string.IsNullOrEmpty(device.Hostname) && !string.IsNullOrEmpty(md.Name))
                     device.Hostname = md.Name;
@@ -701,6 +1230,8 @@ namespace KillerScan.Engine
 
             if (string.IsNullOrEmpty(device.Hostname) && !string.IsNullOrEmpty(device.NetbiosName))
                 device.Hostname = device.NetbiosName;
+            PreferCorroboratedPtr(device, lookup, mdnsName);
+            NameFromCertificate(device);
 
             Finish(device);
             return device;
@@ -718,16 +1249,21 @@ namespace KillerScan.Engine
         }
 
         // Single TCP connect attempt with a timeout. True if the port accepts the connection.
-        private static async Task<bool> TryConnectAsync(IPAddress addr, int port, int timeoutMs)
+        // Stop ends the wait at once; disposing the client then abandons the connect.
+        private static async Task<bool> TryConnectAsync(IPAddress addr, int port, int timeoutMs, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             try
             {
                 using var client = ScanSource.Tcp();
-                var connect = client.ConnectAsync(addr, port).ObserveFault();
-                if (await Task.WhenAny(connect, Task.Delay(timeoutMs)) == connect && client.Connected)
-                    return true;
+                var connect = ScanSource.Connect(client, addr, port).ObserveFault();
+                using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                bool answered = await Task.WhenAny(connect, Task.Delay(timeoutMs, wait.Token)) == connect;
+                wait.Cancel();   // releases the timer when the connect won
+                if (answered && client.Connected) return true;
             }
             catch { }
+            ct.ThrowIfCancellationRequested();
             return false;
         }
 
@@ -1245,11 +1781,9 @@ namespace KillerScan.Engine
             }
 
             using var handler = CreateFingerprintHandler();
-            using var client = new HttpClient(handler)
-            {
-                Timeout = TimeSpan.FromMilliseconds(deep ? 1000 : 1500),
-                MaxResponseContentBufferSize = 256 * 1024
-            };
+            // The client's timeout covers the request up to the headers; ReadPageStartAsync
+            // gives the page the same time again.
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(deep ? 1000 : 1500) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("KillerScan/1.3");
 
             foreach (var (port, https) in candidates)
@@ -1265,19 +1799,21 @@ namespace KillerScan.Engine
                     if (resp == null) continue;
                     using (resp)
                     {
-                        var body = await resp.Content.ReadAsStringAsync();
-                        ct.ThrowIfCancellationRequested();
+                        // Headers first: a page too large or too slow to read still names its server.
                         int status = (int)resp.StatusCode;
                         string authScheme = resp.Headers.WwwAuthenticate.Select(a => a.Scheme).FirstOrDefault(IsTokenSafe) ?? string.Empty;
+                        bool classify = device.HttpTitle.Length == 0 && device.HttpServer.Length == 0;
+                        if (classify && resp.Headers.TryGetValues("Server", out var serverVals))
+                            device.HttpServer = string.Join(", ", serverVals).Trim();
+                        var body = await ReadPageStartAsync(resp.Content, client.Timeout, ct);
+                        ct.ThrowIfCancellationRequested();
                         var login = status == 401 ? AccessLogin.Requested : HasLoginForm(body) ? AccessLogin.LoginForm : AccessLogin.Unknown;
                         // A same-address redirect to another root path still answers for that endpoint.
                         RecordWeb(device, final.Scheme, final.Port, status, login, authScheme);
 
                         // Classification reads the first useful page; later ports only add evidence.
-                        if (device.HttpTitle.Length == 0 && device.HttpServer.Length == 0)
+                        if (classify)
                         {
-                            if (resp.Headers.TryGetValues("Server", out var serverVals))
-                                device.HttpServer = string.Join(", ", serverVals).Trim();
                             // Bounded like HasLoginForm: the body is the device's, up to 256 KB, and a
                             // run of "<title" with no ">" backtracks for seconds on .NET Framework.
                             try
@@ -1356,6 +1892,42 @@ namespace KillerScan.Engine
             scheme.Length is > 0 and <= 32 && scheme.All(c => c < 128 && (char.IsLetterOrDigit(c) || c is '-' or '_'));
 
         private static readonly TimeSpan HtmlScanLimit = TimeSpan.FromMilliseconds(200);
+
+        // The title and login-form checks read at most this much of a page.
+        private const int PageReadLimit = 256 * 1024;
+
+        /// <summary>
+        /// The first <see cref="PageReadLimit"/> bytes of a page as text, in its declared charset or
+        /// UTF-8. A page that stalls is cut off after <paramref name="timeout"/>, and an unreadable
+        /// one reads as empty; Stop still cancels.
+        /// </summary>
+        private static async Task<string> ReadPageStartAsync(HttpContent content, TimeSpan timeout, CancellationToken ct)
+        {
+            var buffer = new byte[PageReadLimit];
+            int total = 0;
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(timeout);
+            try
+            {
+                using var stream = await content.ReadAsStreamAsync();
+                // .NET Framework's response stream ignores the token, so closing it is what ends a stalled read.
+                using (limit.Token.Register(stream.Dispose))
+                {
+                    while (total < buffer.Length)
+                    {
+                        int read = await stream.ReadAsync(buffer, total, buffer.Length - total, limit.Token);
+                        if (read == 0) break;
+                        total += read;
+                    }
+                }
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
+            ct.ThrowIfCancellationRequested();
+            var encoding = Encoding.UTF8;
+            try { if (content.Headers.ContentType?.CharSet is { Length: > 0 } charset) encoding = Encoding.GetEncoding(charset.Trim('"')); }
+            catch (ArgumentException) { }
+            return encoding.GetString(buffer, 0, total);
+        }
 
         /// <summary>
         /// True when the page has a form with a password field: a sign-in page, which says a
@@ -1437,11 +2009,11 @@ namespace KillerScan.Engine
                 var local = ScanSource.Current?.LocalAddress;
                 ServicePointManager.FindServicePoint(uri).BindIPEndPointDelegate =
                     local == null ? null : (_, _, retry) => BindOnce(local, retry);
-                return await client.SendAsync(request, ct);
+                return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             }
             finally { gate.Release(); }
 #else
-            return await client.SendAsync(request, ct);
+            return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 #endif
         }
 
@@ -1542,10 +2114,11 @@ namespace KillerScan.Engine
         // Windows NetBT owns UDP 137 on this machine, so fixtures pass their own port.
         internal static async Task ProbeNetbiosAsync(NetworkDevice device, IPAddress addr, int port)
         {
-            // NBSTAT query for the wildcard name "*" (encoded as 32-byte level-2 name).
+            // NBSTAT query for the wildcard name "*" (encoded as 32-byte level-2 name). It is sent
+            // to one host, so the flags word carries no broadcast bit.
             byte[] query =
             [
-                0x00, 0x00, 0x00, 0x10, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x20,
                 0x43, 0x4B, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
                 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,

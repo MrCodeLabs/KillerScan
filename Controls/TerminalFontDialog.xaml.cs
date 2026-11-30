@@ -15,6 +15,7 @@ namespace KillerScan.Controls
         public TerminalFontDialog(string font, double size)
         {
             InitializeComponent();
+            if (!DialogChrome.SetTitleIcon(TitleIcon)) TitleIcon.Visibility = Visibility.Collapsed;
             if (TryFindResource("DialogPlainTitleVisibility") is Visibility.Visible)
             {
                 // Keep the dropdowns and preview on the theme's recessed content surface.
@@ -72,6 +73,10 @@ namespace KillerScan.Controls
         }
         private void OK_Click(object sender, RoutedEventArgs e) => DialogResult = true;
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
-        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragMove();
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            try { DragMove(); }
+            catch (System.InvalidOperationException) { }   // the button was already up
+        }
     }
 }

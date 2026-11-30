@@ -13,8 +13,12 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--vendor-snapshot" })) { await VendorSnapshotTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--subnet" })) { await Subnet(); Console.WriteLine("PASS: IPv4 subnet boundaries."); return 0; }
             if (args.SequenceEqual(new[] { "--fingerprint-cancellation" })) { await EngineBehaviorTests.HttpFingerprintCancellation(); await EngineBehaviorTests.TlsFingerprintCancellation(); Console.WriteLine("PASS: active HTTP/TLS cancellation closes I/O and skips later ports."); return 0; }
+            if (args.SequenceEqual(new[] { "--http-large-pages" })) { await EngineBehaviorTests.HttpLargePages(); Console.WriteLine("PASS: large and stalled root pages keep their title and Server header."); return 0; }
+            if (args.SequenceEqual(new[] { "--port-check-cancellation" })) { await EngineBehaviorTests.DeepPortCheckCancellation(); Console.WriteLine("PASS: Stop ends a deep probe's port checks in flight."); return 0; }
             if (args.SequenceEqual(new[] { "--http-redirects" })) { await HttpRedirectTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--mac-cancellation" })) { await MacCancellationTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--arp-sweep" })) { await ArpSweepTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--discovery-recovery" })) { await DiscoveryRecoveryTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--snmp" })) { await SnmpTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--upload-accounting" })) { await UploadAccountingTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--scan-options" })) { await ScanOptionsTests.Run(); return 0; }
@@ -23,6 +27,7 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--mdns" })) { await MdnsTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--api-contract" })) { await ApiContractTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--dns-budget" })) { await DnsBudgetTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--hostname-ptr" })) { await HostnameCorroborationTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--binding" })) { await BindingTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--recognition" })) { await RecognitionTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--access" })) { await AccessTests.Run(); return 0; }
@@ -40,10 +45,15 @@ internal static class Program
             await Run("Bundled vendor database loads from the engine assembly", Vendors);
             await Run("Status text is English, numeric and free of double hyphens", StatusText);
             await Run("Quick scan reports stages, devices and host hooks through a fake platform", QuickScan);
+            await Run("On-link hosts that answer only ARP are discovered; off-link addresses are not", ArpSweepTests.Run);
+            await Run("Discovery recovery retains late responders", DiscoveryRecoveryTests.Run);
+            await Run("A scan that stalls before it starts says which step it stalled in", StallWatchdogTests.Run);
             await Run("A canceled token stops the scan", Canceled);
             await Run("Full scan preserves HTTP results, manual classification and saved names", EngineBehaviorTests.FullScan);
             await Run("HTTP fingerprint extracts the controlled title and Server header", EngineBehaviorTests.HttpFingerprintResults);
             await Run("Stop cancels a deep probe before device completion", EngineBehaviorTests.DeepProbeCancellation);
+            await Run("Stop ends a deep probe's port checks in flight", EngineBehaviorTests.DeepPortCheckCancellation);
+            await Run("Large and stalled root pages keep their title and Server header", EngineBehaviorTests.HttpLargePages);
             await Run("Stop cancels the wait for a stalled HTTP fingerprint", EngineBehaviorTests.HttpFingerprintCancellation);
             await Run("Stop cancels the wait for a stalled TLS fingerprint", EngineBehaviorTests.TlsFingerprintCancellation);
             Console.WriteLine("PASS: " + _passed + " engine regression checks.");

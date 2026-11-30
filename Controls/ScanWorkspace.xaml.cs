@@ -24,6 +24,8 @@ namespace KillerScan.Controls
         private ICollectionView? _filteredView;
         private bool _disposed;
         private bool _runDeepAfterScan;
+        /// <summary>The target the deep-after flag was loaded with; a scan of any other target does not inherit it.</summary>
+        private string _deepAfterTarget = string.Empty;
         private readonly TextBlock StatusText = new();
         private readonly TextBlock PaneTitle = new();
         private readonly ProgressBar ScanProgress = new() { Visibility = Visibility.Collapsed };
@@ -76,13 +78,13 @@ namespace KillerScan.Controls
             WireSession(_active);
             ApplyLocationHooks();
             InitializeLocationSuggestions();
-            ScanOptionsMenu.Attach(ScanOptionsButton, () => _active.Options,
-                value => { if (!_disposed && !IsScanning) _active.Options = value; },
-                new ScanOptionsMenu.AdapterHooks(() => AdapterChoice,
-                    value => { if (!_disposed && !IsScanning) AdapterChoice = value; },
-                    () => DemoMode ? [] : AvailableAdapters()));
+            ScanMenuButton.ContextMenuOpening += (_, e) => { e.Handled = true; OpenScanMenu(); };
+            InitTopologyPan();
+            SplitCorners(ScanBtn, "ScanSplitLeftCorners");
+            SplitCorners(ScanMenuButton, "ScanSplitRightCorners");
             ActivateSession();
             StartVendorNoticeTimer();
+            CaptureColumnDefaults();
             RestoreColumnLayout();
             FitMacColumn();
             // Themes and the interface font change the grid's font; the MAC column follows.
@@ -100,12 +102,9 @@ namespace KillerScan.Controls
             };
             ScanToolbar.SizeChanged += (_, _) => FitToolbarInputs();
             FilterBox.IsVisibleChanged += (_, _) => FitToolbarInputs();
-            DeepScanAllButton.IsVisibleChanged += (_, _) => FitToolbarInputs();
             // A language switch changes these buttons' widths without resizing the bar.
             ScanBtn.SizeChanged += (_, _) => FitToolbarInputs();
-            ScanOptionsButton.SizeChanged += (_, _) => FitToolbarInputs();
             LocationButton.SizeChanged += (_, _) => FitToolbarInputs();
-            DeepScanAllButton.SizeChanged += (_, _) => FitToolbarInputs();
             TopologyOrderButton.IsVisibleChanged += (_, _) => FitToolbarInputs();
             SubnetInput.TextChanged += (_, _) => { _active.SubnetText = Targets; StateChanged?.Invoke(this, EventArgs.Empty); };
             SubnetInput.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Scan(); e.Handled = true; } };
@@ -128,6 +127,9 @@ namespace KillerScan.Controls
             if (!_disposed) StateChanged?.Invoke(this, EventArgs.Empty);
         }
         public void Scan() { if (!_disposed) ScanBtn_Click(this, new RoutedEventArgs()); }
+
+        // Raised when Scan or Deep Scan starts a new run, never for Stop or a press the running work ignores.
+        internal event Action? ScanStarting;
         public void Stop() { _active.Cts?.Cancel(); _rescanCts?.Cancel(); }
         public void DeepScan() { if (!_disposed) DeepScanAll_Click(this, new RoutedEventArgs()); }
         private void FitToolbarInputs()
@@ -235,6 +237,7 @@ namespace KillerScan.Controls
             if (_disposed || IsScanning) return;
             LoadProfile(profile);
             _runDeepAfterScan = profile.DeepScanAfter;
+            _deepAfterTarget = profile.Target;
             Scan();
         }
         internal void LoadProfile(ScanProfile profile)

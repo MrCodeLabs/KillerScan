@@ -26,12 +26,36 @@ namespace KillerScan.Controls
                 session.Progress = progress;
                 ScanProgress.Value = progress;
             });
+            // A host is listed the moment it answers, as a bare address; the probed device
+            // replaces that row in place when it arrives.
+            session.Scanner.HostAnswered += ip => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_disposed || session.Cts == null || session.Devices.Any(d => d.IpAddress == ip)) return;
+                var row = new NetworkDevice { IpAddress = ip };
+                session.Pending.Add(row);
+                session.Devices.Add(row);
+                RefreshDeviceCount();
+            }));
             session.Scanner.DeviceFound += device => Dispatcher.Invoke(() =>
             {
                 if (_disposed) return;
-                session.Devices.Add(device);
+                int at = -1;
+                // Replaces the bare row, or a device re-reported after its MAC was cleared.
+                for (int i = 0; i < session.Devices.Count; i++)
+                    if (session.Devices[i].IpAddress == device.IpAddress) { at = i; break; }
+                if (at >= 0) { session.Pending.Remove(session.Devices[at]); session.Devices[at] = device; }
+                else session.Devices.Add(device);
                 RefreshDeviceCount();
             });
+        }
+
+        /// <summary>Drops the bare rows whose probe never reported, so a finished or stopped scan
+        /// lists only devices the scanner returned.</summary>
+        private void DropPendingRows(ScanSession session)
+        {
+            foreach (var row in session.Pending) session.Devices.Remove(row);
+            session.Pending.Clear();
+            RefreshDeviceCount();
         }
 
         private async void ScanBtn_Click(object sender, RoutedEventArgs e)
@@ -39,6 +63,7 @@ namespace KillerScan.Controls
             if (_disposed) return;
             if (_active.Cts != null) { Stop(); return; }
             if (_rescanCts != null) return;
+            ScanStarting?.Invoke();
             if (DemoMode) { GenerateDemoScan(); return; }
             var targets = ScanTargets.Parse(Targets);
             if (!targets.Ok)
@@ -63,6 +88,7 @@ namespace KillerScan.Controls
             _active.Completion = ScanCompletion.Partial;
             _active.Refresh = null;
             _active.Devices.Clear();
+            _active.Pending.Clear();
             _topologyPositions.Clear();
             var cts = new CancellationTokenSource();
             _active.Cts = cts;
@@ -78,6 +104,7 @@ namespace KillerScan.Controls
             StateChanged?.Invoke(this, EventArgs.Empty);
             bool completed = false;
             var options = _active.Options;
+            if (!string.Equals(Targets.Trim(), _deepAfterTarget.Trim(), StringComparison.OrdinalIgnoreCase)) _runDeepAfterScan = false;
             bool runDeep = _runDeepAfterScan;
             // The run belongs to the Location it started in; switching is locked until it ends.
             var location = _location;
@@ -86,12 +113,16 @@ namespace KillerScan.Controls
             try
             {
                 await _active.Scanner.ScanSubnetAsync(_active.SubnetText, cts.Token, options, fullScan: true);
+                // Before anything records the run, so a bare row never reaches history.
+                if (!_disposed) DropPendingRows(_active);
                 completed = !cts.IsCancellationRequested && !_disposed;
                 if (completed)
                 {
                     // Deleted elsewhere while scanning: the results stay, as a Temporary scan.
                     // A demo's fabricated network says nothing about the adapter of the PC running it.
                     if (!DemoData.Enabled) _active.Network = await IdentifyNetwork();
+                    // Stop pressed during that wait ends the run here: no configured deep pass follows it.
+                    if (cts.IsCancellationRequested) runDeep = false;
                     // Checked after that wait, right before the write it protects.
                     bool left = LeaveDeletedLocation();
                     if (left) location = _location;
@@ -114,6 +145,7 @@ namespace KillerScan.Controls
             {
                 _active.Cts = null;
                 cts.Dispose();
+                if (!_disposed) DropPendingRows(_active);
                 bool deep = completed && runDeep && _active.Devices.Count > 0 && !_disposed;
                 _scanCompleted = completed;
                 // A Location deleted elsewhere while this scan ran is left now, however it ended;

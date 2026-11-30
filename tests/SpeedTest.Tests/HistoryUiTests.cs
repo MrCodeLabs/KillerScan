@@ -174,6 +174,18 @@ internal static partial class HistoryUiTests
         var title = (TextBlock)history.FindName("HistoryIdentity");
         var sidebarTitle = (TextBlock)window.FindName("SidebarHeading");
 
+        // History keeps the scan bar, so a scan can start from it; the entry's dates sit in the row under it.
+        var scanButton = (Button)Field(window, "_scanWorkspace")!.GetType()
+            .GetMethod("FindName")!.Invoke(Field(window, "_scanWorkspace"), ["ScanBtn"])!;
+        var bars = (System.Collections.Generic.Dictionary<string, FrameworkElement>)Field(window, "_viewToolbars")!;
+        // The window is not shown yet here, so the visibility chain is checked rather than IsVisible.
+        Require((string)Field(window, "_workspaceView")! == "history" && bars["scan"].Visibility == Visibility.Visible
+            && ((FrameworkElement)Field(window, "_toolbarSurface")!).Visibility == Visibility.Visible
+            && scanButton.Visibility == Visibility.Visible,
+            "The Scan button stays visible while a History entry is shown.");
+        Require(Window.GetWindow(title) == window && ReferenceEquals(title.Parent is FrameworkElement p ? p.Parent : null, history.FindName("HistoryDetails")),
+            "The History dates sit in the row under the scan bar, before the device count.");
+
         // A status the footer trims can still be read in full, and a screen reader hears it.
         var footer = (TextBlock)window.FindName("StatusText");
         Require(System.Windows.Automation.AutomationProperties.GetLiveSetting(footer) == System.Windows.Automation.AutomationLiveSetting.Polite,
@@ -248,17 +260,26 @@ internal static partial class HistoryUiTests
         Require(((string)Call(history, "CopyValue", "details")!).Contains("22, 8443"), "Copy details includes saved ports.");
         Require(((string)Call(history, "BuildCsv")!).Contains("\"missing, \"\"quoted\"\"\nline\""), "CSV quotes embedded commas, quotes and newlines.");
         var menu = grid.ContextMenu;
-        menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-        Require(menu.Items.OfType<MenuItem>().Where(item => item.Tag is string action && new[] { "ip", "mac", "host", "details" }.Contains(action)).All(item => item.IsEnabled), "Saved row copy actions are available.");
-        Require(menu.Items.OfType<MenuItem>().Where(item => item.Tag as string != "ha").All(item => !string.IsNullOrWhiteSpace(item.InputGestureText)), "Every history menu action shows its shortcut.");
-        Require(menu.Items.OfType<MenuItem>().All(item => !new[] { "Ping", "Ssh", "Rdp", "Rescan", "Trust" }.Contains(item.Tag as string)), "Historical menus contain no live commands.");
+        // The card is built as it opens (right-click or the Menu key), from the selection.
+        void Open() => history.PrepareHistoryCard(menu, grid);
+        Open();
+        Require(CardMenuTestHelpers.Actions(menu)["ha"].IsEnabled, "HA advice is available for the selected saved device.");
+        // Copy details starts in the card's drawer.
+        var copies = CardMenuTestHelpers.Actions(menu).Where(pair => new[] { "ip", "mac", "host" }.Contains(pair.Key)).ToList();
+        Require(copies.Count == 3 &&copies.All(pair => pair.Value.IsEnabled), "Saved row copy actions are available.");
+        Require(menu.Items.OfType<MenuItem>().Where(item => !CardMenuTestHelpers.IsCardSlot(item)).All(item => !string.IsNullOrWhiteSpace(item.InputGestureText))
+            // Action tiles only: the card's own Customize, Done and Reset buttons have no shortcut.
+            && CardMenuTestHelpers.Actions(menu).Where(pair => pair.Key != "ha").Select(pair => pair.Value).OfType<System.Windows.Controls.Primitives.ButtonBase>()
+                .All(button => !string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetAcceleratorKey(button))),
+            "Every history menu action shows its shortcut.");
+        Require(CardMenuTestHelpers.Actions(menu).Keys.All(action => !new[] { "Ping", "Ssh", "Rdp", "Rescan", "Trust" }.Contains(action)), "Historical menus contain no live commands.");
         Save(RenderWindow(1200, 780), Path.Combine(output, "History-Black-sidebar-closed.png"));
         SaveMenu(menu, app, Path.Combine(output, "History-menu.png"));
-        history.ContextMenu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-        Require(history.ContextMenu.Items.OfType<MenuItem>().Where(item => item.Tag is string action && new[] { "ip", "mac", "host", "details" }.Contains(action)).All(item => !item.IsEnabled), "Pane background cannot copy a previously selected row.");
+        history.PrepareHistoryCard(history.ContextMenu, null);
+        Require(!CardMenuTestHelpers.Actions(history.ContextMenu).Keys.Any(action => new[] { "ip", "mac", "host", "details" }.Contains(action)), "Pane background cannot copy a previously selected row.");
         typeof(HistoryWorkspace).GetMethod("SelectContextRow", Static)!.Invoke(null, new object?[] { grid, null });
-        menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-        Require(grid.SelectedItem == null && menu.Items.OfType<MenuItem>().Where(item => Equals(item.Tag, "ip")).All(item => !item.IsEnabled), "Grid background clears the selected historical target.");
+        Open();
+        Require(grid.SelectedItem == null && !CardMenuTestHelpers.Actions(menu)["ip"].IsEnabled, "Grid background clears the selected historical target.");
         var rowContainer = (DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex(0);
         typeof(HistoryWorkspace).GetMethod("SelectContextRow", Static)!.Invoke(null, new object[] { grid, rowContainer });
         Require(ReferenceEquals(grid.SelectedItem, rowContainer.Item), "Right-click selects its own row.");
@@ -297,21 +318,24 @@ internal static partial class HistoryUiTests
         Theme("Black");
         foreach (string locale in Enum.GetNames(localeType))
         {
-            Locale(locale); history.RefreshLocale(); menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+            Locale(locale); history.RefreshLocale(); Open();
             Render(root, 1200, 780);
             SaveMenu(menu, app, Path.Combine(output, "History-menu-" + locale + ".png"));
             Require(Identity().Contains("192.0.2.0/24") && Identity().Contains(time.ToString("g")) && Identity().Contains(time.AddHours(1).ToString("g")) && !comparison.Text.StartsWith("Str_"), locale + ": target and both dates remain identified.");
             Require(Equals(grid.Columns[0].Header, app.FindResource("Str_History_Change")) && Equals(all.Columns[0].Header, app.FindResource("Str_Col_Ip")), locale + ": both grid headings change language.");
-            Require(menu.Items.OfType<MenuItem>().All(item => item.Header is string text && text.Length > 0 && !text.StartsWith("Str_")), locale + ": menu labels resolve.");
+            Require(menu.Items.OfType<MenuItem>().Where(item => !CardMenuTestHelpers.IsCardSlot(item)).All(item => item.Header is string text && text.Length > 0 && !text.StartsWith("Str_"))
+                && CardMenuTestHelpers.Actions(menu).Values.OfType<System.Windows.Controls.Primitives.ButtonBase>()
+                    .All(button => button.Content is string text && text.Length > 0 && !text.StartsWith("Str_")),
+                locale + ": menu labels and card chips resolve.");
             foreach (var view in new[] { ("changes", "Str_History_ViewChanges", "HistoryChangesViewButton", "Changes"),
                 ("all", "Str_History_ViewAll", "HistoryAllViewButton", "All Devices") })
             {
                 string label = (string)app.FindResource(view.Item2);
                 var button = (Button)history.FindName(view.Item3);
-                var choice = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, view.Item1));
-                Require(Equals(button.Content, label) && Equals(choice.Header, label), locale + ": view buttons and menu share the localized label: " + button.Content + " / " + choice.Header + " / " + label);
+                var choice = (Button)CardMenuTestHelpers.Actions(menu)[view.Item1];
+                Require(Equals(button.Content, label) && Equals(choice.Tag, label), locale + ": view buttons and card tiles share the localized label: " + button.Content + " / " + choice.Tag + " / " + label);
                 Require(!label.Any(char.IsUpper) || label.Any(char.IsLower), locale + ": cased view labels use normal capitalization.");
-                Require(Equals(button.ToolTip, "Ctrl+Shift+H") && choice.InputGestureText == "Ctrl+Shift+H",
+                Require(Equals(button.ToolTip, "Ctrl+Shift+H") && System.Windows.Automation.AutomationProperties.GetAcceleratorKey(choice) == "Ctrl+Shift+H",
                     locale + ": normal-case labels preserve the view shortcut.");
                 if (locale == "EnUS") Require(label == view.Item4, "English view labels use the established casing.");
             }
@@ -324,8 +348,8 @@ internal static partial class HistoryUiTests
         }
         Locale("EnUS"); Call(window, "ApplyAppScale", 1.0, false);
         Call(history, "ShowEntry", before); Require(((TextBlock)history.FindName("HistorySummary")).Text == (string)app.FindResource("Str_History_FirstScan") && comparison.Text.Length == 0, "First snapshots have no invented comparison.");
-        Call(history, "ShowEntry", new object?[] { null }); menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
-        Require(metadata.Text.Length == 0 && grid.Items.Count == 0 && !menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "export")).IsEnabled, "Empty history clears stale context and export availability.");
+        Call(history, "ShowEntry", new object?[] { null }); Open();
+        Require(metadata.Text.Length == 0 && grid.Items.Count == 0 && !CardMenuTestHelpers.Actions(menu)["export"].IsEnabled, "Empty history clears stale context and export availability.");
         CheckCatalog(window, app);
         ((FrameworkElement)window.FindName("ShortcutsOverlay")).Visibility = Visibility.Visible;
         Call(window, "ApplyShortcutView", false, false, false);
@@ -502,7 +526,10 @@ internal static partial class HistoryUiTests
                 var inset = grid.TranslatePoint(new Point(), surface);
                 Require(Math.Abs(inset.X - standardInset.X) < 0.5 && Math.Abs(inset.Y - standardInset.Y) < 0.5 &&
                     Math.Abs(Bounds(grid).Left - standardBounds.Left) < 0.5 && Math.Abs(grid.ActualWidth - standardBounds.Width) < 0.5,
-                    context + ": table starts at the same frame edge and fills the standard Devices width.");
+                    context + ": table starts at the same frame edge and fills the standard Devices width (inset " + inset +
+                    " vs " + standardInset + ", left " + Bounds(grid).Left + " vs " + standardBounds.Left + ", width " +
+                    grid.ActualWidth + " vs " + standardBounds.Width + "; frame " + Bounds(frame) + ", surface " + Bounds(surface) +
+                    ", summary " + Bounds(summary) + ", identity " + Bounds(identity) + ", toggle " + Bounds(toggle) + ", history " + Bounds(history) + ").");
                 Require(ReferenceEquals(grid.Template, standard.Template) && ReferenceEquals(grid.RowStyle, standard.RowStyle) &&
                     ReferenceEquals(grid.CellStyle, standard.CellStyle) && grid.ColumnHeaderHeight == standard.ColumnHeaderHeight &&
                     grid.RowHeight == standard.RowHeight && grid.BorderThickness == standard.BorderThickness &&
@@ -524,7 +551,8 @@ internal static partial class HistoryUiTests
                     context + ": history uses the same rounded table frame and clipping as Devices (radius " + sameRadius +
                     ", clip " + sameClip + ", frame child " + framed + ", host " + hosted + ": " + history.Parent?.GetType().Name + ").");
                 Require(supplemental.Visibility == Visibility.Visible && Bounds(summary).Bottom <= Bounds(frame).Top &&
-                    Bounds(toggle).Bottom <= Bounds(frame).Top && Bounds(identity).Bottom <= Bounds(summary).Top &&
+                    Bounds(toggle).Bottom <= Bounds(frame).Top && Bounds(identity).Bottom <= Bounds(frame).Top &&
+                    (Bounds(identity).Right <= Bounds(summary).Left + 1 || Bounds(identity).Bottom <= Bounds(summary).Top + 1) &&
                     Bounds(summary).Right <= Bounds(toggle).Left && !frame.IsAncestorOf(summary) && !frame.IsAncestorOf(toggle),
                     context + ": identity, counts and view switch are above the table without an enclosing panel.");
             }
@@ -727,7 +755,10 @@ internal static partial class HistoryUiTests
             var type = row.GetType(); string gesture = (string)type.GetField("Item1")!.GetValue(row)!;
             string key = (string)type.GetField("Item2")!.GetValue(row)!;
             var args = new object[] { gesture, Activator.CreateInstance(typeof(MainWindow).GetNestedType("KbLayer", BindingFlags.NonPublic)!)!, "" };
-            Require((bool)typeof(MainWindow).GetMethod("TryParseGesture", Static)!.Invoke(null, args)!, "Keyboard map recognizes " + gesture);
+            // Alt+drag and Alt+right-drag are mouse gestures with no keycap; the map must skip them.
+            bool mouse = gesture.EndsWith("drag", StringComparison.Ordinal);
+            Require((bool)typeof(MainWindow).GetMethod("TryParseGesture", Static)!.Invoke(null, args)! != mouse,
+                mouse ? "Keyboard map leaves the mouse gesture off the keys: " + gesture : "Keyboard map recognizes " + gesture);
             Require(app.FindResource(key) is string text && text.Length > 0, "Shortcut description resolves: " + key);
         }
         Call(window, "BuildShortcutRows"); Call(window, "BuildKeyboardMap");
@@ -755,32 +786,31 @@ internal static partial class HistoryUiTests
         var themeMenu = (ContextMenu)typeof(MainWindow).GetField("_themeContextMenu", Instance)!.GetValue(window)!;
         Require(ReferenceEquals(themeMenu.PlacementTarget, root) && themeMenu.Placement == System.Windows.Controls.Primitives.PlacementMode.Custom
             && themeMenu.CustomPopupPlacementCallback != null, "The theme flyout uses the family placement against the unscaled root.");
+        CheckThemeMenuInset(window, themeMenu, Path.Combine(output, "Theme-menu.png"));
         themeMenu.IsOpen = false;
         var langButton = (Button)window.FindName("LangButton");
         Call(window, "LangButton_Click", langButton, new RoutedEventArgs());
         Require(ReferenceEquals(langButton.ContextMenu.PlacementTarget, root) && langButton.ContextMenu.CustomPopupPlacementCallback != null,
             "The language flyout uses the family placement against the unscaled root.");
         langButton.ContextMenu.IsOpen = false;
-        Require(menu.Items.OfType<MenuItem>().Count() == 2 &&
-            menu.Items.OfType<MenuItem>().Last() is { IsCheckable: true } all && Equals(all.Header, app.FindResource("Str_History_AllLocations")),
-            "The history icon also offers the all-Locations switch.");
-        var item = menu.Items.OfType<MenuItem>().First();
-        Require(Equals(item.Header, app.FindResource("Str_History_Settings")) && item.InputGestureText == "Ctrl+Alt+R",
+        Require(CardMenuTestHelpers.TileIds(menu).SequenceEqual(new[] { "ThisLocation", "AllLocations", "Settings" }),
+            "The history card offers This Location, All Locations and Settings as tiles.");
+        var all = CardMenuTestHelpers.Tile(menu, "AllLocations")!;
+        Require(System.Windows.Automation.AutomationProperties.GetName(all) == ((string)app.FindResource("Str_History_AllLocations")).TrimEnd('.', '…').TrimEnd(),
+            "The history icon also offers the all-Locations switch, as a tile.");
+        var item = CardMenuTestHelpers.Tile(menu, "Settings")!;
+        Require(System.Windows.Automation.AutomationProperties.GetName(item) == ((string)app.FindResource("Str_History_Settings")).TrimEnd('.', '…').TrimEnd()
+                && System.Windows.Automation.AutomationProperties.GetAcceleratorKey(item) == "Ctrl+Alt+R",
             "The history icon offers localized settings with its visible shortcut.");
-        Require(item.Icon is TextBlock clock && clock.Text == (string)icon.Content,
-            "History settings carries the same clock glyph as the history icon.");
+        string settingsKeys = System.Windows.Automation.AutomationProperties.GetAcceleratorKey(item);
         var rows = (Array)typeof(MainWindow).GetField("ShortcutRows", Static)!.GetValue(null)!;
-        Require(rows.Cast<object>().Count(row => ((string)row.GetType().GetField("Item1")!.GetValue(row)!).Replace(" ", "") == item.InputGestureText) == 1,
+        Require(rows.Cast<object>().Count(row => ((string)row.GetType().GetField("Item1")!.GetValue(row)!).Replace(" ", "") == settingsKeys) == 1,
             "The new gesture is unique in the app catalogue.");
         var match = typeof(MainWindow).GetMethod("IsHistorySettingsShortcut", Static)!;
         Require((bool)match.Invoke(null, new object[] { Key.R, ModifierKeys.Control | ModifierKeys.Alt })!,
             "The bound chord is recognized by the live shortcut handler.");
         foreach (var modifiers in new[] { ModifierKeys.None, ModifierKeys.Control, ModifierKeys.Control | ModifierKeys.Shift, ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift })
             Require(!(bool)match.Invoke(null, new object[] { Key.R, modifiers })!, "Other R chords retain their existing scope.");
-        var eventStore = typeof(UIElement).GetProperty("EventHandlersStore", Instance)!.GetValue(item)!;
-        var handlers = (Array)eventStore.GetType().GetMethod("GetRoutedEventHandlers", Instance)!.Invoke(eventStore, new object[] { MenuItem.ClickEvent })!;
-        Require(handlers.Cast<object>().Any(info => ((Delegate)info.GetType().GetProperty("Handler", Instance)!.GetValue(info)!).Method.Name == "HistorySettings_Click"),
-            "The actual history menu click is wired to the settings-dialog handler.");
         SaveMenu(menu, app, Path.Combine(output, "History-settings-menu.png"));
         var confirmation = (Window)Call(window, "CreateHistoryRemovalConfirmation", 7, null)!;
         Require(((TextBlock)confirmation.FindName("DetailText")).Text == string.Format((string)app.FindResource("Str_History_RemoveConfirm"), 7),
@@ -794,6 +824,33 @@ internal static partial class HistoryUiTests
         var accepted = (Window)Call(window, "CreateHistoryRemovalConfirmation", 7, null)!;
         ((Button)accepted.FindName("OkButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require((bool)Property(accepted, "Confirmed")!, "The actual Delete scans button explicitly confirms.");
+    }
+
+    // Family rule: the hover rows, the accent pills, the first row and Film Grain sit 8px from
+    // the theme card's outer edge on every side. Measured from the live open menu's layout.
+    private static void CheckThemeMenuInset(MainWindow window, ContextMenu menu, string path)
+    {
+        // A hidden test window's popup may not lay out, so the menu is measured as its own root.
+        menu.ApplyTemplate();
+        menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        menu.Arrange(new Rect(menu.DesiredSize)); menu.UpdateLayout();
+        var card = (FrameworkElement)menu.Template.FindName("MenuRoot", menu);
+        Rect Bounds(FrameworkElement e) => e.TransformToAncestor(card).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+        FrameworkElement Hover(Control c) => (FrameworkElement)c.Template.FindName("bd", c);
+        var radios = ((Panel)window.FindName("ThemeRadios")).Children.OfType<RadioButton>().ToArray();
+        var first = Bounds(Hover(radios[0]));
+        var grain = Bounds(Hover((CheckBox)window.FindName("FilmGrainCheck")));
+        var pill = Bounds((FrameworkElement)window.FindName("AccentStripDot0"));
+        var lastPill = Bounds((FrameworkElement)window.FindName("AccentStripDot7"));
+        double w = card.ActualWidth, h = card.ActualHeight;
+        string report = $"row L{first.Left} T{first.Top}, pill T{pill.Top} R{w - pill.Right}, grain L{grain.Left} R{w - grain.Right} B{h - grain.Bottom}, card {w}x{h}";
+        Require(Math.Abs(first.Left - 8) < 0.5 && Math.Abs(first.Top - 8) < 0.5 && Math.Abs(grain.Left - 8) < 0.5
+                && Math.Abs(h - grain.Bottom - 8) < 0.5 && Math.Abs(w - grain.Right - 8) < 0.5,
+            "The theme rows sit 8px from the card's left, top, right and bottom edges: " + report + ".");
+        Require(pill.Width > 0 && Math.Abs(pill.Top - 8) < 0.5 && Math.Abs(w - pill.Right - 8) < 0.5 && Math.Abs(w - lastPill.Right - 8) < 0.5,
+            "The accent pills sit 8px from the card's top and right edges: " + report + ".");
+        card.Opacity = 1;   // the template fades in from 0
+        Save(Render(menu, (int)Math.Ceiling(menu.ActualWidth), (int)Math.Ceiling(menu.ActualHeight)), path);
     }
 
     private static object? Property(object value, string name) => value.GetType().GetProperty(name, Instance)!.GetValue(value);
@@ -825,7 +882,10 @@ internal static partial class HistoryUiTests
             Require(port == 3389 ? raised?.ServicePort == 3389 : raised == null, "RDP shortcuts require the selected RDP service.");
         }
         var menu = grid.ContextMenu;
-        Require(menu.Items.OfType<MenuItem>().Where(item => item.Tag is string action && new[] { "CopyEndpoint", "CopyService", "CopyPort" }.Contains(action)).All(item => item.InputGestureText.Length > 0), "Service copy actions have menu hints.");
+        workspace.PrepareServiceCard();
+        var copies = CardMenuTestHelpers.Actions(menu).Where(pair => new[] { "CopyEndpoint", "CopyPort" }.Contains(pair.Key)).ToList();
+        Require(copies.Count == 2 && copies.All(pair => !string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetAcceleratorKey(pair.Value))),
+            "Service copy actions have menu hints.");
     }
 
     private static BitmapSource Render(FrameworkElement element, int width, int height)

@@ -14,33 +14,40 @@ namespace KillerScan.Controls
     {
         private static readonly Dictionary<string, string[]> TopologyChoices = new()
         {
-            ["Pattern"] = ["Hierarchy", "Radial"],
-            ["Orientation"] = ["Vertical", "Horizontal"],
+            ["Pattern"] = ["Hierarchy", "Radial", "Ring", "Grid"],
+            // The stored names of the first two predate the reversed directions, so saved settings still load.
+            ["Orientation"] = ["Vertical", "VerticalUp", "Horizontal", "HorizontalLeft"],
             ["NodeScale"] = ["75", "100", "125", "150", "200"],
             ["Font"] = ["Default", "Segoe UI", "Arial", "Consolas", "Tahoma"],
             ["FontSize"] = ["10", "11", "12", "14", "16", "18"],
-            ["Links"] = ["On", "Off"]
+            ["Links"] = ["On", "Off"],
+            // Straight: dotted, card to card, under any card in the way. Curved: solid, bending around them.
+            ["LinkStyle"] = ["Straight", "Curved"]
         };
         private readonly Dictionary<string, string> _topologyOptions = new()
         {
             ["Pattern"] = "Hierarchy", ["Orientation"] = "Vertical", ["NodeScale"] = "100",
-            ["Font"] = "Default", ["FontSize"] = "11", ["Links"] = "On"
+            ["Font"] = "Default", ["FontSize"] = "11", ["Links"] = "On", ["LinkStyle"] = "Straight"
         };
 
         private double TopologyScale => double.Parse(_topologyOptions["NodeScale"], CultureInfo.InvariantCulture) / 100;
         private double TopologyFontSize => double.Parse(_topologyOptions["FontSize"], CultureInfo.InvariantCulture);
+        // The card text: the topology font size at the Box size, so 200% draws twice as large.
+        private double TopologyCardFontSize => TopologyFontSize * TopologyScale;
         private double DefaultTopologyNodeWidth => 126 * TopologyScale;
         private double TopologyNodeWidth => Math.Max(DefaultTopologyNodeWidth, _topologyCardSize.Width);
-        // Just the two lines, the 3px ring and 2px of air: no fixed floor, so a card only grows
-        // when the topology font does.
-        private double DefaultTopologyNodeHeight => Math.Ceiling(TopologyFontSize * 2.66 + 7);
+        // Just the two lines, the outline and the card's air at the Box size: no fixed floor, so a
+        // card only grows when the topology font or the Box size does.
+        private double DefaultTopologyNodeHeight => Math.Ceiling(TopologyCardFontSize * 2.66 + 5 * TopologyScale + 2);
         private double TopologyNodeHeight => Math.Max(DefaultTopologyNodeHeight, _topologyCardSize.Height);
 
         /// <summary>The largest card the last build measured. Cards size to their text, so a long
         /// name is wider than the default slot; the layout spaces by this so none overlap or leave
         /// the canvas (RefreshTopology).</summary>
         private Size _topologyCardSize;
-        private bool TopologyHorizontal => _topologyOptions["Orientation"] == "Horizontal";
+        private bool TopologyHorizontal => _topologyOptions["Orientation"].StartsWith("Horizontal", StringComparison.Ordinal);
+        // Bottom to top and right to left: the same layout, mirrored along its depth.
+        private bool TopologyReversed => _topologyOptions["Orientation"] is "VerticalUp" or "HorizontalLeft";
 
         private void LoadTopologySettings()
         {
@@ -49,62 +56,102 @@ namespace KillerScan.Controls
                 string? value = App.GetSetting("Topology" + name);
                 if (value != null && TopologyChoices[name].Contains(value)) _topologyOptions[name] = value;
             }
+            TopologyOrderButton.ContextMenuOpening += (_, _) => PrepareTopologyCard();
+            PrepareTopologyCard();
+        }
+
+        /// <summary>
+        /// The topology card: the four orders as checked tiles on Ctrl+1 to Ctrl+4, the layout choices as
+        /// flyout tiles, Links and Reset, then the three picture formats. Built as it opens, so the checks
+        /// follow the shortcuts and the captions follow the current language.
+        /// </summary>
+        internal void PrepareTopologyCard()
+        {
             var menu = TopologyOrderButton.ContextMenu;
+            if (menu == null) return;
+            var card = ScanCards.Prepare(menu);
+            // The Topology tab's own icon, and no subtitle: the order tiles are only the first row of this card.
+            card.Items.Add(ScanCards.Header(card, Loc("Str_Topology_Settings"),
+                icon: KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush")));
+            var order = new[]
+            {
+                (TopologyOrder.Role, "Str_Topology_ByRole", "Ctrl+1", ""), (TopologyOrder.Type, "Str_Topology_ByType", "Ctrl+2", ""),
+                (TopologyOrder.Ip, "Str_Topology_ByIp", "Ctrl+3", ""), (TopologyOrder.Vendor, "Str_Topology_ByVendor", "Ctrl+4", ""),
+            }.Select(o => new KillerFamily.Controls.CardTile(o.Item4, Loc(o.Item2), o.Item3,
+                () => { if (_topologyOrder != o.Item1) SetTopologyOrder(o.Item1); })
+                { Id = "Order" + o.Item1, Checked = _topologyOrder == o.Item1 }).ToList();
+
+            var layout = new List<KillerFamily.Controls.CardTile>();
             foreach (string name in TopologyChoices.Keys.Where(name => name != "Links"))
             {
-                int glyph = name switch { "Pattern" => 0xE968, "Orientation" => 0xE7AD, "NodeScale" => 0xE799, "FontSize" => 0xE8E9, _ => 0xE8D2 };
-                var group = new MenuItem { Icon = MenuGlyph.Create(glyph) };
-                group.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Topology_" + name);
+                // Pattern and Orientation open a small tile card, one tile per choice with its own picture.
+                if (name is "Pattern" or "Orientation" or "LinkStyle")
+                {
+                    var tiles = TopologyChoices[name].Select(value => new KillerFamily.Controls.CardTile(
+                        value switch { "Straight" => "", "Curved" => "", _ => TopologyChoiceGlyph(value) }, Loc("Str_Topology_" + value), null, () => SetTopologyOption(name, value))
+                        { Id = name + value, Checked = _topologyOptions[name] == value }).ToList();
+                    layout.Add(new KillerFamily.Controls.CardTile(name == "Pattern" ? "" : "", Loc("Str_Topology_" + name), null, null)
+                        { Id = name, FlyoutTiles = [tiles] });
+                    if (name == "LinkStyle") layout[^1] = layout[^1] with { Glyph = "" };
+                    continue;
+                }
+                int glyph = name switch { "NodeScale" => 0xE799, "FontSize" => 0xE8E9, _ => 0xE8D2 };
+                var rows = new List<object>();
                 foreach (string value in TopologyChoices[name])
                 {
-                    var item = new MenuItem { Tag = name + "=" + value, IsCheckable = true, Icon = MenuGlyph.Create(glyph) };
-                    if (name is "Pattern" or "Orientation" || value == "Default")
+                    var item = new MenuItem { Tag = name + "=" + value, IsCheckable = true, Icon = MenuGlyph.Create(glyph),
+                        IsChecked = _topologyOptions.TryGetValue(name, out string? current) && current == value };
+                    if (value == "Default")
                         item.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Topology_" + value);
                     else item.Header = name == "NodeScale" ? value + "%" : value;
                     item.Click += TopologySetting_Click;
-                    group.Items.Add(item);
+                    rows.Add(item);
                 }
-                menu.Items.Add(group);
+                layout.Add(ScanCards.Flyout(char.ConvertFromUtf32(glyph), Loc("Str_Topology_" + name), null, rows) with { Id = name, Mirror = true });
             }
-            AddTopologyZoomMenu(menu);
-            var links = new MenuItem { Tag = "Links", IsCheckable = true, Icon = MenuGlyph.Create(0xE71B) };
-            links.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Topology_Links");
-            links.Click += TopologySetting_Click;
-            menu.Items.Add(links);
-            var reset = new MenuItem { Icon = MenuGlyph.Create(0xE72C) };
-            reset.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Topology_Reset");
-            reset.Click += TopologyReset_Click;
-            menu.Items.Add(reset);
-            menu.Items.Add(new Separator());
-            var export = new MenuItem { Icon = MenuGlyph.Create(0xE896) };
-            export.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_TT_Export");
-            foreach (var entry in new (string Key, RoutedEventHandler Handler)[]
+            layout.Add(ScanCards.Flyout("", _topologyZoom.ToString("P0"), "Ctrl+Wheel", TopologyZoomRows()) with { Id = "Zoom", Mirror = true });
+            layout.Add(new KillerFamily.Controls.CardTile("", Loc("Str_Topology_Links"), null,
+                () => TopologySetting_Click(new MenuItem { Tag = "Links" }, new RoutedEventArgs()))
+                { Id = "Links", Checked = _topologyOptions["Links"] == "On" });
+            layout.Add(new KillerFamily.Controls.CardTile("", Loc("Str_Topology_Reset"), null,
+                () => TopologyReset_Click(this, new RoutedEventArgs())) { Id = "Reset" });
+
+            // The three picture formats, the same three the export button offers in this view. Each says what it
+            // does ("Export to JPG"), never just the format's name (Steve 2026-11-29).
+            var export = new List<KillerFamily.Controls.CardTile>
             {
-                ("Str_Export_SnapPngAlpha", ExportSnapshotPngAlpha_Click),
-                ("Str_Export_SnapJpeg", ExportSnapshotJpeg_Click),
-                ("Str_Export_SnapSvg", ExportSnapshotSvg_Click)
-            })
-            {
-                var item = new MenuItem { Icon = MenuGlyph.Create(entry.Key == "Str_Export_SnapSvg" ? 0xEB9F : 0xE91B) };
-                item.SetResourceReference(HeaderedItemsControl.HeaderProperty, entry.Key);
-                item.Click += entry.Handler;
-                export.Items.Add(item);
-            }
-            menu.Items.Add(export);
+                new("", Loc("Str_Export_SnapPngAlpha"), "Ctrl+Shift+G", () => ExportSnapshotPngAlpha_Click(this, new RoutedEventArgs())) { Id = "Png" },
+                new("", Loc("Str_Export_SnapJpeg"), "Ctrl+Shift+J", () => ExportSnapshotJpeg_Click(this, new RoutedEventArgs())) { Id = "Jpeg" },
+                new("", Loc("Str_Export_SnapSvg"), "Ctrl+Alt+H", () => ExportSnapshotSvg_Click(this, new RoutedEventArgs())) { Id = "Svg" },
+            };
+            card.Items.Add(ScanCards.Grid(card, order, layout, export));
         }
+
+        private static string TopologyChoiceGlyph(string value) => value switch
+        {
+            "Hierarchy" => "", "Radial" => "", "Ring" => "", "Grid" => "", "Lanes" => "",
+            "Vertical" => "", "VerticalUp" => "", "Horizontal" => "", "HorizontalLeft" => "",
+            _ => ""
+        };
 
         private void TopologySetting_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not MenuItem { Tag: string tag }) return;
-            if (tag == "Links") _topologyOptions["Links"] = _topologyOptions["Links"] == "On" ? "Off" : "On";
-            else
+            if (tag == "Links")
             {
-                string[] parts = tag.Split('=');
-                if (parts.Length != 2 || !TopologyChoices.TryGetValue(parts[0], out var choices) ||
-                    !choices.Contains(parts[1])) return;
-                _topologyOptions[parts[0]] = parts[1];
+                _topologyOptions["Links"] = _topologyOptions["Links"] == "On" ? "Off" : "On";
+                SaveTopologySettings(false);
+                return;
             }
-            SaveTopologySettings(tag != "Links" && !tag.StartsWith("Font=", StringComparison.Ordinal));
+            string[] parts = tag.Split('=');
+            if (parts.Length == 2) SetTopologyOption(parts[0], parts[1]);
+        }
+
+        internal void SetTopologyOption(string name, string value)
+        {
+            if (!TopologyChoices.TryGetValue(name, out var choices) || !choices.Contains(value)) return;
+            _topologyOptions[name] = value;
+            SaveTopologySettings(name != "Font");
         }
 
         private void TopologyReset_Click(object sender, RoutedEventArgs e)
@@ -114,9 +161,8 @@ namespace KillerScan.Controls
             _topologyOptions["NodeScale"] = "100";
             _topologyOptions["FontSize"] = "11";
             SaveTopologySettings(true);
-            SetTopologyZoom(1, new Point());
-            TopologyScrollViewer.ScrollToHorizontalOffset(0);
-            TopologyScrollViewer.ScrollToVerticalOffset(0);
+            _topologyViewSet = false;
+            FitTopologyToView();
         }
 
         private void SaveTopologySettings(bool resetPositions)
@@ -131,34 +177,26 @@ namespace KillerScan.Controls
             RefreshTopology();
         }
 
+        // The card is built as it opens; one open while a shortcut changes a setting is rebuilt in place.
         private void UpdateTopologySettingsUi()
         {
-            foreach (var group in TopologyOrderButton.ContextMenu.Items.OfType<MenuItem>())
-                foreach (var item in group.Items.OfType<MenuItem>().Concat([group]))
-                    if (item.Tag is string tag)
-                    {
-                        if (tag == "Links") item.IsChecked = _topologyOptions["Links"] == "On";
-                        else
-                        {
-                            string[] parts = tag.Split('=');
-                            if (parts.Length == 2 && _topologyOptions.TryGetValue(parts[0], out string value))
-                                item.IsChecked = value == parts[1];
-                        }
-                    }
+            if (TopologyOrderButton.ContextMenu is { IsOpen: true }) PrepareTopologyCard();
         }
 
         private void TopologyBackground_RightClick(object sender, MouseButtonEventArgs e)
         {
             DependencyObject? source = e.OriginalSource as DependencyObject;
-            while (source != null && source != TopologyCanvas)
+            // On the pane, not only the canvas: a fitted or panned map leaves pane showing past the canvas's edge.
+            while (source != null && source != TopologyScrollViewer)
             {
-                if (source is Border { Tag: NetworkDevice }) return;
-                source = VisualTreeHelper.GetParent(source);
+                if (source is Border { Tag: NetworkDevice } or System.Windows.Controls.Primitives.ScrollBar) return;
+                source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
             }
             ResultsGrid.UnselectAll();
             UpdateTopologySelectionVisuals();
             TopologyCanvas.Focus();
             UpdateTopologyOrderUi();
+            PrepareTopologyCard();
             var menu = TopologyOrderButton.ContextMenu;
             menu.PlacementTarget = TopologyScrollViewer;
             menu.PlacementRectangle = new Rect(e.GetPosition(TopologyScrollViewer), new Size());

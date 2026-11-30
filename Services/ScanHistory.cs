@@ -127,7 +127,7 @@ namespace KillerScan.Services
     /// <summary>The app-wide history, until every caller works through a Location.</summary>
     internal static class ScanHistory
     {
-        private static readonly string FilePath = Path.Combine(DevelopmentData.Root, "history.json");
+        private static string FilePath => AppDataFolder.File("history.json");
         internal static HistoryStore Store { get; private set; } = new(FilePath);
 
         public static IReadOnlyList<ScanHistoryEntry> Entries => Store.Entries;
@@ -244,6 +244,15 @@ namespace KillerScan.Services
             if (MemoryOnly) { _entries = []; _demoRetention = new(HistoryRetentionMode.Count); return; }
             _archive = new(_path);
             _archive.Load(DateTimeOffset.Now);
+            _entries = _archive.Entries;
+        }
+
+        /// <summary>Loads the history to read it, without the retention save <see cref="Load"/> can make.</summary>
+        internal void LoadReadOnly()
+        {
+            if (MemoryOnly) { _entries = []; return; }
+            _archive = new(_path);
+            _archive.Read(DateTimeOffset.Now);
             _entries = _archive.Entries;
         }
 

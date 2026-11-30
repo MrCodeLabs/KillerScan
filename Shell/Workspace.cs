@@ -12,6 +12,10 @@ namespace KillerScan.Shell
     public partial class MainWindow
     {
         private readonly Grid _workspaceBody = new();
+        // Trash Polka: KillerShell's TerminalInk. The terminal leaves its own fill off under the motif
+        // (TerminalControl.OnRender), and this layer gives it the pinned ink at screen strength, fainter than the
+        // pane's, since every line on it gets read. No background of its own, so other themes draw nothing here.
+        private readonly Border _terminalInk = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Grid _workspaceToolbar = new();
         private readonly Grid _toolbarSurface = new() { UseLayoutRounding = true, Background = Brushes.Transparent };
         private readonly Grid _workspaceSummary = new() { Visibility = Visibility.Collapsed, UseLayoutRounding = true };
@@ -47,6 +51,11 @@ namespace KillerScan.Shell
             // subnet box still reads as a field rather than as textured background.
             toolbarSurface.Children.Add(_workspaceToolbar);
             TitleToolbarHost.Child = toolbarSurface;
+            _terminalInk.SetResourceReference(Border.CornerRadiusProperty, "PanelCornerRadius");
+            Controls.ThemeMotif.SetBaseBrush(_terminalInk, "TerminalBackgroundBrush");
+            Controls.ThemeMotif.SetScreen(_terminalInk, true);
+            Controls.ThemeMotif.SetPart(_terminalInk, Controls.MotifPart.Window);
+            TerminalLayout.Children.Add(_terminalInk);
             TerminalLayout.Children.Add(_workspaceBody);
             TerminalLayout.SizeChanged += (_, _) => ClipWorkspaceSurface();
             NewScan(_startupScanTarget ?? string.Empty);
@@ -72,27 +81,33 @@ namespace KillerScan.Shell
         /// The bars were laid out for their own 34px row and now ride in the 32px title bar (22px
         /// on 98SE), where their 2px margins and 3px padding clipped the address box's text top
         /// and bottom. Vertical margins go and vertical padding drops to 1px, so every control
-        /// fits whatever height the caption has.
+        /// fits whatever height the caption has. A control with its own Height keeps its padding: its
+        /// size is already set.
         /// </summary>
         private static void FitToTitleBar(FrameworkElement element)
         {
             element.Margin = new Thickness(element.Margin.Left, 0, element.Margin.Right, 0);
-            if (element is Control c)
+            if (element is Control c && double.IsNaN(c.Height))
                 c.Padding = new Thickness(c.Padding.Left, Math.Min(c.Padding.Top, 1), c.Padding.Right, Math.Min(c.Padding.Bottom, 1));
             if (element is Panel panel)
                 foreach (var child in panel.Children.OfType<FrameworkElement>()) FitToTitleBar(child);
             else if (element is Decorator { Child: FrameworkElement inner } && element is not Control) FitToTitleBar(inner);
         }
 
+        /// <summary>The scan bar is showing on a view that is not the scan's own, such as History or the terminal.</summary>
+        private bool ScanBarRidesAlong => ActiveScan == null && _scanWorkspace != null && !_viewToolbars.ContainsKey(_workspaceView);
+
         private void UpdateViewToolbar()
         {
-            // Only scan-backed views share scan controls. Other views use their own toolbar.
-            string key = ActiveScan != null ? "scan" : _workspaceView;
+            // A view with a bar of its own (Keep Alive) shows it. Every other view, the terminal and History
+            // included, keeps the scan bar, so a scan can start from anywhere and brings Devices forward
+            // (Steve 2026-11-28).
+            string key = ActiveScan == null && _viewToolbars.ContainsKey(_workspaceView) ? _workspaceView : "scan";
             foreach (var pair in _viewToolbars)
                 pair.Value.Visibility = pair.Key == key ? Visibility.Visible : Visibility.Collapsed;
-            // A view with no bar of its own (the terminal) gets the row back.
             _toolbarSurface.Visibility = _viewToolbars.ContainsKey(key) ? Visibility.Visible : Visibility.Collapsed;
-            TitleTools.Visibility = key == "scan" ? Visibility.Visible : Visibility.Collapsed;
+            // The filter acts on the live table, so it stays with the scan views.
+            TitleTools.Visibility = ActiveScan != null ? Visibility.Visible : Visibility.Collapsed;
             // The bars are different widths, so what fits beside them changes with the view.
             FitToolbarViews();
         }
@@ -102,6 +117,7 @@ namespace KillerScan.Shell
             if (!_workspaceBody.Children.Contains(content)) _workspaceBody.Children.Add(content);
             _selectedWorkspace = content;
             _workspaceView = view;
+            _terminalInk.Visibility = view == "terminal" ? Visibility.Visible : Visibility.Collapsed;
             _workspaceSummary.Visibility = view == "history" ? Visibility.Visible : Visibility.Collapsed;
             // The export menu lives on the rail whatever is in front, so it is told which view it
             // is acting for. Anything built on the scan workspace resolves itself.
@@ -120,9 +136,15 @@ namespace KillerScan.Shell
             {
                 _scanWorkspace = new ScanWorkspace(target, DemoMode);
                 var scanToolbar = _scanWorkspace.DetachToolbar();
-                scanToolbar.Margin = new Thickness(8, 0, 0, 0);
                 _viewToolbarTargets["scan"] = (FrameworkElement)_scanWorkspace.FindName("SubnetInput");
                 RegisterViewToolbar("scan", scanToolbar);
+                // A scan or deep scan started from a view that is not the scan's own (History, the terminal)
+                // brings the live devices forward. Stop, and a press a running refresh ignores, stay put.
+                _scanWorkspace.ScanStarting += () => { if (ActiveScan == null) ShowScanView("devices"); };
+                // After RegisterViewToolbar, whose FitToTitleBar writes a local margin: the inset
+                // after the wordmark is the theme's, and 98SE, where the bar sits in its own row
+                // under the caption, has none, so the Location button starts at the page's edge.
+                scanToolbar.SetResourceReference(FrameworkElement.MarginProperty, "ScanToolbarInset");
                 // The filter lives in the title bar's right end, like KillerShell's search.
                 foreach (string name in new[] { "FilterToggleButton", "FilterBox" })
                 {
@@ -150,11 +172,12 @@ namespace KillerScan.Shell
                     { Source = _scanWorkspace.FindName("FooterNetSpeed") });
                 NetworkFooterIcon.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Text")
                     { Source = _scanWorkspace.FindName("InterfaceIcon") });
-                // The badge appears and disappears with portable mode, and the address changes
+                // The portable link widens the corner cell when it appears, and the address changes
                 // width with the network, so the fit is re-run on both rather than once.
                 UpdateScanLight();
                 FooterBar.SizeChanged += (_, _) => { FitFooterNetwork(); FitFooterStatus(); };
-                PortableBadge.IsVisibleChanged += (_, _) => { FitFooterNetwork(); FitFooterStatus(); };
+                PortableBadge.IsVisibleChanged += (_, _) => FitFooterNetwork();
+                VersionCell.SizeChanged += (_, _) => FitFooterStatus();
                 ScanProgress.IsVisibleChanged += (_, _) => FitFooterNetwork();
                 NetworkFooter.SizeChanged += (_, _) => FitFooterNetwork();
                 FitFooterNetwork();
@@ -264,9 +287,8 @@ namespace KillerScan.Shell
         }
 
         /// <summary>
-        /// Keeps the network cell clear of the portable badge. The badge is centered on the whole
-        /// footer rather than on the space left over, so a wide right cell runs underneath it. The
-        /// adapter and speed are the part that can go: the address stays whatever happens.
+        /// Keeps the right cell in the right half of the footer, so the status line keeps its room.
+        /// The adapter and speed are the part that can go: the address stays whatever happens.
         /// </summary>
         private void FitFooterNetwork()
         {
@@ -282,12 +304,11 @@ namespace KillerScan.Shell
             double footer = FooterBar.ActualWidth;
             if (footer <= 0) return;
 
-            // Half the bar, plus half the badge and a little air, is where the right cell has to
-            // stop. The whole cell is measured rather than added up from its parts, so the
+            // Half the bar, plus a little air, is where the right cell has to stop. The whole cell
+            // is measured rather than added up from its parts, so the portable link, the
             // copyright, the margins and the scan progress bar (shown only while a scan runs)
             // all count.
-            double badge = PortableBadge.Visibility == Visibility.Visible ? PortableBadge.ActualWidth : 0;
-            double limit = footer / 2 + badge / 2 + FooterBadgeGap;
+            double limit = footer / 2 + FooterMidGap;
             double cellRight = VersionCell.TranslatePoint(new Point(VersionCell.ActualWidth, 0), FooterBar).X
                              + VersionCell.Margin.Right;
             double room = cellRight - limit;
@@ -313,16 +334,14 @@ namespace KillerScan.Shell
             return VersionCell.DesiredSize.Width;
         }
 
-        /// <summary>Breathing room between the right cell and the portable badge.</summary>
-        private const double FooterBadgeGap = 8;
+        /// <summary>Breathing room between the right cell and the middle of the footer.</summary>
+        private const double FooterMidGap = 8;
 
         /// <summary>
-        /// The same problem on the left of the bar. The status line had a fixed 230px cap so it
-        /// could not slide under the centered badge, which meant it was clipped to an ellipsis on
-        /// a wide window that had room to spare. The cap is measured instead: everything up to the
-        /// badge, or up to the version cell when no badge is showing, less whatever the device
-        /// count needs. A message still too long for that is trimmed, but only then, and the whole
-        /// of it is in the tooltip.
+        /// The same problem on the left of the bar. A fixed cap clipped the status line to an
+        /// ellipsis on a wide window that had room to spare, so the cap is measured instead:
+        /// everything up to the version cell, less whatever the device count needs. A message
+        /// still too long for that is trimmed, but only then, and the whole of it is in the tooltip.
         /// </summary>
         private void FitFooterStatus()
         {
@@ -330,8 +349,7 @@ namespace KillerScan.Shell
             double footer = FooterBar.ActualWidth;
             if (footer <= 0) return;
 
-            double badge = PortableBadge.Visibility == Visibility.Visible ? PortableBadge.ActualWidth : 0;
-            double right = badge > 0 ? footer / 2 - badge / 2 : footer - VersionCell.ActualWidth;
+            double right = footer - VersionCell.ActualWidth;
 
             double count = 0;
             if (DeviceCountFooter.Visibility == Visibility.Visible)
@@ -345,7 +363,7 @@ namespace KillerScan.Shell
 
         /// <summary>The status cell's own left inset, which the measurement starts after.</summary>
         private const double StatusCellInset = 18;
-        /// <summary>Breathing room so the text never touches the badge.</summary>
+        /// <summary>Breathing room so the text never touches the version cell.</summary>
         private const double FooterStatusGap = 16;
 
         private void ShowScanView(string view)
@@ -356,12 +374,13 @@ namespace KillerScan.Shell
                 : view == "services" ? "services" : "scan");
         }
 
+        // The one place a language change relocalizes the workspace, so History reloads its run once.
         private void OnShellLocaleChanged()
         {
             _scanWorkspace?.RefreshLocalizedText();
-            _historyWorkspace?.RefreshLocale();
-            UpdateWorkspaceStatus();
+            RefreshWorkspaceLocale();
             UpdateScanLight();
+            ResetTitleTabWidths();
         }
 
         private void UpdateWorkspaceStatus()
@@ -479,13 +498,24 @@ namespace KillerScan.Shell
 
         private void ApplyWorkspaceScale(double scale)
         {
+            // The title bar grows with what rides in it (Theme.cs SizeTitleBar), before the tabs size to it.
+            SizeTitleBar();
             _workspaceToolbar.LayoutTransform = new ScaleTransform(scale, scale);
             _workspaceSummary.LayoutTransform = new ScaleTransform(scale, scale);
             _viewTabBand.LayoutTransform = new ScaleTransform(scale, scale);
+            SnapScanBarButtons();
+            // A title-bar tab's padding follows the app size (WorkspaceTabs.cs ApplyTabInsets).
+            foreach (var tab in _viewTabs.Values) ApplyTabInsets((TabSurfaceBorder)tab);
+            ResetTitleTabWidths();
             foreach (var content in _workspaceBody.Children.OfType<FrameworkElement>())
                 if (content is ScanWorkspace scan) scan.ApplyScale(scale);
                 else if (content is NetworkToolsWindow tools) tools.ApplyScale(scale);
                 else content.LayoutTransform = new ScaleTransform(scale, scale);
+            // WorkspaceTabs.cs: the strip reads its old size until layout runs, so the tuck is measured once
+            // the new size is laid out, still before that frame is drawn (KillerUI TabTuck).
+            EventHandler? tuck = null;
+            tuck = (_, _) => { LayoutUpdated -= tuck; ApplyTabTuck(); };
+            LayoutUpdated += tuck;
         }
 
         private void RefreshWorkspaceLocale()

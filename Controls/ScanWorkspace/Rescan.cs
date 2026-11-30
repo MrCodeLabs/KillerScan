@@ -15,37 +15,12 @@ namespace KillerScan.Controls
 
         private void UpdateDeepScanButton()
         {
-            ScanOptionsButton.IsEnabled = !IsScanning;
+            // The chevron stays live through a manual deep scan, whose Stop lives in its card.
+            ScanMenuButton.IsEnabled = _active.Cts == null;
             LocationButton.IsEnabled = !IsScanning;
             if (IsScanning && LocationButton.ContextMenu != null) LocationButton.ContextMenu.IsOpen = false;
-            if (IsScanning && ScanOptionsButton.ContextMenu != null)
-                ScanOptionsButton.ContextMenu.IsOpen = false;
-            if (DeepScanAllButton == null) return;
-            DeepScanAllButton.Visibility = !DemoMode && ActiveDevices.Count > 0 && _active.Cts == null
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-            DeepScanAllButton.Content = Loc(_rescanCts == null
-                ? "Str_Btn_DeepScanAll"
-                : "Str_Btn_Stop");
-        }
-
-        private void ResultsGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
-        {
-            PrepareDeviceContextMenu();
-        }
-
-        private void PrepareDeviceContextMenu()
-        {
-            if (RescanMenuItem == null) return;
-            int n = ResultsGrid.SelectedItems.Count;
-            RescanMenuItem.Header = Loc(n > 1 ? "Str_Ctx_RescanMany" : "Str_Ctx_RescanOne");
-            RescanMenuItem.IsEnabled = n > 0 && _rescanCts == null && _active.Cts == null;
-            var selected = GetSelectedDevice();
-            foreach (var item in ResultsGrid.ContextMenu.Items.OfType<MenuItem>())
-                if (item != RescanMenuItem) item.IsEnabled = selected != null;
-            ((System.Windows.Shapes.Ellipse)TrustDeviceMenuItem.Icon).Fill = (System.Windows.Media.Brush)_trustMark.Convert(
-                selected!, typeof(System.Windows.Media.Brush), null!, System.Globalization.CultureInfo.CurrentCulture);
-            TrustDeviceMenuItem.IsEnabled = selected != null;
+            // A scan starting or a deep scan ending closes the card, so it never shows a stale tile.
+            if (ScanMenuButton.ContextMenu is { IsOpen: true } open && ScanMenuState != _scanMenuBuiltFor) open.IsOpen = false;
         }
 
         private async void RescanSelected_Click(object sender, RoutedEventArgs e)
@@ -143,6 +118,8 @@ namespace KillerScan.Controls
                 return;
             }
             if (_disposed || _active.Cts != null || ActiveDevices.Count == 0) return;
+            // A run's own deep phase starts where its Scan press already put the view.
+            if (!recordProfile) ScanStarting?.Invoke();
 
             var s = _active;
             var scanner = s.Scanner;

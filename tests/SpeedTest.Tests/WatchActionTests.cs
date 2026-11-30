@@ -54,10 +54,137 @@ internal static class WatchActionTests
             freshStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PumpUntil(() => !freshStop.IsEnabled, TimeSpan.FromSeconds(1));
         }
+        CheckStopThenCheckAgain();
+        CheckAgainWhileRunning();
+        CheckLanguageChangeAfterStop();
+        CheckCheckedAtTime();
+        CheckExportText();
         CheckShellCommands();
         Console.WriteLine("PASS: active Keep Alive and Diagnose requests add targets without resetting existing counters.");
     }
-    private static void CheckShellCommands()
+    // Check again (F3) or Reset on a card whose checks are still running used to leave the first
+    // run going: its traceroute kept adding hop rows and a second "Checked at" row to the card,
+    // and the exports carried both runs interleaved.
+    private static void CheckAgainWhileRunning()
+    {
+        var hop = new KillerScan.Engine.ConnectionChecks.Hop(1, System.Net.IPAddress.Parse("192.0.2.254"), 1, false);
+        NetworkToolsWindow.TraceOverride = async (_, report, token) =>
+        {
+            report(hop);
+            await System.Threading.Tasks.Task.Delay(400, token);
+            report(hop);
+        };
+        // Demo mode answers checks at once and runs no trace, so this needs the real checks.
+        bool demo = DemoData.Enabled;
+        DemoData.Enabled = false;
+        try
+        {
+            using var watch = new NetworkToolsWindow("", 1);
+            var stop = (Button)watch.FindName("StopButton");
+            var cards = (ListBox)watch.FindName("Cards");
+            var click = typeof(NetworkToolsWindow).GetMethod("CardDiagnose_Click", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            watch.ShowDetails("192.0.2.9", new[] { 8080 });
+            var card = cards.Items.OfType<WatchCard>().Single(c => c.Address == "192.0.2.9");
+            bool IsCheckedAt(CheckRow row) => System.Text.RegularExpressions.Regex.IsMatch(row.Result ?? "", @"^\d\d:\d\d:\d\d$");
+            PumpUntil(() => card.Checks.Any(IsCheckedAt), TimeSpan.FromSeconds(15));
+            click.Invoke(watch, new object[] { new FrameworkElement { DataContext = card }, new RoutedEventArgs() });
+            Pump(TimeSpan.FromMilliseconds(100));
+            click.Invoke(watch, new object[] { new FrameworkElement { DataContext = card }, new RoutedEventArgs() });
+            PumpUntil(() => card.Checks.Any(IsCheckedAt), TimeSpan.FromSeconds(15));
+            Pump(TimeSpan.FromMilliseconds(800));
+            int checkedAt = card.Checks.Count(IsCheckedAt);
+            int hops = card.Checks.Count(row => (row.Result ?? "").StartsWith("192.0.2.254"));
+            Require(checkedAt == 1 && hops == 2, $"Check again while a run is going replaces it: one Checked at row ({checkedAt}) and one run's hops ({hops}).");
+
+            var reset = typeof(NetworkToolsWindow).GetMethod("CardReset_Click", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            click.Invoke(watch, new object[] { new FrameworkElement { DataContext = card }, new RoutedEventArgs() });
+            Pump(TimeSpan.FromMilliseconds(100));
+            reset.Invoke(watch, new object[] { new FrameworkElement { DataContext = card }, new RoutedEventArgs() });
+            Pump(TimeSpan.FromMilliseconds(800));
+            Require(card.Checks.Count == 0, "Reset during a run stops it, so nothing of the old run lands on the reset card (" + card.Checks.Count + " rows).");
+            stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(() => !stop.IsEnabled, TimeSpan.FromSeconds(1));
+        }
+        finally { NetworkToolsWindow.TraceOverride = null; DemoData.Enabled = demo; }
+    }
+
+    private static void CheckStopThenCheckAgain()
+    {
+        using var watch = new NetworkToolsWindow("", 1);
+        var stop = (Button)watch.FindName("StopButton");
+        var cards = (ListBox)watch.FindName("Cards");
+        watch.ShowDetails("192.0.2.9", new[] { 8080 });
+        var card = cards.Items.OfType<WatchCard>().Single(c => c.Address == "192.0.2.9");
+        Require(card.Checks.Count > 0, "The first diagnosis fills the card's rows.");
+        stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        PumpUntil(() => !stop.IsEnabled, TimeSpan.FromSeconds(1));
+        // Check again after Stop must run on a fresh token rather than the canceled one.
+        var click = typeof(NetworkToolsWindow).GetMethod("CardDiagnose_Click", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        click.Invoke(watch, new object[] { new FrameworkElement { DataContext = card }, new RoutedEventArgs() });
+        PumpUntil(() => card.Checks.Any(row => row.Check == "TCP 8080"), TimeSpan.FromSeconds(2));
+        Require(card.Checks.Count > 1, "Check again after Stop repopulates the card instead of wiping it.");
+    }    private static void CheckLanguageChangeAfterStop()
+    {
+        using var watch = new NetworkToolsWindow("", 1);
+        var stop = (Button)watch.FindName("StopButton");
+        var cards = (ListBox)watch.FindName("Cards");
+        watch.ShowDetails("192.0.2.9", new[] { 8080 });
+        var card = cards.Items.OfType<WatchCard>().Single(c => c.Address == "192.0.2.9");
+        stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        PumpUntil(() => !stop.IsEnabled, TimeSpan.FromSeconds(1));
+        PumpUntil(() => card.Checks.Count > 1, TimeSpan.FromSeconds(1));
+        var marker = new CheckRow { Check = "marker" };
+        card.Checks.Add(marker);
+        typeof(NetworkToolsWindow).GetMethod("OnLocaleChanged", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(watch, null);
+        Pump(TimeSpan.FromMilliseconds(400));
+        Require(card.Checks.Contains(marker), "Changing language after Stop leaves the stopped run's rows alone instead of rerunning every check.");
+    }    private static void CheckCheckedAtTime()
+    {
+        var previous = Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            // fi-FI writes a time separator of "." so a culture-formatted export would differ from the invariant one.
+            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("fi-FI");
+            using var watch = new NetworkToolsWindow("", 1);
+            var stop = (Button)watch.FindName("StopButton");
+            var cards = (ListBox)watch.FindName("Cards");
+            watch.ShowDetails("192.0.2.9", new[] { 8080 });
+            var card = cards.Items.OfType<WatchCard>().Single(c => c.Address == "192.0.2.9");
+            PumpUntil(() => card.Checks.Count > 1, TimeSpan.FromSeconds(2));
+            var timeRow = card.Checks.Last();
+            Require(System.Text.RegularExpressions.Regex.IsMatch(timeRow.Result, @"^\d\d[:.]\d\d[:.]\d\d$"),
+                "The Checked at row is 24-hour hh:mm:ss like the event log, not 12-hour with AM/PM (" + timeRow.Result + ").");
+            string stamp = timeRow.ExportResult;
+            Require(System.Text.RegularExpressions.Regex.IsMatch(stamp, @"^\d\d:\d\d:\d\d$"), "The Checked at export value is invariant 24-hour (" + stamp + ").");
+            Require(watch.BuildCsv().Contains(stamp) && watch.BuildHtml().Contains(stamp) && watch.BuildText().Contains(stamp),
+                "CSV, HTML and text exports write the Checked at time in the invariant form.");
+            stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        finally { Thread.CurrentThread.CurrentCulture = previous; }
+    }    private static void CheckExportText()
+    {
+        var previous = Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("fi-FI");
+            using var watch = new NetworkToolsWindow("", 1);
+            var stop = (Button)watch.FindName("StopButton");
+            var cards = (ListBox)watch.FindName("Cards");
+            watch.ShowDetails("192.0.2.9", new[] { 8080 });
+            var card = cards.Items.OfType<WatchCard>().Single(c => c.Address == "192.0.2.9");
+            card.LogEvent(new DateTimeOffset(2026, 1, 2, 13, 4, 5, TimeSpan.Zero), "Reply", true);
+            var entry = card.Events.Last();
+            Require(entry.Time != entry.ExportTime, "The fi-FI event time differs from the invariant one, so the check can tell them apart.");
+            Require(watch.BuildText().Contains("\t" + entry.ExportTime + "\t") && !watch.BuildText().Contains("\t" + entry.Time + "\t"),
+                "The text export writes the invariant event time like CSV and HTML do.");
+            string html = watch.BuildHtml();
+            foreach (var banned in new[] { "&" + "mdash;", "&" + "ndash;", "\u2013", "\u2014" })
+                Require(!html.Contains(banned), "The HTML export has no dash entities or characters in its card headings (" + banned + ").");
+            stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        finally { Thread.CurrentThread.CurrentCulture = previous; }
+    }    private static void CheckShellCommands()
     {
         var previous = DemoData.Current;
         DemoData.Generate(new Random(1729));
@@ -96,7 +223,13 @@ internal static class WatchActionTests
         foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
             foreach (var descendant in Descendants(child)) yield return descendant;
     }
-    private static void PumpUntil(Func<bool> condition, TimeSpan timeout)
+    private static void Pump(TimeSpan span)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = span };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start(); Dispatcher.PushFrame(frame);
+    }    private static void PumpUntil(Func<bool> condition, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
         while (!condition() && DateTime.UtcNow < deadline)

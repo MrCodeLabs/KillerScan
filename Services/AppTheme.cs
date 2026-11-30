@@ -21,6 +21,8 @@ namespace KillerScan.Services
             ThemeManager.SetDefaults(Theme.Black, dark: Accent.Orange, light: Accent.Orange, black: Accent.Orange, se98: Accent.Blue);
             ThemeManager.AppTokens = AppTokens;
             ThemeManager.AppDerivedTokens = AppDerivedTokens;
+            // Trash Polka's background ink on every dialog, picker and flyout, not just the main window.
+            Controls.ThemeMotif.EnableForAllWindows();
             // Dialog captions (Controls/DialogChrome.cs): the file picker's title icon comes from here.
             Controls.DialogChrome.AppName = "KillerScan";
             Controls.DialogChrome.WordmarkSplit = 6;
@@ -37,22 +39,26 @@ namespace KillerScan.Services
             if (ThemeManager.SupportsAccents(theme))
                 Merge(d, $"Themes/App/Accents/{FileName(theme)}/{accent}.xaml", overwrite: true);
             Merge(d, "Themes/App/Defaults.xaml", overwrite: false);
-
-            // The title bar subtitle sits one pixel higher on KillerScan's frame than on
-            // KillerShell's, so it lines up with the "Killer" baseline here.
-            bool flat = d.Contains("UseDialogCaption") && d["UseDialogCaption"] is bool f && f;
-            if (!d.Contains("FileNameTransform"))
-            {
-                var shift = new TranslateTransform(0, flat ? 0 : -1);
-                shift.Freeze();
-                d["FileNameTransform"] = shift;
-            }
+            // FileNameTransform is ThemeManager's, as in KillerPDF. The -1 KillerScan set here was a
+            // per-app shift to make up for its 32px bar.
         }
 
         // After the family contract: tokens built from family ones.
         private static void AppDerivedTokens(ResourceDictionary d, Theme theme, Accent accent)
         {
             ThemeManager.Mirror(d, "ScanContentPaneBrush", "ListPaneBrush");
+
+            // Inactive view tabs sit straight on the window background, with no shade under the strip, and the active tab
+            // is outlined by the pane border instead (KillerPDF's tab).
+            ThemeManager.SetIfAbsent(d, "TabStripFadeOpacity", 0.0);
+
+            // Trash Polka inks every surface painting the menu brush (Controls/ThemeMotif.cs). Topology nodes and the
+            // Keep Alive log are data, not menus: their own copy of the color keeps them plain and readable.
+            if (theme == Theme.TrashPolka && d["MenuBackgroundBrush"] is SolidColorBrush menu)
+            {
+                ThemeManager.SetIfAbsent(d, "TopologyNodeBrush", Frozen(menu.Color));
+                ThemeManager.SetIfAbsent(d, "WatchLogBrush", Frozen(menu.Color));
+            }
 
             // Topology nodes take the menu surface unless a theme separates them from the pane.
             ThemeManager.Mirror(d, "TopologyNodeBrush", "MenuBackgroundBrush");

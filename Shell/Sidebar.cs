@@ -93,26 +93,14 @@ namespace KillerScan.Shell
 
         private void InitSidebar()
         {
-            var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
-            if (TryFindResource(typeof(ContextMenu)) is Style style) menu.Style = style;
-            var heading = new MenuItem { IsEnabled = false };
-            heading.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Str_Sidebar");
-            menu.Items.Add(heading);
-            foreach (var side in new[] { SidebarSide.Left, SidebarSide.Right })
-            {
-                var item = new MenuItem
-                {
-                    IsCheckable = true, Tag = side, Icon = side.MenuIcon(),
-                    InputGestureText = side == SidebarSide.Right ? "Alt+Shift+Right" : "Alt+Shift+Left"
-                };
-                item.SetResourceReference(HeaderedItemsControl.HeaderProperty, side.StringKey());
-                item.Click += (_, _) => SelectSidebarSide(side == SidebarSide.Right);
-                menu.Items.Add(item);
-            }
+            // The sidebar card: its title over a Left and a Right tile, the side in use checked.
+            var menu = ScanCards.Menu();
+            menu.Placement = PlacementMode.MousePoint;
+            _sidebarCard = menu;
             SidebarToggleStrip.ContextMenu = menu;
             SidebarToggleBtn.ToolTipOpening += (_, _) =>
-                SidebarToggleBtn.ToolTip = Loc(_sidebarCollapsed ? "Str_TT_ExpandSidebar" : "Str_TT_CollapseSidebar")
-                    + (_sidebarRight ? " (Alt+Shift+Right)" : " (Alt+Shift+Left)");
+                SidebarToggleBtn.ToolTip = KillerFamily.Layout.ShortcutHints.WithHint(Loc(_sidebarCollapsed ? "Str_TT_ExpandSidebar" : "Str_TT_CollapseSidebar"),
+                    _sidebarRight ? "Alt+Shift+Right" : "Alt+Shift+Left");
             menu.Opened += (_, _) => UpdateSidebarSideMenu();
             SelectSidebarSide(string.Equals(App.GetSetting(SidebarSides.SettingName), "Right", StringComparison.OrdinalIgnoreCase), save: false);
             KillerScan.Services.ThemeManager.ThemeChanged += RefreshSidebarTheme;
@@ -159,10 +147,18 @@ namespace KillerScan.Shell
 
         private void UpdateSidebarSideMenu()
         {
-            foreach (MenuItem item in SidebarToggleStrip.ContextMenu.Items)
-                if (item.Tag is SidebarSide side)
-                    item.IsChecked = side == (_sidebarRight ? SidebarSide.Right : SidebarSide.Left);
+            if (_sidebarCard == null) return;
+            var card = ScanCards.Prepare(_sidebarCard);
+            card.Items.Add(ScanCards.Header(card, Loc("Str_Sidebar_Title"), Loc("Str_Sidebar_Side")));
+            card.Items.Add(ScanCards.Grid(card, new[] { SidebarSide.Left, SidebarSide.Right }.Select(side =>
+                new KillerFamily.Controls.CardTile(side == SidebarSide.Right ? "" : "", Loc(side.StringKey()),
+                    side == SidebarSide.Right ? "Alt+Shift+Right" : "Alt+Shift+Left",
+                    () => SelectSidebarSide(side == SidebarSide.Right))
+                { Id = "Side" + side, Checked = side == (_sidebarRight ? SidebarSide.Right : SidebarSide.Left) }).ToList()));
         }
+
+        private ContextMenu? _sidebarCard;
+
 
         private void RefreshSidebarTheme()
         {
@@ -171,6 +167,7 @@ namespace KillerScan.Shell
             ScaleHost.Resources.Remove("DevicesPaneMargin");
             if (_sidebarRight && Application.Current.TryFindResource("DevicesPaneMargin") is Thickness inset)
                 ScaleHost.Resources["DevicesPaneMargin"] = new Thickness(inset.Right, inset.Top, inset.Left, inset.Bottom);
+            SnapScanBarButtons();   // 98SE's filter lines up with the page's right edge, which just moved
             ApplySidebarState();
         }
 

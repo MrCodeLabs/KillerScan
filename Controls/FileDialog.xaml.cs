@@ -101,6 +101,10 @@ namespace KillerScan.Controls
         /// the Win32 dialogs' FileNames. FileName remains the first of them.</summary>
         public string[] FileNames { get; private set; } = [];
 
+        /// <summary>True when the files were accepted with Shift held (Shift+Enter, or Shift and the Open button) in
+        /// Open mode: the caller opens them in a new window instead of the one that asked (KillerPDF #513).</summary>
+        public bool OpenInNewWindow { get; private set; }
+
         // ── internals ────────────────────────────────────────────────────────────
 
         private readonly FileDialogMode _mode;
@@ -110,6 +114,70 @@ namespace KillerScan.Controls
 
         private readonly List<PickerEntry> _raw = [];
         private string _currentDir = string.Empty;
+        private readonly List<string> _startCandidates = new List<string>();
+
+        /// <summary>The existence checks the accept rules use. They run on a background thread
+        /// under a timeout, so a dead network path cannot freeze the dialog.</summary>
+        public Func<string, bool> FolderExistsProbe { get; set; } = Directory.Exists;
+        public Func<string, bool> FileExistsProbe { get; set; } = File.Exists;
+
+        private string? NextStartCandidate()
+        {
+            if (_startCandidates.Count == 0) return null;
+            string next = _startCandidates[0];
+            _startCandidates.RemoveAt(0);
+            return next;
+        }
+
+        /// <summary>A folder remembered from an earlier run, or null when it cannot name a folder at all
+        /// (empty, relative, or holding characters no path can carry). Whether it still exists is the
+        /// listing's question.</summary>
+        internal static string? UsableRemembered(string? remembered)
+        {
+            if (string.IsNullOrWhiteSpace(remembered)) return null;
+            return IsMalformedTyped(remembered!) || !IsFullyQualified(remembered!) ? null : remembered;
+        }
+
+        /// <summary>A start folder the caller seeded: it must name a folder outright (a drive or share
+        /// path), not one relative to the current directory.</summary>
+        internal static bool IsUsableSeedDirectory(string? path) => UsableRemembered(path) != null;
+
+        /// <summary>The folders that exist, each probed on its own worker and under its own timeout, so one
+        /// dead network entry does not hide the healthy ones.</summary>
+        internal static async Task<List<string>> ExistingFoldersAsync(IEnumerable<string> folders, Func<string, bool> probe, TimeSpan timeout)
+        {
+            var all = folders.ToList();
+            var checks = all.Select(async folder =>
+            {
+                try { return await OnStaWorker(() => probe(folder), timeout, ProbeKey(probe, folder)); }
+                catch (Exception) { return false; }
+            }).ToList();
+            bool[] exists = await Task.WhenAll(checks);
+            return all.Where((_, index) => exists[index]).ToList();
+        }
+
+        private static string ProbeKey(Func<string, bool> probe, string path) =>
+            probe.Method.DeclaringType?.FullName + "." + probe.Method.Name + ":" + path;
+
+        private enum Presence { No, Yes, Unknown }
+
+        /// <summary>Whether a path exists, as a probe answers it. A probe that throws or times out has not
+        /// answered: that is Unknown, with the reason in the system's words, never a quiet "no".</summary>
+        private async Task<(Presence State, string Reason)> CheckAsync(Func<string, bool> probe, string path)
+        {
+            if (string.IsNullOrEmpty(path)) return (Presence.No, "");
+            try { return (await OnStaWorker(() => probe(path), ProbeTimeout, ProbeKey(probe, path)) ? Presence.Yes : Presence.No, ""); }
+            catch (TimeoutException) { return (Presence.Unknown, new System.ComponentModel.Win32Exception(1460).Message); }
+            catch (Exception error) { return (Presence.Unknown, error.Message); }
+        }
+
+        private async Task<bool> ProbeAsync(Func<string, bool> probe, string path)
+            => (await CheckAsync(probe, path)).State == Presence.Yes;
+
+        /// <summary>Whether the dialog is closing or closed. Work that resumes after an await checks this
+        /// first: a cancel or a close that landed meanwhile must not become an accept, a navigation or a
+        /// prompt owned by a window that is gone.</summary>
+        private bool _closing;
 
         /// <summary>A typed name or path, resolved against the folder shown. "C:shot.png" and
         /// "\shot.png" are rooted but not fully qualified; they must not fall back on the
@@ -119,21 +187,76 @@ namespace KillerScan.Controls
             // Written by hand: .NET Framework apps share this file and lack the two-argument GetFullPath.
             if (typed.Length == 0 || _currentDir.Length == 0) return typed;
             if (typed.StartsWith(@"\\") || typed.StartsWith("//")) return typed;
-            string combined;
-            if (typed.Length >= 2 && char.IsLetter(typed[0]) && typed[1] == ':')
+            string combined = typed;
+            try
             {
-                if (typed.Length >= 3 && (typed[2] == '\\' || typed[2] == '/')) return typed;
-                // "C:shot.png": the shown folder when it is on that drive, otherwise that drive's root.
-                bool sameDrive = _currentDir.Length >= 2 && _currentDir[1] == ':'
-                    && char.ToUpperInvariant(_currentDir[0]) == char.ToUpperInvariant(typed[0]);
-                combined = Path.Combine(sameDrive ? _currentDir : typed.Substring(0, 2) + @"\", typed.Substring(2));
+                if (typed.Length >= 2 && char.IsLetter(typed[0]) && typed[1] == ':')
+                {
+                    if (typed.Length >= 3 && (typed[2] == '\\' || typed[2] == '/')) return typed;
+                    // "C:shot.png": the shown folder when it is on that drive, otherwise that drive's root.
+                    bool sameDrive = _currentDir.Length >= 2 && _currentDir[1] == ':'
+                        && char.ToUpperInvariant(_currentDir[0]) == char.ToUpperInvariant(typed[0]);
+                    combined = Path.Combine(sameDrive ? _currentDir : typed.Substring(0, 2) + @"\", typed.Substring(2));
+                }
+                else if (typed[0] == '\\' || typed[0] == '/')
+                    combined = Path.Combine(Path.GetPathRoot(_currentDir) ?? _currentDir, typed.TrimStart('\\', '/'));
+                else combined = Path.Combine(_currentDir, typed);
+                return Path.GetFullPath(combined);
             }
-            else if (typed[0] == '\\' || typed[0] == '/')
-                combined = Path.Combine(Path.GetPathRoot(_currentDir) ?? _currentDir, typed.TrimStart('\\', '/'));
-            else combined = Path.Combine(_currentDir, typed);
-            try { return Path.GetFullPath(combined); }
             catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
             { return combined; }
+        }
+
+        /// <summary>Whether typed text holds a character or a name length no path can carry. The
+        /// checks run before the text is combined with the folder, because Path.Combine throws on
+        /// these on .NET Framework.</summary>
+        internal static bool IsMalformedTyped(string typed)
+        {
+            string rest = typed.StartsWith(@"\\?\") ? typed.Substring(4) : typed;
+            for (int index = 0; index < rest.Length; index++)
+            {
+                char c = rest[index];
+                if (c < ' ' || c == '"' || c == '<' || c == '>' || c == '|') return true;
+                if (c == ':' && !(index == 1 && char.IsLetter(rest[0]))) return true;
+            }
+            foreach (string part in rest.Split('\\', '/'))
+                if (part.Length > 255) return true;
+            return false;
+        }
+
+        /// <summary>The names in quoted multiselect text such as "a.txt" "b.txt", or null when the
+        /// text is not made only of quoted names.</summary>
+        private static string[]? QuotedNames(string typed)
+        {
+            if (typed.IndexOf('"') < 0) return null;
+            var matches = Regex.Matches(typed, "\"([^\"]*)\"");
+            if (matches.Count == 0 || Regex.Replace(typed, "\"[^\"]*\"", "").Trim().Length != 0) return null;
+            return matches.Cast<Match>().Select(x => x.Groups[1].Value).Where(x => x.Length > 0).ToArray();
+        }
+
+        private string _selectionText = "";   // what the name box showed for the highlighted file(s)
+
+        /// <summary>The name box text for highlighted files: the one name, or a quoted list of several.</summary>
+        internal static string SelectionNameText(IReadOnlyList<string> fileNames) =>
+            fileNames.Count == 1 ? fileNames[0] : string.Join(" ", fileNames.Select(name => "\"" + name + "\""));
+
+        /// <summary>True while the name box is empty or still shows what the highlighted files put there.</summary>
+        internal static bool SelectionAnswers(string typed, string selectionText)
+        {
+            string t = typed.Trim();
+            return t.Length == 0 || string.Equals(t, selectionText, StringComparison.Ordinal);
+        }
+
+        private static bool IsFullyQualified(string path)
+        {
+            if (path.StartsWith(@"\\") || path.StartsWith("//")) return true;
+            return path.Length >= 3 && char.IsLetter(path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/');
+        }
+
+        private void RejectTyped()
+        {
+            SelMeta.Text = Loc("Str_Dlg_InvalidPath");
+            FileNameBox.Focus();
         }
         private bool _navigating;
         private bool _built;                 // suppresses filter events during construction
@@ -149,6 +272,7 @@ namespace KillerScan.Controls
 
         // Per-filter-entry patterns, parallel to FilterCombo's items. Empty list = show all.
         private readonly List<string[]> _filterPatterns = [];
+        private int _declaredFilters;   // how many entries of the combo are the caller's own
 
         private static readonly string ArrowUp   = ((char)0xE70E).ToString();
         private static readonly string ArrowDown = ((char)0xE70D).ToString();
@@ -195,17 +319,42 @@ namespace KillerScan.Controls
             if (!_fadingOut)
             {
                 _fadingOut = true;
+                _closing = true;
                 e.Cancel = true;
+                // The result is fixed here: an accept still waiting on an existence check finds _closing
+                // set when it resumes and does nothing, so a cancel can never turn into an OK.
+                bool? result = _pendingResult;
                 // Stop folder listing now, not after the fade, so a slow listing cannot land on a closing dialog.
                 CloseDirectoryListing();
-                Anim.FadeOut(RootFade, () =>
+                var completion = new FadeCompletion(() =>
                 {
-                    if (_pendingResult.HasValue) DialogResult = _pendingResult;   // this closes it
-                    else Close();                                                 // cancel path
+                    _fadeDone = true;
+                    if (result.HasValue) DialogResult = result;   // this closes it
+                    else Close();                                  // cancel path
                 });
+                Anim.FadeOut(RootFade, completion.Complete);
+                // A lost Completed callback (animation suppressed, element out of the tree) would leave the
+                // dialog open and refusing every close, so a timer finishes it a little after the fade.
+                completion.ArmFallback(Dispatcher);
                 return;
             }
+            // A second close request while the fade runs waits for it instead of cutting it short.
+            if (!_fadeDone) { e.Cancel = true; return; }
             base.OnClosing(e);
+        }
+
+        private bool _fadeDone;
+
+        // The caption's wordmark carries the app's own name, as ConfirmDialog's does: "Killer" plus
+        // the accent word for a KillerX app, "The " plus the name otherwise (The Killendar).
+        private void ApplyAppName()
+        {
+            string name = Services.AppInfo.DisplayName;
+            bool killer = name.StartsWith("Killer") && name.Length > "Killer".Length;
+            string lead = killer ? "Killer" : "The ";
+            string accent = killer ? name.Substring("Killer".Length) : name;
+            foreach (var run in new[] { WordLead0, WordLead1, WordLead2, WordLead3 }) run.Text = lead;
+            foreach (var run in new[] { WordAccent0, WordAccent1, WordAccent2, WordAccent3 }) run.Text = accent;
         }
 
         public FileDialog(FileDialogMode mode = FileDialogMode.Open)
@@ -214,7 +363,9 @@ namespace KillerScan.Controls
             InitializeComponent();
             Closed += (_, _) => CloseDirectoryListing();
             if (!DialogChrome.SetTitleIcon(TitleIcon)) TitleIcon.Visibility = Visibility.Collapsed;
+            ApplyAppName();
             Loaded += (_, _) => Anim.FadeIn(RootFade);
+            SourceInitialized += (_, _) => KillerFamily.Windowing.WorkAreaFit.Fit(this);
 
             // Size and placement remembered separately from the folder picker: this dialog is a
             // different shape and sharing the keys would make each one fight the other.
@@ -226,17 +377,15 @@ namespace KillerScan.Controls
                     double.TryParse(Services.ThemeManager.GetSetting("FileDlgH"),
                         System.Globalization.NumberStyles.Float, ci, out double h))
                 {
-                    Width  = Math.Max(MinWidth,  Math.Min(w, SystemParameters.WorkArea.Width));
-                    Height = Math.Max(MinHeight, Math.Min(h, SystemParameters.WorkArea.Height));
+                    if (!double.IsNaN(w) && !double.IsInfinity(w) && w > 0) Width = Math.Max(MinWidth, w);
+                    if (!double.IsNaN(h) && !double.IsInfinity(h) && h > 0) Height = Math.Max(MinHeight, h);
                 }
                 if (double.TryParse(Services.ThemeManager.GetSetting("FileDlgX"),
                         System.Globalization.NumberStyles.Float, ci, out double x) &&
                     double.TryParse(Services.ThemeManager.GetSetting("FileDlgY"),
                         System.Globalization.NumberStyles.Float, ci, out double y))
                 {
-                    var wa = SystemParameters.WorkArea;
-                    if (x > wa.Left - Width + 80 && x < wa.Right - 80 &&
-                        y > wa.Top - 20 && y < wa.Bottom - 80)
+                    if (!double.IsNaN(x) && !double.IsInfinity(x) && !double.IsNaN(y) && !double.IsInfinity(y))
                     {
                         WindowStartupLocation = WindowStartupLocation.Manual;
                         Left = x;
@@ -319,28 +468,28 @@ namespace KillerScan.Controls
             ApplyView();
 
             // A seeded FileName can be a bare name ("export.ics"), a full path, or empty.
-            string startDir = InitialDirectory;
+            // The first of these that lists becomes the start folder. The listing runs off the UI
+            // thread, so a dead network path cannot freeze the dialog before it shows.
             string seedName = "";
+            _startCandidates.Clear();
             if (!string.IsNullOrWhiteSpace(FileName))
             {
                 if (FileName.IndexOfAny(['\\', '/']) >= 0)
                 {
                     var d = Path.GetDirectoryName(FileName);
-                    if (!string.IsNullOrEmpty(d) && Directory.Exists(d)) startDir = d!;
+                    // A relative folder would resolve against whatever the process's current directory is.
+                    if (IsUsableSeedDirectory(d)) _startCandidates.Add(d!);
                     seedName = Path.GetFileName(FileName);
                 }
                 else seedName = FileName;
             }
-            if (string.IsNullOrWhiteSpace(startDir) || !Directory.Exists(startDir))
-            {
-                string? remembered = Services.ThemeManager.GetSetting(LastDirKey);
-                startDir = !string.IsNullOrWhiteSpace(remembered) && Directory.Exists(remembered)
-                    ? remembered!
-                    : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            }
+            if (IsUsableSeedDirectory(InitialDirectory)) _startCandidates.Add(InitialDirectory);
+            string? remembered = UsableRemembered(Services.ThemeManager.GetSetting(LastDirKey));
+            if (!string.IsNullOrWhiteSpace(remembered)) _startCandidates.Add(remembered!);
+            _startCandidates.Add(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
             _built = true;
-            NavigateTo(startDir);
+            NavigateTo(NextStartCandidate()!);
             FileNameBox.Text = seedName;
             FileNameBox.IsReadOnly = IsFileNameReadOnly;
 
@@ -389,6 +538,7 @@ namespace KillerScan.Controls
                 _filterPatterns.Add(["*.*"]);
             }
 
+            _declaredFilters = FilterCombo.Items.Count;
             int idx = FilterIndex - 1;
             FilterCombo.SelectedIndex = idx >= 0 && idx < FilterCombo.Items.Count ? idx : 0;
             FilterLabel.Visibility = FilterCombo.Visibility =
@@ -398,25 +548,37 @@ namespace KillerScan.Controls
         private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_built) return;
-            FilterIndex = FilterCombo.SelectedIndex + 1;
+            FilterIndex = FilterIndexAfterSelection(FilterCombo.SelectedIndex, _declaredFilters, FilterIndex);
 
             // Save mode follows the Win32 dialogs: switching the type swaps the typed name's
             // extension - but only when the current one belongs to another entry of THIS filter.
             // An extension the user typed by hand is theirs and is left alone.
             if (_mode == FileDialogMode.Save && !IsFileNameReadOnly)
             {
-                string? newExt = ActiveFilterExt();
                 string  name   = FileNameBox.Text?.Trim() ?? "";
-                string  cur    = name.Length == 0 ? "" : Path.GetExtension(name);
-                if (newExt != null && cur.Length > 0 &&
-                    !cur.Equals(newExt, StringComparison.OrdinalIgnoreCase) &&
-                    AllFilterExts().Contains(cur, StringComparer.OrdinalIgnoreCase))
-                {
-                    FileNameBox.Text = Path.ChangeExtension(name, newExt);
-                }
+                // Path.GetExtension throws on characters no path can carry; such a name keeps its
+                // text and gets the invalid-path message instead of an extension swap.
+                if (name.Length > 0 && IsMalformedTyped(name.Trim('"'))) { RejectTyped(); ApplySort(); return; }
+                if (SwapTypedExtension(name, ActiveFilterExt(), AllFilterExts()) is string swapped)
+                    FileNameBox.Text = swapped;
             }
 
             ApplySort();
+        }
+
+        /// <summary>
+        /// The typed name with its extension swapped for <paramref name="newExt"/>, or null to leave
+        /// it as typed: there is no extension, it already matches, or the user typed one that no
+        /// entry of this filter names.
+        /// </summary>
+        internal static string? SwapTypedExtension(string typed, string? newExt, System.Collections.Generic.IEnumerable<string> filterExts)
+        {
+            // A pasted name keeps its quotes, and a quote is a character Path refuses.
+            string name = typed.Trim().Trim('"');
+            string cur  = name.Length == 0 ? "" : Path.GetExtension(name);
+            if (newExt == null || cur.Length == 0 || cur.Equals(newExt, StringComparison.OrdinalIgnoreCase)
+                || !filterExts.Contains(cur, StringComparer.OrdinalIgnoreCase)) return null;
+            return Path.ChangeExtension(name, newExt);
         }
 
         /// <summary>
@@ -484,8 +646,15 @@ namespace KillerScan.Controls
         private async Task FillPlacesAsync(int build, List<string> pinnedPaths)
         {
             List<(string? Label, string Path, bool Pinned)> found;
-            try { found = await OnStaWorker(() => ProbePlaces(pinnedPaths)); }
-            catch { return; }
+            // A probe that fails or hangs still leaves the pinned folders to choose from.
+            try
+            {
+                // Collecting the names touches no pinned folder. Each folder's existence is then
+                // checked on its own worker under its own timeout, so one dead share drops only itself.
+                var candidates = await OnStaWorker(() => CollectPlaces(pinnedPaths), ProbeTimeout, "places");
+                found = await KeepExistingPlacesAsync(candidates, PlaceExists, ProbeTimeout);
+            }
+            catch { found = pinnedPaths.Select(path => ((string?)null, path, true)).ToList(); }
             if (build != _placesBuild) return;
 
             Places.Clear();
@@ -494,17 +663,29 @@ namespace KillerScan.Controls
             SyncPlacesSelection();
         }
 
-        /// <summary>Runs on a worker, so it touches no WPF state; a null label means "name it from the path".</summary>
-        private static List<(string? Label, string Path, bool Pinned)> ProbePlaces(List<string> pinnedPaths)
+        /// <summary>The candidates whose folder has to be checked (Check) are kept only when it exists, each
+        /// on its own worker under its own timeout; the rest are kept as they are. Order is preserved.</summary>
+        internal static async Task<List<(string? Label, string Path, bool Pinned)>> KeepExistingPlacesAsync(
+            List<(string? Label, string Path, bool Pinned, bool Check)> candidates, Func<string, bool> exists, TimeSpan timeout)
         {
-            var found = new List<(string? Label, string Path, bool Pinned)>();
+            var checkedPaths = await ExistingFoldersAsync(candidates.Where(c => c.Check).Select(c => c.Path), exists, timeout);
+            var keep = new HashSet<string>(checkedPaths, StringComparer.OrdinalIgnoreCase);
+            return candidates.Where(c => !c.Check || keep.Contains(c.Path))
+                             .Select(c => (c.Label, c.Path, c.Pinned)).ToList();
+        }
+
+        /// <summary>Runs on a worker, so it touches no WPF state; a null label means "name it from the path".
+        /// Pinned folders and drive roots come back marked for an existence check, which the caller does.</summary>
+        private static List<(string? Label, string Path, bool Pinned, bool Check)> CollectPlaces(List<string> pinnedPaths)
+        {
+            var found = new List<(string? Label, string Path, bool Pinned, bool Check)>();
             var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var p in pinnedPaths)
-                if (added.Add(p.TrimEnd('\\')) && PlaceExists(p)) found.Add((null, p, true));
+                if (added.Add(p.TrimEnd('\\'))) found.Add((null, p, true, true));
 
             foreach (var place in ExplorerQuickAccessPlaces())
-                if (added.Add(place.Path.TrimEnd('\\'))) found.Add((place.Label.Length > 0 ? place.Label : null, place.Path, false));
+                if (added.Add(place.Path.TrimEnd('\\'))) found.Add((place.Label.Length > 0 ? place.Label : null, place.Path, false, false));
 
             try
             {
@@ -513,8 +694,8 @@ namespace KillerScan.Controls
                     string label;
                     try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? d.DriveType.ToString() : d.VolumeLabel.Trim(); }
                     catch { label = d.DriveType.ToString(); }
-                    if (added.Add(d.RootDirectory.FullName.TrimEnd('\\')) && PlaceExists(d.RootDirectory.FullName))
-                        found.Add(($"{d.Name.TrimEnd('\\')}  {label}", d.RootDirectory.FullName, false));
+                    if (added.Add(d.RootDirectory.FullName.TrimEnd('\\')))
+                        found.Add(($"{d.Name.TrimEnd('\\')}  {label}", d.RootDirectory.FullName, false, true));
                 }
             }
             catch (IOException) { }
@@ -529,17 +710,43 @@ namespace KillerScan.Controls
         /// the Shell.Application COM object behind Quick Access is apartment-bound, and a pool
         /// thread would marshal it back to the UI thread, which is the thread being kept free.
         /// </summary>
-        private static Task<T> OnStaWorker<T>(Func<T> work)
+        private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(8);
+
+        // Workers still running, by caller-chosen key. A probe of a dead share can block for minutes
+        // after its caller gave up at the timeout; asking again for the same thing while it is still
+        // blocked waits on that worker instead of starting one more thread that blocks the same way.
+        private static readonly Dictionary<string, Task> InFlight = new Dictionary<string, Task>();
+
+        public static Task<T> OnStaWorker<T>(Func<T> work, TimeSpan timeout, string? key = null)
         {
+            string? slot = key == null ? null : typeof(T).FullName + "|" + key;
             var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (InFlight)
+            {
+                if (slot != null && InFlight.TryGetValue(slot, out var running))
+                    return WithTimeout((Task<T>)running, timeout);
+                if (slot != null) InFlight[slot] = done.Task;
+            }
             var thread = new System.Threading.Thread(() =>
             {
-                try { done.SetResult(work()); }
-                catch (Exception error) { done.SetException(error); }
+                T result = default!;
+                Exception? failure = null;
+                try { result = work(); }
+                catch (Exception error) { failure = error; }
+                // Forgotten before the result is published, so a caller that sees it finish and asks
+                // again gets a fresh probe.
+                if (slot != null) lock (InFlight) InFlight.Remove(slot);
+                if (failure != null) done.SetException(failure); else done.SetResult(result);
             }) { IsBackground = true };
             thread.SetApartmentState(System.Threading.ApartmentState.STA);
             thread.Start();
-            return done.Task;
+            return WithTimeout(done.Task, timeout);
+        }
+
+        private static async Task<T> WithTimeout<T>(Task<T> work, TimeSpan timeout)
+        {
+            if (await Task.WhenAny(work, Task.Delay(timeout)) != work) throw new TimeoutException();
+            return await work;
         }
 
         /// <summary>
@@ -705,6 +912,7 @@ namespace KillerScan.Controls
         // ── Navigation ───────────────────────────────────────────────────────────
 
         private void NavigateTo(string dir) => DirectoryListingTask = NavigateDirectoryAsync(dir);
+        private void RecoverTo(string dir, int attempt) => DirectoryListingTask = NavigateCoreAsync(dir, attempt);
 
         private static DateTime SafeTime(Func<DateTime> get)
         {
@@ -718,6 +926,12 @@ namespace KillerScan.Controls
 
         private void Up_Click(object sender, RoutedEventArgs e)
         {
+            // After a recovery walk gave up, Up continues from where it stopped, not from the vanished folder.
+            if (_walkStopped != null)
+            {
+                if (ParentOf(_walkStopped) is { } above) RecoverTo(above, 1);
+                return;
+            }
             var parent = Directory.GetParent(_currentDir);
             if (parent != null) NavigateTo(parent.FullName);
         }
@@ -725,6 +939,7 @@ namespace KillerScan.Controls
         private void Places_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_navigating) return;
+            if (PinHoldsSelection(_pinDragPlace, Mouse.LeftButton == MouseButtonState.Pressed)) return;
             if (PlacesList.SelectedItem is PickerPlace p) NavigateTo(p.Path);
         }
 
@@ -763,8 +978,8 @@ namespace KillerScan.Controls
         private async Task FillTreeRootsAsync()
         {
             List<FolderNode> roots;
-            try { roots = await OnStaWorker(ReadyDriveNodes); }
-            catch { return; }
+            try { roots = await OnStaWorker(ReadyDriveNodes, ProbeTimeout, "drives"); }
+            catch { _treeStarted = false; return; }
             foreach (var root in roots) TreeRoots.Add(root);
             // The first listing may have finished before the roots existed, leaving nothing revealed.
             if (_currentDir.Length > 0) _ = RevealInTree(_currentDir, _navigationVersion);
@@ -795,9 +1010,9 @@ namespace KillerScan.Controls
             var sv = FindDescendant<ScrollViewer>(PlacesList);
             if (sv == null) return;
 
-            PlacesFadeTop.Opacity    = Ramp(sv.VerticalOffset, PlacesFadeTop.Height, 18);
+            PlacesFadeTop.Opacity    = Ramp(sv.VerticalOffset, PlacesFadeTop.Height, 24);
             PlacesFadeBottom.Opacity = Ramp(sv.ExtentHeight - sv.ViewportHeight - sv.VerticalOffset,
-                                            PlacesFadeBottom.Height, 22);
+                                            PlacesFadeBottom.Height, 28);
         }
 
         /// <summary>
@@ -816,11 +1031,15 @@ namespace KillerScan.Controls
                                           TreeFadeBottom.Height, 22);
         }
 
-        // Height is NaN until the border has been laid out, hence the fallback.
-        private static double Ramp(double distance, double height, double fallback)
+        // Height is NaN until the border has been laid out, hence the fallback. Scaled by the theme's
+        // EdgeFadeOpacity, as every other edge fade in the kit is: 98SE states 0. Its pane is white
+        // and its scrollbar wider than the fades' right inset, so a fade there was a solid white
+        // block painted over the bottom of the places scrollbar.
+        private double Ramp(double distance, double height, double fallback)
         {
             double h = double.IsNaN(height) || height <= 0 ? fallback : height;
-            return Math.Min(1, Math.Max(0, distance) / h);
+            double strength = TryFindResource("EdgeFadeOpacity") is double fade ? fade : 1;
+            return Math.Min(1, Math.Max(0, distance) / h) * strength;
         }
 
         /// <summary>
@@ -860,7 +1079,7 @@ namespace KillerScan.Controls
             else
             {
                 if (sv.ScrollableHeight <= 0) return;
-                sv.ScrollToVerticalOffset(sv.VerticalOffset - e.Delta * 0.5);
+                sv.ScrollToVerticalOffset(sv.VerticalOffset - KillerFamily.Controls.WheelScroll.Step(e.Delta, SystemParameters.WheelScrollLines, sv.ViewportHeight));
             }
             e.Handled = true;
         }
@@ -908,6 +1127,10 @@ namespace KillerScan.Controls
             if (_treeSyncing) return;
             if (e.NewValue is not FolderNode node) return;
             if (string.IsNullOrEmpty(node.Path)) return;   // the placeholder, mid-load
+            // The tree follows the listing, so its node for the folder already shown is no request to list it again.
+            // Only while that listing is available and idle: after a failed or unfinished one the node is a retry.
+            if (IsDirectoryListingAvailable && !IsDirectoryListingBusy
+                && string.Equals(node.Path.TrimEnd('\\'), _currentDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return;
             NavigateTo(node.Path);
         }
 
@@ -915,8 +1138,12 @@ namespace KillerScan.Controls
 
         private void FolderTree_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            _treeMenuNode = NodeUnder(Mouse.DirectlyOver as DependencyObject)
-                         ?? NodeUnder(e.OriginalSource as DependencyObject);
+            _treeMenuNode = e.CursorLeft < 0
+                ? NodeUnder(Keyboard.FocusedElement as DependencyObject)
+                    ?? NodeUnder(e.OriginalSource as DependencyObject)
+                    ?? FolderTreeCtl.SelectedItem as FolderNode
+                : NodeUnder(e.OriginalSource as DependencyObject)
+                    ?? NodeUnder(Mouse.DirectlyOver as DependencyObject);
             // Drives are already in places; empty space has nothing to pin.
             if (_treeMenuNode == null || _treeMenuNode.IsDrive) e.Handled = true;
         }
@@ -1008,18 +1235,55 @@ namespace KillerScan.Controls
             Services.ThemeManager.SetSetting(RecentsKey, string.Join("|", list));
         }
 
-        private void RecentsBtn_Click(object sender, RoutedEventArgs e)
+        // Recents are probed for a couple of seconds at most, and a click while a probe is still out does nothing.
+        private bool _recentsProbing;
+        internal static readonly TimeSpan RecentsDeadline = TimeSpan.FromSeconds(2);
+
+        /// <summary>The recent folders that answered in time, or null when a probe is already running.</summary>
+        internal async Task<List<string>?> ProbeRecentsAsync()
+        {
+            if (_recentsProbing) return null;
+            _recentsProbing = true;
+            try { return await ExistingFoldersAsync(LoadRecents(), FolderExistsProbe, RecentsDeadline); }
+            finally { _recentsProbing = false; }
+        }
+
+        private async void RecentsBtn_Click(object sender, RoutedEventArgs e)
         {
             // Stale entries (unplugged drive, deleted folder) are filtered at open rather than
             // scrubbed from the store - the drive may be back tomorrow.
-            var list = LoadRecents().Where(Directory.Exists).ToList();
-            if (list.Count == 0) return;
+            var list = await ProbeRecentsAsync();
+            if (list == null || list.Count == 0 || _closing) return;
 
             _navigating = true;              // rebinding must not raise a navigation
             RecentsList.ItemsSource = list;
             RecentsList.SelectedItem = null;
             _navigating = false;
             RecentsPopup.IsOpen = true;
+        }
+
+        // The recents list joins the path box like a dropdown joins its box: square corners where
+        // they meet while it is open, and the theme's own corners back once it closes. ClearValue
+        // hands each border back to its resource-bound radius, so a theme switch still lands.
+        private void RecentsPopup_Opened(object? sender, EventArgs e)
+        {
+            if (PathBox.Template?.FindName("border", PathBox) is Border box)
+            {
+                box.CornerRadius = (CornerRadius)KillerFamily.Layout.ComboDrop.SquareBottom.Convert(box.CornerRadius, typeof(CornerRadius), null!, System.Globalization.CultureInfo.InvariantCulture);
+                // The box takes the list's shadow while open, so box and list lift as one piece.
+                box.SetResourceReference(UIElement.EffectProperty, "ComboPopupShadow");
+            }
+            RecentsBd.CornerRadius = (CornerRadius)KillerFamily.Layout.ComboDrop.SquareTop.Convert(RecentsBd.CornerRadius, typeof(CornerRadius), null!, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private void RecentsPopup_Closed(object? sender, EventArgs e)
+        {
+            if (PathBox.Template?.FindName("border", PathBox) is Border box)
+            {
+                box.ClearValue(Border.CornerRadiusProperty);
+                box.ClearValue(UIElement.EffectProperty);
+            }
+            RecentsBd.SetResourceReference(Border.CornerRadiusProperty, "MenuCornerRadius");
         }
 
         private void RecentsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1061,7 +1325,20 @@ namespace KillerScan.Controls
                 // Selecting a FILE fills the name box - that is the value being chosen. Selecting
                 // a folder does not: it is a navigation target, and overwriting the typed name
                 // with a folder name would lose what the user was in the middle of typing.
-                if (!en.IsFolder && !IsFileNameReadOnly) FileNameBox.Text = en.Name;
+                // Several files highlighted show as the quoted list the box also accepts as input.
+                var highlighted = Multiselect && _mode == FileDialogMode.Open
+                    ? FileList.SelectedItems.OfType<PickerEntry>().Where(x => !x.IsFolder).Select(x => x.Name).ToList()
+                    : null;
+                if (highlighted != null && highlighted.Count > 1)
+                {
+                    _selectionText = SelectionNameText(highlighted);
+                    if (!IsFileNameReadOnly) FileNameBox.Text = _selectionText;
+                }
+                else if (!en.IsFolder && !IsFileNameReadOnly)
+                {
+                    _selectionText = en.Name;
+                    FileNameBox.Text = en.Name;
+                }
                 SelName.Text = en.Name;
                 SelMeta.Text = en.IsFolder ? en.ModifiedLabel : $"{en.SizeLabel}  |  {en.ModifiedLabel}";
                 UpdateImagePreview(en);
@@ -1084,7 +1361,7 @@ namespace KillerScan.Controls
             }
 
             ImagePreviewHost.Visibility = Visibility.Visible;
-            ImagePreviewGapColumn.Width = new GridLength(8);
+            ImagePreviewGapColumn.Width = new GridLength(8);   // the gap between the panes
             ImagePreviewColumn.Width = new GridLength(230);
 
             // A preview should not consume the file list. Only image pickers grow; the remembered
@@ -1145,38 +1422,78 @@ namespace KillerScan.Controls
         private void PathBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
-            var typed = PathBox.Text?.Trim();
-            if (!string.IsNullOrEmpty(typed)) NavigateTo(typed!);
+            var typed = PathBox.Text?.Trim().Trim('"');
             e.Handled = true;
+            if (string.IsNullOrEmpty(typed)) return;
+            if (IsMalformedTyped(typed!)) { SelMeta.Text = Loc("Str_Dlg_InvalidPath"); return; }
+            string resolved = ResolveTyped(typed!);
+            // A drive-relative or unresolvable entry would otherwise be looked up against the process's folder.
+            if (!IsFullyQualified(resolved)) { SelMeta.Text = Loc("Str_Dlg_NoSuchFolder"); return; }
+            NavigateTo(resolved);
         }
 
-        private void FileNameBox_KeyDown(object sender, KeyEventArgs e)
+        // A second Enter while a slow folder probe (a network or USB path) is still out does nothing.
+        private readonly Services.SingleFlight _nameEnter = new();
+
+        private async void FileNameBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
             e.Handled = true;
+            // #513: Shift is read as Enter comes down. The folder probe below awaits, and a quick
+            // Shift+Enter has let go of Shift by the time the accept runs.
+            bool shift = (e.KeyboardDevice.Modifiers & ModifierKeys.Shift) != 0;
+            await _nameEnter.RunAsync(() => AcceptTypedNameAsync(shift));
+        }
 
+        private async Task AcceptTypedNameAsync(bool shift)
+        {
             var typed = FileNameBox.Text?.Trim() ?? "";
+
+            // Several quoted names are a multiselect answer, not a path.
+            var quoted = Multiselect && _mode == FileDialogMode.Open ? QuotedNames(typed) : null;
+            if (quoted != null && quoted.Length > 1) { Accept(shift); return; }
+            if (IsMalformedTyped(typed.Trim('"'))) { RejectTyped(); return; }
 
             // A directory typed into the name box navigates instead of accepting - matches the
             // Win32 dialogs, and is how people paste a path in.
-            if (typed.Length > 0)
+            string unquoted = typed.Trim('"');
+            if (unquoted.Length > 0)
             {
-                var asDir = ResolveTyped(typed);
-                if (Directory.Exists(asDir)) { NavigateTo(asDir); FileNameBox.Clear(); return; }
+                var asDir = ResolveTyped(unquoted);
+                bool isDirectory = await ProbeAsync(FolderExistsProbe, asDir);
+                if (_closing) return;
+                if (isDirectory) { NavigateTo(asDir); FileNameBox.Clear(); return; }
             }
 
-            // A wildcard retargets the listing rather than naming a file.
-            if (typed.IndexOfAny(['*', '?']) >= 0)
-            {
-                _filterPatterns.Insert(0, [typed]);
-                FilterCombo.Items.Insert(0, typed);
-                FilterCombo.SelectedIndex = 0;
-                FileNameBox.Clear();
-                return;
-            }
+            if (TryApplyWildcard(typed)) return;
 
-            Accept();
+            Accept(shift);
         }
+
+        /// <summary>A wildcard retargets the listing rather than naming a file: it becomes the first
+        /// filter and the name box is cleared. False when <paramref name="typed"/> holds no wildcard.</summary>
+        private bool TryApplyWildcard(string typed)
+        {
+            if (typed.IndexOfAny(['*', '?']) < 0) return false;
+            // After the caller's own filters, never before them: FilterIndex numbers those, and a
+            // caller that picks its export format by FilterIndex must not see it shift.
+            var (slot, replace) = TypedFilterSlot(_declaredFilters, FilterCombo.Items.Count);
+            if (replace) { _filterPatterns[slot] = [typed]; FilterCombo.Items[slot] = typed; }
+            else { _filterPatterns.Add([typed]); FilterCombo.Items.Add(typed); }
+            FilterCombo.SelectedIndex = slot;
+            FileNameBox.Clear();
+            return true;
+        }
+
+        /// <summary>Where a typed wildcard's entry goes: right after the declared filters, replacing the
+        /// previous typed one when there is already one.</summary>
+        internal static (int Slot, bool Replace) TypedFilterSlot(int declaredCount, int itemCount) =>
+            (declaredCount, itemCount > declaredCount);
+
+        /// <summary>The caller-visible FilterIndex (1-based) after the combo changes: only the caller's own
+        /// filters move it. A typed wildcard is a view of the listing, not one of the caller's choices.</summary>
+        internal static int FilterIndexAfterSelection(int selectedIndex, int declaredCount, int current) =>
+            selectedIndex >= 0 && selectedIndex < declaredCount ? selectedIndex + 1 : current;
 
         private void UpdateInfoSummary()
         {
@@ -1343,33 +1660,64 @@ namespace KillerScan.Controls
         /// leaves the dialog OPEN with focus back in the name box - a file dialog that closes on a
         /// bad name and makes you start over is the worst outcome.
         /// </summary>
-        private void Accept()
+        private async void Accept(bool? shiftAtKey = null)
         {
+            // Read as the key or click arrives: the accept below may wait on a slow folder probe. The name
+            // box passes the Shift state it saw at Enter, because its own folder probe ran first.
+            OpenInNewWindow = PickerAcceptRule.OpensInNewWindow(shiftAtKey ?? (Keyboard.Modifiers & ModifierKeys.Shift) != 0, _mode == FileDialogMode.Open);
+            // A name no path can carry is refused with its message straight away: that needs no
+            // listing, so a folder still loading (after a filter change, say) must not swallow it.
+            if (_mode != FileDialogMode.Folder && !_accepting)
+            {
+                string raw = FileNameBox.Text?.Trim() ?? "";
+                bool quotedList = Multiselect && _mode == FileDialogMode.Open && QuotedNames(raw) is { Length: > 1 };
+                if (!quotedList && raw.Trim('"').Length > 0 && IsMalformedTyped(raw.Trim('"'))) { RejectTyped(); return; }
+            }
             // Accept stays off while a listing loads or an accept is already running, so a double
             // press or an Enter during the overwrite prompt cannot run it twice.
-            if (IsDirectoryListingBusy || !IsDirectoryListingAvailable || _accepting) return;
+            if (!PickerAcceptRule.CanAccept(IsDirectoryListingBusy, IsDirectoryListingAvailable, _accepting, _mode == FileDialogMode.Folder, FileNameBox.Text)) return;
             _accepting = true;
             AcceptButton.IsEnabled = false;
-            try { AcceptCore(); }
+            try { await AcceptCoreAsync(); }
             finally
             {
                 _accepting = false;
-                if (_pendingResult != true) AcceptButton.IsEnabled = IsDirectoryListingAvailable && !IsDirectoryListingBusy;
+                if (_pendingResult != true && !_closing) RefreshAcceptEnabled();
             }
         }
 
         private bool _accepting;
 
-        private void AcceptCore()
+        // Accept is on exactly when pressing it would do something.
+        private void RefreshAcceptEnabled()
+            => AcceptButton.IsEnabled = PickerAcceptRule.CanAccept(IsDirectoryListingBusy, IsDirectoryListingAvailable, _accepting, _mode == FileDialogMode.Folder, FileNameBox.Text);
+
+        // Accept depends on the typed name while the folder listing is unavailable, so it is
+        // re-evaluated as the name changes, not only when the listing settles.
+        private void FileNameBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (AcceptButton != null) RefreshAcceptEnabled();
+        }
+
+        private void ReportUnanswered(string reason)
+        {
+            SelMeta.Text = reason;
+            FileNameBox.Focus();
+        }
+
+        private async Task AcceptCoreAsync()
         {
             if (_mode == FileDialogMode.Folder)
             {
                 string folder = AcceptHighlightedFolder && FileList.SelectedItem is PickerEntry { IsFolder: true } selected
                     ? selected.FullPath : _currentDir;
-                if (!Directory.Exists(folder)) return;
+                var folderState = await CheckAsync(FolderExistsProbe, folder);
+                if (_closing) return;
+                if (folderState.State == Presence.Unknown) { SelMeta.Text = folderState.Reason; return; }
+                if (folderState.State == Presence.No) { SelMeta.Text = Loc("Str_Dlg_NoSuchFolder"); return; }
                 FileName  = folder;
                 FileNames = [folder];
-                if (AcceptHighlightedFolder) RememberAcceptedDirectory();
+                if (AcceptHighlightedFolder) RememberAcceptedDirectory(folder);
                 _pendingResult = true;   // applied after the fade - see OnClosing
                 Close();
                 return;
@@ -1384,7 +1732,8 @@ namespace KillerScan.Controls
                                                    .Where(x => !x.IsFolder)
                                                    .Select(x => x.FullPath)
                                                    .ToArray();
-                if (picked.Length > 1)
+                // The selection answers only while the box still shows it; a name the user typed over it wins.
+                if (picked.Length > 1 && (IsFileNameReadOnly || SelectionAnswers(FileNameBox.Text ?? "", _selectionText)))
                 {
                     FileNames = picked;
                     FileName  = picked[0];
@@ -1395,7 +1744,39 @@ namespace KillerScan.Controls
                 }
             }
 
-            var typed = FileNameBox.Text?.Trim().Trim('"') ?? "";
+            var rawTyped = FileNameBox.Text?.Trim() ?? "";
+            var quoted = Multiselect && _mode == FileDialogMode.Open ? QuotedNames(rawTyped) : null;
+            if (quoted != null && quoted.Length > 1)
+            {
+                var named = new string[quoted.Length];
+                for (int index = 0; index < quoted.Length; index++)
+                {
+                    if (IsMalformedTyped(quoted[index])) { RejectTyped(); return; }
+                    named[index] = ResolveTyped(quoted[index]);
+                }
+                if (CheckFileExists)
+                {
+                    var all = await AllExistAsync(named);
+                    if (_closing) return;
+                    if (all.State == Presence.Unknown) { ReportUnanswered(all.Reason); return; }
+                    if (all.State == Presence.No)
+                    {
+                        SelMeta.Text = Loc("Str_Dlg_NoSuchFile");
+                        FileNameBox.Focus();
+                        return;
+                    }
+                }
+                FileNames = named;
+                FileName  = named[0];
+                RememberAcceptedDirectory();
+                _pendingResult = true;   // applied after the fade - see OnClosing
+                Close();
+                return;
+            }
+
+            var typed = rawTyped.Trim('"');
+            if (TryApplyWildcard(typed)) return;
+            if (typed.Length > 0 && IsMalformedTyped(typed)) { RejectTyped(); return; }
             if (typed.Length == 0)
             {
                 // Nothing typed but a file is highlighted: take that.
@@ -1420,14 +1801,24 @@ namespace KillerScan.Controls
 
                 // The directory must exist; we do not silently create trees on the user's behalf.
                 var dir = Path.GetDirectoryName(full);
-                if (CheckPathExists && (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)))
+                if (CheckPathExists)
                 {
-                    SelMeta.Text = Loc("Str_Dlg_NoSuchFolder");
-                    FileNameBox.Focus();
-                    return;
+                    var dirState = await CheckAsync(FolderExistsProbe, dir ?? "");
+                    if (_closing) return;
+                    if (dirState.State == Presence.Unknown) { ReportUnanswered(dirState.Reason); return; }
+                    if (dirState.State == Presence.No)
+                    {
+                        SelMeta.Text = Loc("Str_Dlg_NoSuchFolder");
+                        FileNameBox.Focus();
+                        return;
+                    }
                 }
 
-                if (OverwritePrompt && File.Exists(full))
+                // An overwrite check that cannot be answered is not "nothing there": Save stops rather than replace unasked.
+                var overwriteState = OverwritePrompt ? await CheckAsync(FileExistsProbe, full) : (State: Presence.No, Reason: "");
+                if (_closing) return;
+                if (overwriteState.State == Presence.Unknown) { ReportUnanswered(overwriteState.Reason); return; }
+                if (overwriteState.State == Presence.Yes)
                 {
                     // The app's own themed ConfirmDialog, the same prompt every other question in
                     // the app uses, rather than a system MessageBox.
@@ -1439,17 +1830,24 @@ namespace KillerScan.Controls
                     // Enter keeps the existing file, as Windows' own replace prompt does.
                     confirm.DefaultToCancel();
                     confirm.ShowDialog();
+                    if (_closing) return;
                     if (!confirm.Confirmed) { FileNameBox.Focus(); return; }
                 }
             }
             else
             {
-                if (CheckFileExists && !File.Exists(full))
+                if (CheckFileExists)
                 {
-                    SelMeta.Text = Loc("Str_Dlg_NoSuchFile");
-                    FileNameBox.Focus();
-                    FileNameBox.SelectAll();
-                    return;
+                    var fileState = await CheckAsync(FileExistsProbe, full);
+                    if (_closing) return;
+                    if (fileState.State == Presence.Unknown) { ReportUnanswered(fileState.Reason); return; }
+                    if (fileState.State == Presence.No)
+                    {
+                        SelMeta.Text = Loc("Str_Dlg_NoSuchFile");
+                        FileNameBox.Focus();
+                        FileNameBox.SelectAll();
+                        return;
+                    }
                 }
             }
 
@@ -1460,10 +1858,21 @@ namespace KillerScan.Controls
             Close();
         }
 
-        private void RememberAcceptedDirectory()
+        private async Task<(Presence State, string Reason)> AllExistAsync(string[] paths)
         {
-            if (_currentDir.Length > 0 && Directory.Exists(_currentDir))
-                Services.ThemeManager.SetSetting(LastDirKey, _currentDir);
+            foreach (string path in paths)
+            {
+                var one = await CheckAsync(FileExistsProbe, path);
+                if (one.State != Presence.Yes) return one;
+            }
+            return (Presence.Yes, "");
+        }
+
+        // _currentDir only changes after its listing succeeded, so it needs no existence check here.
+        private void RememberAcceptedDirectory(string? accepted = null)
+        {
+            string remembered = string.IsNullOrEmpty(accepted) ? _currentDir : accepted!;
+            if (remembered.Length > 0) Services.ThemeManager.SetSetting(LastDirKey, remembered);
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
@@ -1474,15 +1883,35 @@ namespace KillerScan.Controls
             // returns - by then the button is UP, and WM_NCLBUTTONDOWN with no button held puts
             // Windows into its sticky keyboard-style size loop: the window chases the mouse,
             // resizing, until a click. (2026-07-30)
+            // The title bar's own top and side edges belong to the resize band: left unhandled,
+            // the press bubbles on to Resize_MouseDown while the button is still down.
+            if (e.ButtonState == MouseButtonState.Pressed && HitTestEdge(e.GetPosition(this)) != 0) return;
             e.Handled = true;
             if (e.ButtonState != MouseButtonState.Pressed) return;
             try { DragMove(); }
             catch (InvalidOperationException) { }   // the button was already up
         }
 
+        // Enter on the file list opens a highlighted folder, or accepts the highlighted files like Open (and with
+        // Shift, into a new window). Caught on the way down: the Extended-selection list handles Enter and
+        // Shift+Enter itself, so OnKeyDown never sees them.
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && FileList.IsKeyboardFocusWithin && FileList.SelectedItems.Count > 0)
+            {
+                e.Handled = true;
+                if (PickerAcceptRule.ListEnterOpensFolder(FileList.SelectedItems.Count, FileList.SelectedItem is PickerEntry { IsFolder: true }))
+                    NavigateTo(((PickerEntry)FileList.SelectedItem).FullPath);
+                else Accept();
+                return;
+            }
+            base.OnPreviewKeyDown(e);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.Key == Key.Escape) { Close(); e.Handled = true; return; }
+            if (HandleNewFolderKey(e)) { e.Handled = true; return; }
             base.OnKeyDown(e);
         }
 
@@ -1499,16 +1928,21 @@ namespace KillerScan.Controls
         private const int HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13,
                           HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17;
 
-        /// <summary>Width of the grab band, matching the ResizeBorderThickness WindowChrome used.</summary>
-        private const double ResizeEdge = 8;
+        /// <summary>How far inside the card's visible edge a resize still grabs: its border and the
+        /// empty gutter, so the edge you see is the edge you can drag. The band also covers the
+        /// whole shadow halo outside the card.</summary>
+        private const double ResizeGrabInside = 4;
 
         /// <summary>Which edge the pointer is in, or 0 for none.</summary>
         private int HitTestEdge(Point p)
         {
-            bool left   = p.X <= ResizeEdge;
-            bool right  = p.X >= ActualWidth  - ResizeEdge;
-            bool top    = p.Y <= ResizeEdge;
-            bool bottom = p.Y >= ActualHeight - ResizeEdge;
+            // An 8 band from the window's edge sat wholly in the 10 halo, so a drag had to start
+            // out in the shadow, past the card's visible edge.
+            Thickness halo = RootBorder.Margin;
+            bool left   = p.X <= halo.Left + ResizeGrabInside;
+            bool right  = p.X >= ActualWidth  - halo.Right - ResizeGrabInside;
+            bool top    = p.Y <= halo.Top + ResizeGrabInside;
+            bool bottom = p.Y >= ActualHeight - halo.Bottom - ResizeGrabInside;
 
             if (top && left)     return HTTOPLEFT;
             if (top && right)    return HTTOPRIGHT;
@@ -1535,10 +1969,12 @@ namespace KillerScan.Controls
 
         private void Resize_MouseDown(object sender, MouseButtonEventArgs e)
         {
-            // Only a press on the halo Grid ITSELF may start a resize. Every press on the card
-            // bubbles up here too (with OriginalSource somewhere in the card's tree), and a stale
-            // bubbled press must never reach WM_NCLBUTTONDOWN - see TitleBar_MouseLeftButtonDown.
-            if (!ReferenceEquals(e.OriginalSource, sender)) return;
+            // A press on the halo, or one bubbled up from the card's own edge band (its border and
+            // empty gutter), starts a resize; a control there handles its press first. A stale
+            // bubbled press must never reach WM_NCLBUTTONDOWN with the button already up, or
+            // Windows starts its sticky keyboard size loop - see TitleBar_MouseLeftButtonDown - so
+            // the button has to still be down.
+            if (e.ButtonState != MouseButtonState.Pressed || Mouse.LeftButton != MouseButtonState.Pressed) return;
             int ht = HitTestEdge(e.GetPosition(this));
             if (ht == 0) return;
             e.Handled = true;

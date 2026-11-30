@@ -15,21 +15,38 @@ namespace KillerScan.Controls
     /// items named after their device, with the same selection as the device table.
     /// </summary>
     /// <summary>
-    /// A topology card in the family's active-tab shape (Controls/TabSurfaceBorder.cs): TabRadius
-    /// top corners and a TabStripeThickness ring in the device type's colour, full across the top
-    /// and fading down the sides, like the active tab's TabActiveRingFadeBrush. Selected cards
-    /// wear the accent instead. The ring is rebuilt when the theme changes, since the colours do.
+    /// A topology card drawn as a smoked rounded rectangle: corners as round as a view tab's
+    /// (TabCornerRadius, 8px; Steve 2026-11-29, not fully round ends), a face of TopologyNodeBrush the
+    /// pane shows faintly through, with a soft sheen across its top half. The outline is one
+    /// PaneBorderBrush line all the way round, the same as a view tab's, and the bottom edge is lit
+    /// 2px in the device type's colour, fading out toward both sides, like the tab's foot. There is
+    /// no strip along the top (Steve 2026-11-29: remove the top strip only, keep the bottom one).
+    /// A selected card lights its bottom strip in the accent instead. A theme with square corners
+    /// (TabCornerRadius 0, 98SE) gets a solid square card with the same outline and strip.
+    /// BorderBrush holds the outline colour and StripBrush the strip's, which the SVG export reads.
     /// </summary>
-    internal sealed class TopologyNode : TabSurfaceBorder
+    internal sealed class TopologyNode : Border
     {
         internal ScanWorkspace Owner { get; }
-        internal string RingKey { get; set; } = "TopologyNodeBorderBrush";
+        /// <summary>The resource key of the device type's colour, which lights the bottom strip.</summary>
+        internal string AccentKey { get; set; } = "PrimaryBrush";
+        /// <summary>The bottom strip's plain colour: the type's, or the accent while selected.</summary>
+        internal Brush? StripBrush { get; private set; }
         private bool _selected;
+        private bool _round = true;
+
+        // Extra room inside each round end, so the longer line clears the curve.
+        private const double PillInset = 5;
+        // The face's opacity: enough to read as glass over the pane and the links, never enough
+        // to muddy the text.
+        private const byte SmokeAlpha = 0xD8;
 
         internal TopologyNode(ScanWorkspace owner)
         {
             Owner = owner;
-            CornerRadius = new CornerRadius(3, 3, 0, 0);
+            SnapsToDevicePixels = true;
+            BorderThickness = new Thickness(1);
+            Padding = new Thickness(PillInset, 1, PillInset, 1);
             Loaded += (_, _) => { Services.ThemeManager.ThemeChanged += RefreshRing; RefreshRing(); };
             Unloaded += (_, _) => Services.ThemeManager.ThemeChanged -= RefreshRing;
         }
@@ -40,38 +57,81 @@ namespace KillerScan.Controls
             set { if (_selected == value) return; _selected = value; RefreshRing(); }
         }
 
+        /// <summary>
+        /// The card's corner radius: a view tab's top corner, never more than half the card's height,
+        /// and 0 on a square-cornered theme. Read when the card draws, since a theme can change under a
+        /// card without rebuilding it. The padding stays the same either way, so the card's pinned size
+        /// and its links never move.
+        /// </summary>
+        internal double Corner(double height) =>
+            Math.Min(height / 2, TryFindResource("TabCornerRadius") is CornerRadius cr ? cr.TopLeft : 8);
+
+        /// <summary>True while the card has round corners; false on a square-cornered theme.</summary>
+        internal bool IsPill => Corner(double.MaxValue) > 0;
+
         internal void RefreshRing()
         {
-            var stripe = TryFindResource("TabStripeThickness") is Thickness t ? t : new Thickness(1, 3, 1, 0);
-            bool resized = stripe != BorderThickness && !double.IsNaN(Width);
-            BorderThickness = stripe;
-            BorderBrush = Fade(TryFindResource(_selected ? "PrimaryBrush" : RingKey) as Brush);
-            // The card's size is pinned to its text (Topology.cs). A theme with another stripe
-            // width changes that, so it is measured again around the same center, which is where
-            // its links end.
-            if (resized)
+            BorderBrush = TryFindResource("PaneBorderBrush") as Brush;
+            StripBrush = TryFindResource(_selected ? "PrimaryBrush" : AccentKey) as Brush;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            double w = RenderSize.Width, h = RenderSize.Height;
+            if (w <= 2 || h <= 2) return;
+            double r = Corner(h);
+            _round = r > 0;
+            var outer = new Rect(0, 0, w, h);
+            var line = new Rect(0.5, 0.5, w - 1, h - 1);
+
+            if (Background is SolidColorBrush face)
             {
-                double centerX = Canvas.GetLeft(this) + Width / 2, centerY = Canvas.GetTop(this) + Height / 2;
-                Width = Height = double.NaN;
-                Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Width = Math.Ceiling(DesiredSize.Width);
-                Height = Math.Ceiling(DesiredSize.Height);
-                Canvas.SetLeft(this, centerX - Width / 2);
-                Canvas.SetTop(this, centerY - Height / 2);
+                var c = face.Color;
+                var smoke = new SolidColorBrush(_round ? Color.FromArgb((byte)(c.A * SmokeAlpha / 255), c.R, c.G, c.B) : c);
+                smoke.Freeze();
+                dc.DrawRoundedRectangle(smoke, null, outer, r, r);
+                if (_round)
+                {
+                    var sheen = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+                    sheen.GradientStops.Add(new GradientStop(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF), 0));
+                    sheen.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.55));
+                    sheen.Freeze();
+                    dc.DrawRoundedRectangle(sheen, null, outer, r, r);
+                }
+            }
+            else if (Background != null)
+                dc.DrawRoundedRectangle(Background, null, outer, r, r);
+
+            // One 1px outline all the way round, the pane border the view tabs wear.
+            if (BorderBrush is Brush rim)
+            {
+                double lr = Math.Max(0, r - 0.5);
+                dc.DrawRoundedRectangle(null, new Pen(rim, 1), line, lr, lr);
+            }
+            // The bottom strip: 2px over the outline's bottom row and the one above it, on whole pixels,
+            // fading out toward both sides and clipped to the card's corners. Nothing along the top.
+            if (EndsBrush(StripBrush) is Brush strip)
+            {
+                dc.PushClip(new RectangleGeometry(outer, r, r));
+                dc.DrawLine(new Pen(strip, 2), new Point(0, h - 1), new Point(w, h - 1));
+                dc.Pop();
             }
         }
 
-        /// <summary>ThemeManager's TabActiveRingFadeBrush recipe applied to any colour.</summary>
-        private static Brush? Fade(Brush? brush)
+        /// <summary>The strip colour, full across the middle and fading out toward both sides.</summary>
+        internal static Brush? EndsBrush(Brush? brush)
         {
             if (brush is not SolidColorBrush solid) return brush;
             var c = solid.Color;
-            var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            fade.GradientStops.Add(new GradientStop(c, 0));
-            fade.GradientStops.Add(new GradientStop(c, 0.3));
-            fade.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
-            fade.Freeze();
-            return fade;
+            var clear = Color.FromArgb(0, c.R, c.G, c.B);
+            var ends = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            ends.GradientStops.Add(new GradientStop(clear, 0));
+            ends.GradientStops.Add(new GradientStop(c, 0.3));
+            ends.GradientStops.Add(new GradientStop(c, 0.7));
+            ends.GradientStops.Add(new GradientStop(clear, 1));
+            ends.Freeze();
+            return ends;
         }
 
         protected override AutomationPeer OnCreateAutomationPeer() => new TopologyNodePeer(this);

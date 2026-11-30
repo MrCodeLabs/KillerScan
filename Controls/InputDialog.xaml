@@ -54,9 +54,10 @@
                         MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Panel.ZIndex="1">
                     <Grid>
                         <Grid Margin="{DynamicResource DialogTitleBarPadding}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <!-- The app icon leads the caption, as it does in the main title bar. -->
-                                <kui:AppIcon x:Name="TitleIcon" VerticalAlignment="Center"
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Stretch">
+                                <!-- The app icon leads the caption, as it does in the main title bar, pinned
+                                     to TitleIconMargin's top so it never lands on a half pixel. -->
+                                <kui:AppIcon x:Name="TitleIcon" VerticalAlignment="Top"
                                        Width="{DynamicResource TitleIconSize}" Height="{DynamicResource TitleIconSize}"
                                        Margin="{DynamicResource TitleIconMargin}"
                                        RenderOptions.BitmapScalingMode="NearestNeighbor"/>
@@ -83,14 +84,14 @@
                              and the About card, not inset inside the title padding. -->
                         <Button Content="{DynamicResource AboutCloseGlyph}" Click="Cancel_Click"
                                 AutomationProperties.Name="{DynamicResource Str_Sys_Close}"
-                                HorizontalAlignment="Right" VerticalAlignment="Top"
-                                Width="{DynamicResource AboutCloseWidth}" Height="{DynamicResource AboutCloseHeight}"
-                                Margin="{DynamicResource AboutCloseMargin}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Width="{DynamicResource DialogCloseWidth}" Height="{DynamicResource DialogCloseHeight}"
+                                Margin="{DynamicResource DialogCloseMargin}"
                                 Style="{StaticResource OverlayCloseButton}"/>
                     </Grid>
                 </Border>
 
-                <StackPanel Grid.Row="1" Margin="16,10,16,10">
+                <StackPanel Grid.Row="1" Margin="8,6,8,8">
                     <TextBlock x:Name="HeadingText" Foreground="{DynamicResource TextBrush}" FontSize="13"
                                TextWrapping="Wrap" Margin="0,0,0,10"/>
                     <TextBlock x:Name="DetailText" Foreground="{DynamicResource MutedTextBrush}"
@@ -108,7 +109,7 @@
                                  CaretBrush="{DynamicResource PrimaryBrush}"
                                  BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1"
                                  FontFamily="{DynamicResource UiFont}" FontSize="13"
-                                 Padding="6,3" KeyDown="ValueBox_KeyDown"/>
+                                 Padding="6,0" KeyDown="ValueBox_KeyDown"/>
                         <!-- Optional icon choice right after the field (a Location's icon): the
                              button shows the current icon and opens a flyout of the choices. -->
                         <Button x:Name="IconButton" Grid.Column="1" Visibility="Collapsed" Margin="8,0,0,0"
@@ -133,10 +134,10 @@
                                FontFamily="{DynamicResource MonoFont}" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,2,16,14">
-                    <Button x:Name="CancelButton" Content="{DynamicResource Str_Btn_Cancel}" Click="Cancel_Click"
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,0,8,8">
+                    <Button x:Name="CancelButton" Content="{DynamicResource Str_Btn_Cancel}" Click="Cancel_Click" IsCancel="True"
                             Style="{StaticResource SurfaceButton}" MinWidth="86" Margin="0,0,8,0"/>
-                    <Button x:Name="OkButton" Content="OK" Click="OK_Click"
+                    <Button x:Name="OkButton" Content="OK" Click="OK_Click" IsDefault="True"
                             Style="{StaticResource OutlineButton}" MinWidth="86"/>
                 </StackPanel>
             </Grid>

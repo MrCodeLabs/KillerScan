@@ -159,7 +159,7 @@
     <sys:String x:Key="Str_Btn_Cancel">Annulla</sys:String>
 
     <!-- Theme names, shown in the rail's theme flyout. Shared with KillerShell and KillerNotes
-         key for key, so the same thirteen themes read the same way across the family. SE98 is
+         key for key, so the same fourteen themes read the same way across the family. SE98 is
          listed here ahead of the theme itself landing, because the name is not translated. -->
     <sys:String x:Key="Str_Theme_Dark">Scuro</sys:String>
     <sys:String x:Key="Str_Theme_Light">Chiaro</sys:String>
@@ -174,6 +174,7 @@
     <sys:String x:Key="Str_Theme_Sepulchre">Sepolcro</sys:String>
     <sys:String x:Key="Str_Theme_Delirium">Delirio</sys:String>
     <sys:String x:Key="Str_Theme_Mourning">Lutto</sys:String>
+    <sys:String x:Key="Str_Theme_TrashPolka">Trash Polka</sys:String>
     <sys:String x:Key="Str_Theme_FilmGrain">Grana pellicola</sys:String>
 
     <!-- About overlay -->
@@ -183,6 +184,10 @@
     <sys:String x:Key="Str_About_Sha">SHA-256 DELL'EXE</sys:String>
     <sys:String x:Key="Str_About_Db">DATABASE DEI PRODUTTORI</sys:String>
     <sys:String x:Key="Str_About_DbUpdate">Aggiorna dai registri più recenti</sys:String>
+    <sys:String x:Key="Str_About_CloseToTray">Chiudi nell'area di notifica</sys:String>
+    <sys:String x:Key="Str_About_CloseToTrayHint">Se attivo, chiudendo la finestra l'app resta in esecuzione nell'area di notifica.</sys:String>
+    <sys:String x:Key="Str_Tray_Open">Apri {0}</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Esci</sys:String>
     <sys:String x:Key="Str_About_DbHint">Dalla lista OUI di Wireshark.</sys:String>
     <sys:String x:Key="Str_About_DbEntries">{0} voci</sys:String>
     <sys:String x:Key="Str_About_DbRefreshed">aggiornato {0}</sys:String>
@@ -227,6 +232,7 @@
     <sys:String x:Key="Str_Sys_Restore">Ripristina</sys:String>
     <sys:String x:Key="Str_Sys_Move">Sposta</sys:String>
     <sys:String x:Key="Str_Sys_Size">Dimensione</sys:String>
+    <sys:String x:Key="Str_Sys_TabsInTitle">Schede nella barra del titolo</sys:String>
     <sys:String x:Key="Str_Sys_Minimize">Riduci a icona</sys:String>
     <sys:String x:Key="Str_Sys_Maximize">Ingrandisci</sys:String>
     <sys:String x:Key="Str_Sys_Close">Chiudi</sys:String>
@@ -264,6 +270,8 @@
     <sys:String x:Key="Str_Sc_AppBigger">Ingrandisci l'app</sys:String>
     <sys:String x:Key="Str_Sc_AppSmaller">Rimpicciolisci l'app</sys:String>
     <sys:String x:Key="Str_Sc_AppReset">Ripristina la dimensione dell'app</sys:String>
+    <sys:String x:Key="Str_Sc_MoveWindow">Sposta la finestra</sys:String>
+    <sys:String x:Key="Str_Sc_ResizeWindow">Ridimensiona la finestra dal bordo o dall'angolo più vicino</sys:String>
     <sys:String x:Key="Str_Sc_Help">Mostra o nascondi le scorciatoie da tastiera</sys:String>
     <sys:String x:Key="Str_Sc_Devices">Mostra dispositivi</sys:String>
     <sys:String x:Key="Str_Sc_Terminal">Mostra terminale</sys:String>
@@ -272,6 +280,23 @@
     <sys:String x:Key="Str_Ctx_Copy">Copia</sys:String>
     <sys:String x:Key="Str_Ctx_Paste">Incolla</sys:String>
     <sys:String x:Key="Str_Ctx_SelectAll">Seleziona tutto</sys:String>
+    <sys:String x:Key="Str_Card_Actions">Azioni</sys:String>
+    <sys:String x:Key="Str_Card_Browser">Browser</sys:String>
+    <sys:String x:Key="Str_Card_Diagnose">Diagnosi</sys:String>
+    <sys:String x:Key="Str_Card_Devices">{0} dispositivi</sys:String>
+    <sys:String x:Key="Str_Card_Services">{0} servizi</sys:String>
+    <sys:String x:Key="Str_Card_Endpoint">Endpoint</sys:String>
+    <sys:String x:Key="Str_Card_Port">Porta</sys:String>
+    <sys:String x:Key="Str_Card_Open">Apri</sys:String>
+    <sys:String x:Key="Str_Card_Edit">Modifica</sys:String>
+    <sys:String x:Key="Str_Card_Export">Esporta</sys:String>
+    <sys:String x:Key="Str_Card_Details">Dettagli</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Rinomina</sys:String>
+    <sys:String x:Key="Str_Card_Check">Verifica</sys:String>
+    <sys:String x:Key="Str_Card_Reset">Azzera</sys:String>
+    <sys:String x:Key="Str_Card_Remove">Rimuovi</sys:String>
+    <sys:String x:Key="Str_Card_CopyAll">Copia tutto</sys:String>
+    <sys:String x:Key="Str_Card_Clear">Pulisci</sys:String>
     <sys:String x:Key="Str_Sc_About">Apri la finestra Informazioni</sys:String>
     <sys:String x:Key="Str_Sc_Hint">La dimensione dell'app segue anche la rotellina del mouse sopra il logotipo.</sys:String>
 
@@ -312,6 +337,8 @@
     <sys:String x:Key="Str_Db_SaveFailed">Impossibile salvare il database: {0}</sys:String>
     <sys:String x:Key="Str_Db_Failed">Aggiornamento non riuscito: {0}</sys:String>
     <sys:String x:Key="Str_About_UpdateAvailable">Aggiornamento disponibile: {0}</sys:String>
+    <sys:String x:Key="Str_About_UpdateNotVerified">Non è stato possibile verificare l'aggiornamento scaricato, che è stato scartato. Non è stato installato nulla.</sys:String>
+    <sys:String x:Key="Str_About_UpdateHandoffFailed" xml:space="preserve">Impossibile avviare l'aggiornamento.&#10;{0}&#10;&#10;Aprire la pagina delle versioni per scaricarlo manualmente?</sys:String>
     <sys:String x:Key="Str_About_Downloading">Download...</sys:String>
     <sys:String x:Key="Str_About_UpdateHeading">Scaricare e installare {0} {1}?</sys:String>
     <sys:String x:Key="Str_About_UpdateDetail">L'app si chiuderà e si riaprirà automaticamente.</sys:String>
@@ -336,6 +363,10 @@ Le tue impostazioni non verranno rimosse.</sys:String>
     <sys:String x:Key="Str_Uninstall_NoAdmin">La disinstallazione non ha potuto richiedere i privilegi di amministratore:
 {0}</sys:String>
     <sys:String x:Key="Str_Uninstall_Done">KillerScan è stato disinstallato.</sys:String>
+    <sys:String x:Key="Str_Uninstall_CloseFirst">KillerScan è ancora aperto. Chiudi tutte le finestre di KillerScan, poi scegli Riprova.</sys:String>
+    <sys:String x:Key="Str_Btn_TryAgain">Riprova</sys:String>
+    <sys:String x:Key="Str_Conflict_Busy">La copia di KillerScan per tutti gli utenti è aperta in un'altra finestra o sessione, quindi non è stata rimossa. Chiudila e avvia di nuovo KillerScan.</sys:String>
+    <sys:String x:Key="Str_Conflict_Failed">Non è stato possibile rimuovere la copia di KillerScan per tutti gli utenti (errore {0}).</sys:String>
     <sys:String x:Key="Str_Err_Export">Errore di esportazione: {0}</sys:String>
     <sys:String x:Key="Str_Err_Scan">Errore di scansione: {0}</sys:String>
     <sys:String x:Key="Str_Filter_Csv">File CSV</sys:String>
@@ -386,6 +417,7 @@ Le tue impostazioni non verranno rimosse.</sys:String>
     <sys:String x:Key="Str_Dlg_NoPreview">Nessuna anteprima disponibile</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFile">Quel file non esiste.</sys:String>
     <sys:String x:Key="Str_Dlg_NoSuchFolder">Quella cartella non esiste.</sys:String>
+    <sys:String x:Key="Str_Dlg_InvalidPath">Inserisci un nome file o un percorso valido.</sys:String>
     <sys:String x:Key="Str_Dlg_OverwriteMsg">Sostituire {0}?</sys:String>
     <sys:String x:Key="Str_Btn_Replace">Sostituisci</sys:String>
     <sys:String x:Key="Str_Btn_Select">Seleziona</sys:String>
@@ -615,9 +647,25 @@ Le tue impostazioni non verranno rimosse.</sys:String>
     <sys:String x:Key="Str_Topology_Radial">Radiale</sys:String>
     <sys:String x:Key="Str_Topology_Vertical">Dall'alto al basso</sys:String>
     <sys:String x:Key="Str_Topology_Horizontal">Da sinistra a destra</sys:String>
+    <sys:String x:Key="Str_Topology_VerticalUp">Dal basso verso l'alto</sys:String>
+    <sys:String x:Key="Str_Topology_HorizontalLeft">Da destra a sinistra</sys:String>
+    <sys:String x:Key="Str_Topology_Ring">Anello</sys:String>
+    <sys:String x:Key="Str_Topology_Grid">Griglia</sys:String>
+    <sys:String x:Key="Str_Topology_ByRole">Ordina per ruolo</sys:String>
+    <sys:String x:Key="Str_Topology_ByType">Ordina per tipo</sys:String>
+    <sys:String x:Key="Str_Topology_ByIp">Ordina per IP</sys:String>
+    <sys:String x:Key="Str_Topology_ByVendor">Ordina per produttore</sys:String>
     <sys:String x:Key="Str_Topology_Default">Predefinito</sys:String>
     <sys:String x:Key="Str_Topology_Links">Mostra connessioni</sys:String>
+    <sys:String x:Key="Str_Topology_LinkStyle">Stile linee</sys:String>
+    <sys:String x:Key="Str_Topology_Straight">Dritte</sys:String>
+    <sys:String x:Key="Str_Topology_Curved">Curve</sys:String>
     <sys:String x:Key="Str_Topology_Reset">Ripristina impostazioni topologia</sys:String>
+    <sys:String x:Key="Str_ColCard_Meta">Colonna</sys:String>
+    <sys:String x:Key="Str_ColCard_Hide">Nascondi colonna</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetWidth">Ripristina larghezza</sys:String>
+    <sys:String x:Key="Str_ColCard_ResetAll">Ripristina colonne</sys:String>
+    <sys:String x:Key="Str_ColCard_Columns">Colonne</sys:String>
     <sys:String x:Key="Str_Services_CopyEndpoint">Copia indirizzo e porta</sys:String>
     <sys:String x:Key="Str_Services_CopyName">Copia nome del servizio</sys:String>
     <sys:String x:Key="Str_Services_CopyPort">Copia porta</sys:String>
@@ -638,6 +686,8 @@ Le tue impostazioni non verranno rimosse.</sys:String>
     <sys:String x:Key="Str_History_Delete">Elimina scansioni</sys:String>
     <sys:String x:Key="Str_History_Rename">Rinomina scansione...</sys:String>
     <sys:String x:Key="Str_Scroll_Up">Scorri verso l'alto</sys:String>
+    <sys:String x:Key="Str_Cal_PrevMonth">Mese precedente</sys:String>
+    <sys:String x:Key="Str_Cal_NextMonth">Mese successivo</sys:String>
     <sys:String x:Key="Str_Scroll_Down">Scorri verso il basso</sys:String>
     <sys:String x:Key="Str_Scroll_Left">Scorri a sinistra</sys:String>
     <sys:String x:Key="Str_Scroll_Right">Scorri a destra</sys:String>
@@ -650,6 +700,7 @@ Le tue impostazioni non verranno rimosse.</sys:String>
 
     <!-- Scan settings -->
     <sys:String x:Key="Str_Options_Title">Impostazioni di scansione</sys:String>
+    <sys:String x:Key="Str_Btn_ScanMenu">Opzioni di scansione</sys:String>
     <sys:String x:Key="Str_Options_Detail">Si applicano a questa scheda e vengono salvate nei profili. Meno controlli possono ridurre i risultati. HTTP, TLS e SSH richiedono la scansione delle porte; SNMP e NetBIOS no.</sys:String>
     <sys:String x:Key="Str_Options_Defaults">Ripristina valori predefiniti (tutto attivo)</sys:String>
     <sys:String x:Key="Str_Options_neighbor-cache">Leggi cache dei vicini</sys:String>
@@ -672,6 +723,63 @@ Le tue impostazioni non verranno rimosse.</sys:String>
     <sys:String x:Key="Str_Sidebar_Left">A sinistra</sys:String>
     <sys:String x:Key="Str_Sidebar_Right">A destra</sys:String>
     <sys:String x:Key="Str_Sidebar">BARRA LATERALE</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Elimina</sys:String>
+    <sys:String x:Key="Str_History_DeleteScan">Elimina scansione</sys:String>
+    <sys:String x:Key="Str_Options_ChipCache">Cache</sys:String>
+    <sys:String x:Key="Str_Options_ChipPorts">Porte TCP</sys:String>
+    <sys:String x:Key="Str_Options_ChipUnknown">Porte sconosciute</sys:String>
+    <sys:String x:Key="Str_Options_GroupFind">Trova</sys:String>
+    <sys:String x:Key="Str_Options_GroupPorts">Porte</sys:String>
+    <sys:String x:Key="Str_Options_GroupNames">Nomi</sys:String>
+    <sys:String x:Key="Str_Options_GroupDeep">Approfondita</sys:String>
+    <sys:String x:Key="Str_Options_AllOn">Tutto attivo</sys:String>
+    <sys:String x:Key="Str_Options_AllOnTip">Attiva tutti i controlli, comprese le porte sconosciute</sys:String>
+    <sys:String x:Key="Str_Options_Discovery">Rilevamento</sys:String>
+    <sys:String x:Key="Str_Options_DiscoveryTip">Solo rilevamento: trova i dispositivi senza sondarli</sys:String>
+    <sys:String x:Key="Str_Loc_SavedCount">{0} scansioni salvate</sys:String>
+    <sys:String x:Key="Str_Card_New">Nuova</sys:String>
+    <sys:String x:Key="Str_Card_Import">Importa</sys:String>
+    <sys:String x:Key="Str_Topology_Order">Ordine</sys:String>
+    <sys:String x:Key="Str_Sidebar_Title">Barra laterale</sys:String>
+    <sys:String x:Key="Str_Sidebar_Side">Lato</sys:String>
+    <sys:String x:Key="Str_Layout_TabsTitle">Schede dell'area di lavoro</sys:String>
+    <sys:String x:Key="Str_Layout_TabsPlace">Posizione</sys:String>
+    <sys:String x:Key="Str_Layout_Top">In alto</sys:String>
+    <sys:String x:Key="Str_Layout_Bottom">In basso</sys:String>
+    <sys:String x:Key="Str_History_Show">Mostra</sys:String>
+    <sys:String x:Key="Str_History_ThisLocation">Questa Sede</sys:String>
+    <sys:String x:Key="Str_History_AllShort">Tutte le Sedi</sys:String>
+    <sys:String x:Key="Str_TT_NewFolder">Nuova cartella (Ctrl+Maiusc+N)</sys:String>
+    <sys:String x:Key="Str_FD_NewFolder">Nuova cartella</sys:String>
+    <sys:String x:Key="Str_FD_FolderEmpty">Digita un nome per la cartella.</sys:String>
+    <sys:String x:Key="Str_FD_FolderInvalid">Il nome di una cartella non può contenere nessuno di questi caratteri: \ / : * ? " &lt; &gt; |</sys:String>
+    <sys:String x:Key="Str_FD_FolderReserved">Windows riserva questo nome. Scegline un altro.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTrailing">Il nome di una cartella non può terminare con un punto o uno spazio.</sys:String>
+    <sys:String x:Key="Str_FD_FolderTooLong">Il nome è troppo lungo. Usa al massimo 255 caratteri.</sys:String>
+    <sys:String x:Key="Str_FD_FolderExists">Qui esiste già una cartella o un file con questo nome.</sys:String>
+    <sys:String x:Key="Str_FD_FolderFailed">Non è stato possibile creare la cartella:</sys:String>
+    <sys:String x:Key="Str_Card_Quick">Azioni rapide</sys:String>
+    <sys:String x:Key="Str_Card_Customize">Personalizza questa scheda</sys:String>
+    <sys:String x:Key="Str_Card_EditDone">Fine</sys:String>
+    <sys:String x:Key="Str_Card_EditReset">Ripristina predefiniti</sys:String>
+    <sys:String x:Key="Str_Card_EditResetShort">Ripristina</sys:String>
+    <sys:String x:Key="Str_Card_Hidden">Nascosti</sys:String>
+    <sys:String x:Key="Str_Card_HiddenHint">Trascina qui un riquadro per nasconderlo</sys:String>
+    <sys:String x:Key="Str_Card_AlwaysShown">Sempre visibile</sys:String>
+    <sys:String x:Key="Str_Card_Moved">{0}, posizione {1} di {2}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Title">Novità della {0}</sys:String>
+    <sys:String x:Key="Str_WhatsNew_GotIt">Ho capito</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Security">Sicurezza</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Fixed">Corretto</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Changed">Modificato</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Added">Aggiunto</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Removed">Rimosso</sys:String>
+    <sys:String x:Key="Str_WhatsNew_Deprecated">Deprecato</sys:String>
+    <sys:String x:Key="Str_WhatsNew_ShowAfterUpdates">Mostra le novità dopo gli aggiornamenti</sys:String>
+    <sys:String x:Key="Str_Settings_Title">Impostazioni app</sys:String>
+    <sys:String x:Key="Str_Settings_Startup">Avvio</sys:String>
+    <sys:String x:Key="Str_Settings_Behavior">Comportamento</sys:String>
+    <sys:String x:Key="Str_Settings_VendorDb">Database dei produttori</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Elementi di identificazione</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Affidabilità</sys:String>
     <sys:String x:Key="Str_Evidence_None">Non disponibile</sys:String>
