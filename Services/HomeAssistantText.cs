@@ -1,3 +1,6 @@
+#if NET48
+using System.Text.Json;
+#endif
 using System.Globalization;
 using System.Text;
 using System.Windows;
@@ -108,6 +111,6 @@ internal static class HomeAssistantText
     { IpAddress = device.IpAddress, Hostname = device.Hostname, MacAddress = device.MacAddress,
       Vendor = device.Vendor, DeviceType = device.DeviceType, OpenPorts = [.. device.OpenPorts],
       Recognition = device.Recognition, Access = device.Access, Identification = device.Identification, HomeAssistant = device.HomeAssistant };
-    internal static NetworkDevice Freeze(NetworkDevice device) => System.Text.Json.JsonSerializer.Deserialize<NetworkDevice>(
-        System.Text.Json.JsonSerializer.Serialize(device))!;
+    internal static NetworkDevice Freeze(NetworkDevice device) => JsonSerializer.Deserialize<NetworkDevice>(
+        JsonSerializer.Serialize(device))!;
 }

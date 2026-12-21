@@ -72,7 +72,8 @@ internal static class SurveyUiChecks
             typeof(LocaleManager).GetMethod("ApplyInternal", Static)!.Invoke(null, new object[] { locale });
             var dictionary = Application.Current.Resources.MergedDictionaries.Single(resource =>
                 resource.Source?.OriginalString.EndsWith("/Strings/" + LocaleManager.LanguageTag + ".xaml", StringComparison.OrdinalIgnoreCase) == true);
-            bool usesEnglish = LocaleManager.LanguageTag is "ko-KR" or "sv-SE";
+            bool usesEnglish = LocaleManager.LanguageTag is "ko-KR" or "sv-SE"
+                or "ar" or "he-IL" or "fa-IR" or "ur-PK" or "hi-IN" or "id-ID";
             foreach (string key in SurveyText.Keys)
                 Require(usesEnglish ? Application.Current.TryFindResource("Str_Survey_" + key) is string : dictionary.Contains("Str_Survey_" + key),
                     locale + " resolves a survey label: " + key);

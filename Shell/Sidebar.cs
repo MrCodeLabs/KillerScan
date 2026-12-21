@@ -52,9 +52,13 @@ namespace KillerScan.Shell
         {
             string widest = new DateTimeOffset(2026, 12, 28, 22, 58, 0, TimeSpan.Zero)
                 .ToString("g", CultureInfo.CurrentCulture);
+#if NET48
             var row = HistoryList.Items.Count > 0
                 ? HistoryList.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem
                 : null;
+#else
+            var row = HistoryList.ContainerFromIndex(0) as ListBoxItem;
+#endif
             TextBlock? date = row == null ? null : FirstTextBlock(row);
             var face = date != null
                 ? new Typeface(date.FontFamily, date.FontStyle, date.FontWeight, date.FontStretch)
@@ -65,7 +69,11 @@ namespace KillerScan.Shell
                 Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip).WidthIncludingTrailingWhitespace;
             // Row padding (9 each side), the list's own margins and border, and the scrollbar when
             // a long history shows one.
+#if NET48
             double scrollbar = FirstScrollBar(HistoryList) is { Visibility: Visibility.Visible } bar ? bar.ActualWidth : 0;
+#else
+            double scrollbar = FirstScrollBar(HistoryList) is { IsVisible: true } bar ? bar.ActualWidth : 0;
+#endif
             return Math.Ceiling(text + 18 + HistoryList.Margin.Left + HistoryList.Margin.Right + 4 + scrollbar);
         }
 
@@ -100,7 +108,7 @@ namespace KillerScan.Shell
             SidebarToggleStrip.ContextMenu = menu;
             SidebarToggleBtn.ToolTipOpening += (_, _) =>
                 SidebarToggleBtn.ToolTip = KillerFamily.Layout.ShortcutHints.WithHint(Loc(_sidebarCollapsed ? "Str_TT_ExpandSidebar" : "Str_TT_CollapseSidebar"),
-                    _sidebarRight ? "Alt+Shift+Right" : "Alt+Shift+Left");
+                    "F9");
             menu.Opened += (_, _) => UpdateSidebarSideMenu();
             SelectSidebarSide(string.Equals(App.GetSetting(SidebarSides.SettingName), "Right", StringComparison.OrdinalIgnoreCase), save: false);
             KillerScan.Services.ThemeManager.ThemeChanged += RefreshSidebarTheme;
@@ -150,9 +158,13 @@ namespace KillerScan.Shell
             if (_sidebarCard == null) return;
             var card = ScanCards.Prepare(_sidebarCard);
             card.Items.Add(ScanCards.Header(card, Loc("Str_Sidebar_Title"), Loc("Str_Sidebar_Side")));
+            // A right-to-left interface mirrors the window, so the logical left column shows on the right.
+            // The icon and the key go by the side you see; the right-to-left strings files already name
+            // Str_Sidebar_Left as the right.
+            bool mirrored = FlowDirection == FlowDirection.RightToLeft;
             card.Items.Add(ScanCards.Grid(card, new[] { SidebarSide.Left, SidebarSide.Right }.Select(side =>
-                new KillerFamily.Controls.CardTile(side == SidebarSide.Right ? "" : "", Loc(side.StringKey()),
-                    side == SidebarSide.Right ? "Alt+Shift+Right" : "Alt+Shift+Left",
+                new KillerFamily.Controls.CardTile((side == SidebarSide.Right) != mirrored ? "" : "", Loc(side.StringKey()),
+                    (side == SidebarSide.Right) != mirrored ? "Alt+Shift+Right" : "Alt+Shift+Left",
                     () => SelectSidebarSide(side == SidebarSide.Right))
                 { Id = "Side" + side, Checked = side == (_sidebarRight ? SidebarSide.Right : SidebarSide.Left) }).ToList()));
         }
@@ -257,12 +269,26 @@ namespace KillerScan.Shell
             ApplySidebarState(animate: true);
         }
 
+        /// <summary>The chevron points where the panel is going, per the family standard. A right-to-left
+        /// window shows the panel on its other side but draws the icon font's arrows as they are, so the
+        /// arrow swaps there. Set from a char code, never a literal glyph: pasted PUA characters have been
+        /// corrupted by tooling in this family before.</summary>
+        private void UpdateSidebarChevron()
+        {
+            bool pointRight = (_sidebarCollapsed != _sidebarRight) != (FlowDirection == FlowDirection.RightToLeft);
+            SidebarToggleBtn.Content = ((char)(pointRight ? 0xE76C : 0xE76B)).ToString();
+        }
+
+        /// <summary>A language switch turned the window, so the chevron turns with it.</summary>
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == FlowDirectionProperty) UpdateSidebarChevron();
+        }
+
         private void ApplySidebarState(bool animate = false)
         {
-            // The chevron points where the panel is going, per the family standard. Set from a
-            // char code, never a literal glyph: pasted PUA characters have been corrupted by
-            // tooling in this family before.
-            SidebarToggleBtn.Content = ((char)(_sidebarCollapsed != _sidebarRight ? 0xE76C : 0xE76B)).ToString();
+            UpdateSidebarChevron();
             SidebarToggleBtn.SetResourceReference(ToolTipProperty,
                 _sidebarCollapsed ? "Str_TT_ExpandSidebar" : "Str_TT_CollapseSidebar");
             SidebarResizeGrip.Visibility = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;

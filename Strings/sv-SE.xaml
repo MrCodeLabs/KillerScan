@@ -455,6 +455,9 @@ Dina inställningar tas inte bort.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Hämtade filer</sys:String>
     <sys:String x:Key="Str_QA_Home">Hem</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Bilder</sys:String>
+    <sys:String x:Key="Str_QA_Music">Musik</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videor</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Lokal disk</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} mapp(ar), {1} fil(er)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Senaste platser</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Visa dolda objekt och systemobjekt</sys:String>
@@ -783,6 +786,9 @@ Dina inställningar tas inte bort.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Ett mappnamn får inte sluta med en punkt eller ett blanksteg.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Namnet är för långt. Använd högst 255 tecken.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Det finns redan en mapp eller fil med det namnet här.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Sortera</sys:String>
+    <sys:String x:Key="Str_FD_Location">Plats</sys:String>
+    <sys:String x:Key="Str_FD_Files">Filer</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Det gick inte att skapa mappen:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Snabbåtgärder</sys:String>
     <sys:String x:Key="Str_Card_Customize">Anpassa det här kortet</sys:String>
@@ -806,4 +812,10 @@ Dina inställningar tas inte bort.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Start</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Beteende</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Tillverkardatabas</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Switchidentifiering</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP-community</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Fullständiga genomsökningar läser switcharnas porttabeller med denna skrivskyddade community, så att topologikartan visar vilken switch varje enhet är ansluten till.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Ansluten till {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} är inte installerat.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Inget terminalprogram är installerat.</sys:String>
 </ResourceDictionary>

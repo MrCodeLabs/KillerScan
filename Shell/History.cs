@@ -14,14 +14,14 @@ namespace KillerScan.Shell
         private void HistorySettingsMenu_Opening(object sender, ContextMenuEventArgs e)
         {
             PrepareHistorySettingsCard();
-            FlyoutPlacement.Attach(HistoryButton.ContextMenu, HistoryButton);
+            FlyoutPlacement.Attach((ContextMenu)HistoryButton.ContextMenu, HistoryButton);
         }
 
         /// <summary>The history card: its title over This Location and All Locations, the one in use checked, and Settings.</summary>
         internal void PrepareHistorySettingsCard()
         {
             bool canShowAll = LocationService.Loaded && !DemoData.Enabled && LocationService.Items.Count > 0;
-            var card = ScanCards.Prepare(HistoryButton.ContextMenu);
+            var card = ScanCards.Prepare((ContextMenu)HistoryButton.ContextMenu);
             // The History rail button's own icon, as on the History view's card.
             card.Items.Add(ScanCards.Header(card, Loc("Str_History_Title"), Loc("Str_History_Show"),
                 icon: KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush")));
@@ -158,7 +158,7 @@ namespace KillerScan.Shell
         /// that run, the same files its own card and Ctrl+E write.</summary>
         internal void PrepareHistoryRunCard(ScanHistoryEntry entry)
         {
-            var card = ScanCards.Prepare(HistoryList.ContextMenu);
+            var card = ScanCards.Prepare((ContextMenu)HistoryList.ContextMenu);
             string when = entry.ScannedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
             card.Items.Add(ScanCards.Header(card, entry.DisplayName, entry.DisplayName == entry.Target ? when : when + "  ·  " + entry.Target,
                 Loc("Str_History_DeleteScan"), "Delete", DeleteSelectedHistoryEntry));
@@ -291,7 +291,9 @@ namespace KillerScan.Shell
                 {
                     LayoutTransform = new ScaleTransform(_appScale, _appScale),
                     HistorySource = () => ShellLocation.History,
-                    SurveySource = history => ReferenceEquals(history, ShellLocation.History) ? ShellLocation.Survey : null
+#if NET48
+                    SurveySource = history => ReferenceEquals(history, ShellLocation.History) ? ShellLocation.Survey : null,
+#endif
                 };
                 _historyWorkspace.UseTableHeaderStyle(((DataGrid)_scanWorkspace!.FindName("ResultsGrid")).ColumnHeaderStyle);
                 _workspaceSummary.Children.Add(_historyWorkspace.DetachSummary());

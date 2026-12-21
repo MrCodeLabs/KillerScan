@@ -413,6 +413,9 @@ Su configuración no se eliminará.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Descargas</sys:String>
     <sys:String x:Key="Str_QA_Home">Inicio</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Imágenes</sys:String>
+    <sys:String x:Key="Str_QA_Music">Música</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Vídeos</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Disco local</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} carpeta(s), {1} archivo(s)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Ubicaciones recientes</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Mostrar elementos ocultos y del sistema</sys:String>
@@ -741,6 +744,9 @@ Su configuración no se eliminará.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">El nombre de una carpeta no puede terminar en un punto ni en un espacio.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Ese nombre es demasiado largo. Usa 255 caracteres como máximo.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Aquí ya hay una carpeta o un archivo con ese nombre.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Ordenar</sys:String>
+    <sys:String x:Key="Str_FD_Location">Ubicación</sys:String>
+    <sys:String x:Key="Str_FD_Files">Archivos</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">No se pudo crear la carpeta:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Acciones rápidas</sys:String>
     <sys:String x:Key="Str_Card_Customize">Personalizar esta tarjeta</sys:String>
@@ -764,6 +770,12 @@ Su configuración no se eliminará.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Inicio</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Comportamiento</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Base de datos de fabricantes</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Detección de switches</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Comunidad SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Los análisis completos leen las tablas de puertos de los switches con esta comunidad de solo lectura, para que el mapa de topología muestre a qué switch está conectado cada dispositivo.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Conectado a {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} no está instalado.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">No hay ningún programa de terminal instalado.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Evidencias de identificación</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Confianza</sys:String>
     <sys:String x:Key="Str_Evidence_None">No disponible</sys:String>

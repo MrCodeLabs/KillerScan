@@ -156,48 +156,29 @@ namespace KillerScan.Shell
         /// the one that got missed, because a snapped window is still WindowState.Normal - Windows
         /// resizes it and never raises a state change - so OnStateChanged alone left a half-screen
         /// window with rounded corners against the screen edge. Driven from WM_WINDOWPOSCHANGED as
-        /// well, which is the only message a snap does raise.
+        /// well, which is the only message a snap does raise. The window's 1px edge rides along:
+        /// it goes when the window fills the screen, maximized or snapped to the whole work area,
+        /// and stays on a half or quarter snap (kit DwmChrome.ShowsClientEdge).
         /// </summary>
-        private void SyncWindowCorners() =>
+        private void SyncWindowCorners()
+        {
+            bool snapped = Controls.DwmChrome.IsSnapped(this, out bool fillsScreen);
             ApplyWindowCorners(rounded: WindowState == WindowState.Normal
-                                        && !IsEdgeSnapped()
+                                        && !snapped
                                         // 98SE squares even a floating window. Windows 98 had no
                                         // rounded windows, and the DWM corner preference is the one
                                         // rounding a palette cannot reach - WindowCornerRadius only
                                         // governs what WPF draws inside the frame.
                                         && Services.ThemeManager.Current != Services.Theme.SE98);
-
-        /// <summary>
-        /// True when the window sits flush against two or more edges of its monitor's work area,
-        /// which every snap layout does: a half fills three edges, a quarter two. A floating window
-        /// touches none unless it has been dragged into a corner by hand, and squaring it there is
-        /// the right answer anyway. The 2px tolerance absorbs the invisible resize border DWM
-        /// includes in the window rect.
-        /// </summary>
-        private bool IsEdgeSnapped()
-        {
-            try
-            {
-                var hwnd = new WindowInteropHelper(this).Handle;
-                if (hwnd == IntPtr.Zero) return false;
-                if (!GetWindowRect(hwnd, out RECT r)) return false;
-
-                IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                if (monitor == IntPtr.Zero) return false;
-                var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-                if (!GetMonitorInfo(monitor, ref info)) return false;
-
-                RECT work = info.rcWork;
-                const int tol = 2;
-                int flush = 0;
-                if (Math.Abs(r.left   - work.left)   <= tol) flush++;
-                if (Math.Abs(r.top    - work.top)    <= tol) flush++;
-                if (Math.Abs(r.right  - work.right)  <= tol) flush++;
-                if (Math.Abs(r.bottom - work.bottom) <= tol) flush++;
-                return flush >= 2;
-            }
-            catch { return false; }
+            bool edge = Controls.DwmChrome.ShowsClientEdge(WindowState == WindowState.Maximized, snapped, fillsScreen, floatingEdge: true);
+            if (WindowFrame == null || _edgeShown == edge) return;
+            _edgeShown = edge;
+            if (edge) WindowFrame.SetResourceReference(System.Windows.Controls.Border.BorderThicknessProperty, "WindowEdgeThickness");
+            else WindowFrame.BorderThickness = new Thickness(0);
         }
+
+        // Last edge state applied, so the per-move WM_WINDOWPOSCHANGED path costs a bool compare.
+        private bool? _edgeShown;
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -295,18 +276,29 @@ namespace KillerScan.Shell
         // transparent shadow margin, so we draw our own at the content corner and forward the
         // resize to Windows). Ported from KillerPDF. ----
         private const int WM_NCLBUTTONDOWN = 0x00A1;
-        private const int HTBOTTOMRIGHT = 17;
         private const int HTCAPTION = 2;
 
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
 
+        // In a right-to-left window the grip mirrors into the bottom-left corner and drags that one
+        // (Services/LayoutDirection.GripHitTest), as Windows' own right-to-left windows do.
         private void ResizeGrip_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (WindowState != WindowState.Normal) return;
             e.Handled = true;
+            var grip = sender as FrameworkElement ?? this;
             var hwnd = new WindowInteropHelper(this).Handle;
-            SendMessage(hwnd, WM_NCLBUTTONDOWN, new IntPtr(HTBOTTOMRIGHT), IntPtr.Zero);
+            SendMessage(hwnd, WM_NCLBUTTONDOWN, new IntPtr(Services.LayoutDirection.GripHitTest(grip.FlowDirection)), IntPtr.Zero);
+        }
+
+        /// <summary>The grip's diagonal cursor follows its corner. Read on every hover, so it follows a
+        /// language switch without the window reopening.</summary>
+        private void ResizeGrip_QueryCursor(object sender, System.Windows.Input.QueryCursorEventArgs e)
+        {
+            if (sender is not FrameworkElement grip) return;
+            e.Cursor = Services.LayoutDirection.GripCursor(grip.FlowDirection);
+            e.Handled = true;
         }
 
         // Lets the scan toolbar act like the title bar for dragging: interactive controls

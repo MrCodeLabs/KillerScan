@@ -9,7 +9,13 @@ using System.Windows.Threading;
 
 namespace KillerScan.Terminal
 {
-    internal sealed partial class TerminalControl : FrameworkElement, IDisposable
+    internal sealed partial class TerminalControl :
+#if NET48
+        FrameworkElement,
+#else
+        KillerFamily.Compat.DrawnElement,
+#endif
+        IDisposable
     {
         private const double LeftInset = 4;
 
@@ -90,6 +96,9 @@ namespace KillerScan.Terminal
 
         public TerminalControl()
         {
+            // A console grid draws its cells left to right; a right-to-left interface must not mirror it
+            // (Services/LayoutDirection.cs).
+            FlowDirection = FlowDirection.LeftToRight;
             _palette = TerminalPalette.For(TerminalSkin.Default);
             _buf = new TerminalBuffer(80, 25);
             _parser = new VtParser(_buf);
@@ -145,7 +154,11 @@ namespace KillerScan.Terminal
 
         private static readonly string[] FontOrder =
         [
+#if NET48
             "Cascadia Mono", "Cascadia Code", "Consolas", "Lucida Console", "Courier New",
+#else
+            "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono",
+#endif
         ];
 
         private GlyphTypeface? _fallback;
@@ -590,7 +603,7 @@ namespace KillerScan.Terminal
                 brush.Freeze();
 
                 bool stretch = ReferenceEquals(face, _fallback) && Math.Abs(_fallbackScale - 1) > 0.005;
-                if (stretch) dc.PushTransform(new ScaleTransform(_fallbackScale, 1, x, 0));
+                if (stretch) dc.PushTransform(new MatrixTransform(new Matrix(_fallbackScale, 0, 0, 1, x * (1 - _fallbackScale), 0)));
 
                 if (_palette.Glow > 0)
                 {
@@ -665,6 +678,9 @@ namespace KillerScan.Terminal
                             && !name.EndsWith(" NF", StringComparison.OrdinalIgnoreCase)) continue;
                         if (face.CharacterToGlyphMap.ContainsKey(cp)) { found = face; break; }
                     }
+#if !NET48
+                    if (found == null) TryFaceFor(new FontFamily("avares://KillerScan/Fonts/#Killer Icons"), cp, out found);
+#endif
                 }
                 else
                 {

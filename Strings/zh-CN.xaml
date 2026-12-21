@@ -413,6 +413,9 @@
     <sys:String x:Key="Str_QA_Downloads">下载</sys:String>
     <sys:String x:Key="Str_QA_Home">主目录</sys:String>
     <sys:String x:Key="Str_QA_Pictures">图片</sys:String>
+    <sys:String x:Key="Str_QA_Music">音乐</sys:String>
+    <sys:String x:Key="Str_QA_Videos">视频</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">本地磁盘</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} 个文件夹，{1} 个文件</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">最近的位置</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">显示隐藏项目和系统项目</sys:String>
@@ -741,6 +744,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">文件夹名称不能以句点或空格结尾。</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">该名称太长。请使用不超过 255 个字符的名称。</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">此处已存在同名的文件夹或文件。</sys:String>
+    <sys:String x:Key="Str_FD_Sort">排序</sys:String>
+    <sys:String x:Key="Str_FD_Location">位置</sys:String>
+    <sys:String x:Key="Str_FD_Files">文件</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">无法创建文件夹：</sys:String>
     <sys:String x:Key="Str_Card_Quick">快捷操作</sys:String>
     <sys:String x:Key="Str_Card_Customize">自定义此卡片</sys:String>
@@ -764,6 +770,12 @@
     <sys:String x:Key="Str_Settings_Startup">启动</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">行为</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">厂商数据库</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">交换机发现</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP 团体名</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">完整扫描使用此只读团体名读取交换机的端口表，让拓扑图显示每台设备连接在哪台交换机上。</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">连接到 {0}，{1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">未安装 {0}。</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">未安装终端程序。</sys:String>
     <sys:String x:Key="Str_Evidence_Title">识别依据</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">可信程度</sys:String>
     <sys:String x:Key="Str_Evidence_None">无可用信息</sys:String>

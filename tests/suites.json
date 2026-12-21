@@ -26,9 +26,12 @@
       "--hostname-ptr",
       "--binding",
       "--recognition",
-      "--access"
+      "--access",
+      "--switch-map"
     ],
-    "excluded": {}
+    "excluded": {
+      "--linux-lan": "Needs the network linux-lan.sh builds on a Linux host; run it on SN03 or SN04."
+    }
   },
   "app": {
     "project": "tests/SpeedTest.Tests/SpeedTest.Tests.csproj",
@@ -115,7 +118,9 @@
       "--running-image",
       "--tab-foot",
       "--title-block",
-      "--whats-new-card"
+      "--whats-new-card",
+      "--right-to-left",
+      "--right-to-left-ui --demo"
     ],
     "excluded": {
       "--internet": "Contacts the public speed-test endpoint.",
@@ -127,18 +132,18 @@
       "--terminal-memory-child": "Child process started by --terminal-memory.",
       "--history-writer": "Child process started by --history-retention.",
       "--profile-lock-child": "Child process started by --preference-persistence and terminated while holding a lease.",
-      "--survey-phase": "Child process started by --survey to check fresh-process persistence.",
       "--observe-writer": "Child process started by --locations.",
       "--import-then-die": "Child process started by --locations, which kills itself mid-import.",
+      "--real-app-smoke": "Real app or screenshot work on a separate Windows desktop.",
+      "--site-shots": "Real app or screenshot work on a separate Windows desktop.",
       "---": "Not a flag: a table-separator string in a check.",
+      "--survey-phase": "Child process started by --survey to check fresh-process persistence.",
       "--release-ui": "Real app or screenshot work on a separate Windows desktop.",
       "--scan-options-ui": "Real app or screenshot work on a separate Windows desktop.",
       "--topology": "Real app or screenshot work on a separate Windows desktop.",
       "--trash-polka-surfaces": "Real app or screenshot work on a separate Windows desktop.",
       "--title-tabs": "Real app or screenshot work on a separate Windows desktop.",
-      "--real-app-smoke": "Real app or screenshot work on a separate Windows desktop.",
-      "--demo": "Real app or screenshot work on a separate Windows desktop.",
-      "--site-shots": "Real app or screenshot work on a separate Windows desktop."
+      "--demo": "Real app or screenshot work on a separate Windows desktop."
     }
   }
 }

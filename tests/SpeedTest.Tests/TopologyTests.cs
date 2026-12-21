@@ -289,16 +289,45 @@ internal static class TopologyTests
         var card = OpenCard();
         Require(ReferenceEquals(card.PlacementTarget, SettingsButton) && card.PlacementRectangle.IsEmpty,
             "The settings button opens its card on itself.");
+        // The card opens on two full rows; the rest start in its drawer and come out the way a person brings them out,
+        // so the checks after this one find every tile on the card.
+        string[] shown = ["Pattern", "Orientation", "NodeScale", "LinkStyle", "Links", "Reset"];
         var ids = AppDoors.CardTiles(card).Where(t => t.Button.IsVisible).Select(t => t.Tile.Id).ToList();
+        Require(ids.Count == shown.Length && shown.All(ids.Contains),
+            "Topology settings open on Pattern, Orientation, Box size, Line style, Links and Reset: " + string.Join(", ", ids) + ".");
+        Save(RealAppHost.Capture(card), "TopologySettings-Default");
+        string L(string key) => _window.TryFindResource(key) as string ?? key;
+        foreach (var (id, caption) in new[]
+        {
+            ("OrderRole", L("Str_Topology_ByRole")), ("OrderType", L("Str_Topology_ByType")), ("OrderIp", L("Str_Topology_ByIp")),
+            ("OrderVendor", L("Str_Topology_ByVendor")), ("Font", L("Str_Topology_Font")), ("FontSize", L("Str_Topology_FontSize")),
+            ("Zoom", Zoom.ToString("P0")), ("Png", L("Str_Export_SnapPngAlpha")), ("Jpeg", L("Str_Export_SnapJpeg")),
+            ("Svg", L("Str_Export_SnapSvg")),
+        })
+            AppDoors.TileFromDrawer(card, id, caption, L("Str_Card_EditDone"), L("Str_Card_Customize"));
+        ids = AppDoors.CardTiles(card).Where(t => t.Button.IsVisible).Select(t => t.Tile.Id).ToList();
         Require(new[] { "OrderRole", "OrderType", "OrderIp", "OrderVendor", "Pattern", "Orientation", "NodeScale", "Font", "FontSize",
                 "Zoom", "Links", "LinkStyle", "Reset", "Png", "Jpeg", "Svg" }.All(ids.Contains),
-            "Topology settings offer grouping, appearance, zoom, reset and export: " + string.Join(", ", ids) + ".");
+            "Topology settings offer grouping, appearance, zoom, reset and export from the drawer: " + string.Join(", ", ids) + ".");
         Require(System.Windows.Automation.AutomationProperties.GetAcceleratorKey(Tile(card, "Zoom")) == "Ctrl+Wheel", "The Zoom tile shows its wheel shortcut.");
         Save(RealAppHost.Capture(card), "TopologySettings");
         CloseAll();
-        foreach (string id in new[] { "Pattern", "Orientation" })
+        foreach (string id in new[] { "Pattern", "Orientation", "LinkStyle" })
         {
-            var flyout = OpenFlyout(OpenCard(), id);
+            var opened = OpenCard();
+            var flyout = OpenFlyout(opened, id);
+            // A flyout is as many tiles across as it holds, up to three, and four are two rows of two: Line style's two
+            // tiles leave no empty cell beside them.
+            var flyoutTiles = AppDoors.CardTiles(flyout);
+            int want = flyoutTiles.Count == 4 ? 2 : Math.Min(flyoutTiles.Count, 3);
+            var first = flyoutTiles.First().Button;
+            DependencyObject node = first;
+            while (node != null && node is not System.Windows.Controls.Grid { ColumnDefinitions.Count: > 0 }) node = VisualTreeHelper.GetParent(node);
+            int across = (node as System.Windows.Controls.Grid)?.ColumnDefinitions.Count ?? 0;
+            Require(across == want, $"The {id} flyout lays its tiles {across} across, want {want}.");
+            if (want < 3)
+                Require(opened.ActualWidth - flyout.ActualWidth >= first.ActualWidth * 0.9,
+                    $"The {id} flyout is a tile narrower than the three-across card: {flyout.ActualWidth:0.#} against {opened.ActualWidth:0.#}, a tile is {first.ActualWidth:0.#}.");
             Save(RealAppHost.Capture(flyout), "TopologySettings-" + id);
             CloseAll();
         }
@@ -498,8 +527,8 @@ internal static class TopologyTests
             "Box size scales the cards: 75% " + small + ", 100% " + normal + ", 200% " + doubled + ".");
         Choose("NodeScale", rowTag: "NodeScale=100");
 
-        // Each direction puts the gateway on its own side of the network card.
-        double GatewayOffset(string orientation)
+        // Each direction puts the network card on its own side of the gateway, which every device hangs from.
+        double NetworkOffset(string orientation)
         {
             Choose("Orientation", choice: "Orientation" + orientation);
             var cards = Canvas.Children.OfType<Border>().ToList();
@@ -507,15 +536,28 @@ internal static class TopologyTests
             string Title(Border b) => ((TextBlock)((StackPanel)b.Child).Children[0]).Text;
             var network = cards.Single(b => b.Tag == null && Title(b) == (string)Application.Current.FindResource("Str_Topology_Network"));
             var gateway = cards.First(b => Title(b) == (string)Application.Current.FindResource("Str_Lbl_Gateway"));
-            var delta = Middle(gateway) - Middle(network);
+            var delta = Middle(network) - Middle(gateway);
             return orientation.StartsWith("Horizontal") ? delta.X : delta.Y;
         }
         foreach (string pattern in new[] { "Hierarchy", "Radial", "Ring" })
         {
             Choose("Pattern", choice: "Pattern" + pattern);
-            Require(GatewayOffset("Vertical") < 0 && GatewayOffset("VerticalUp") > 0 &&
-                GatewayOffset("Horizontal") < 0 && GatewayOffset("HorizontalLeft") > 0,
-                pattern + ": each direction puts the gateway on its own side of the network card.");
+            Require(NetworkOffset("Vertical") < 0 && NetworkOffset("VerticalUp") > 0 &&
+                NetworkOffset("Horizontal") < 0 && NetworkOffset("HorizontalLeft") > 0,
+                pattern + ": each direction puts the network card on its own side of the gateway.");
+        }
+        // The devices hang off the gateway (or their switch), never the network card: in every pattern the network
+        // card has exactly one link, the one down to the gateway.
+        foreach (string pattern in new[] { "Hierarchy", "Radial", "Ring", "Grid" })
+        {
+            Choose("Pattern", choice: "Pattern" + pattern);
+            Choose("Orientation", choice: "OrientationVertical");
+            var network = Canvas.Children.OfType<Border>().Single(b => b.Tag == null
+                && ((TextBlock)((StackPanel)b.Child).Children[0]).Text == (string)Application.Current.FindResource("Str_Topology_Network"));
+            var middle = new Point(Canvas.GetLeft(network) + network.Width / 2, Canvas.GetTop(network) + network.Height / 2);
+            int touching = Canvas.Children.OfType<Line>().Count(line =>
+                (new Point(line.X1, line.Y1) - middle).Length < 1 || (new Point(line.X2, line.Y2) - middle).Length < 1);
+            Require(touching == 1, pattern + ": the network card has one link, to the gateway, not " + touching + ".");
         }
         Choose("Reset");
     }

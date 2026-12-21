@@ -4,9 +4,13 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using KillerScan.Services;
+#if !NET48
+using Border = KillerFamily.Compat.DrawnBorder;   // the cards draw themselves, which Avalonia's own Border is sealed against
+#endif
 
 namespace KillerScan.Controls
 {
@@ -63,14 +67,15 @@ namespace KillerScan.Controls
         /// <summary>
         /// The topology card: the four orders as checked tiles on Ctrl+1 to Ctrl+4, the layout choices as
         /// flyout tiles, Links and Reset, then the three picture formats. Built as it opens, so the checks
-        /// follow the shortcuts and the captions follow the current language.
+        /// follow the shortcuts and the captions follow the current language. Customizable: Pattern,
+        /// Orientation, Box size, Line style, Links and Reset show; the orders (on their own shortcuts), the
+        /// fonts, zoom (Ctrl+Wheel) and the picture formats (also on the Export button) start in the drawer.
         /// </summary>
         internal void PrepareTopologyCard()
         {
-            var menu = TopologyOrderButton.ContextMenu;
-            if (menu == null) return;
+            if (TopologyOrderButton.ContextMenu is not ContextMenu menu) return;
             var card = ScanCards.Prepare(menu);
-            // The Topology tab's own icon, and no subtitle: the order tiles are only the first row of this card.
+            // The Topology tab's own icon, and no subtitle: the card holds more than the orders.
             card.Items.Add(ScanCards.Header(card, Loc("Str_Topology_Settings"),
                 icon: KillerFamily.Controls.CardBuilder.HeaderGlyph("", "PrimaryBrush")));
             var order = new[]
@@ -124,7 +129,8 @@ namespace KillerScan.Controls
                 new("", Loc("Str_Export_SnapJpeg"), "Ctrl+Shift+J", () => ExportSnapshotJpeg_Click(this, new RoutedEventArgs())) { Id = "Jpeg" },
                 new("", Loc("Str_Export_SnapSvg"), "Ctrl+Alt+H", () => ExportSnapshotSvg_Click(this, new RoutedEventArgs())) { Id = "Svg" },
             };
-            card.Items.Add(ScanCards.Grid(card, order, layout, export));
+            card.Items.Add(ScanCards.Editable(card, "Topology", [],
+                ["OrderRole", "OrderType", "OrderIp", "OrderVendor", "Font", "FontSize", "Zoom", "Png", "Jpeg", "Svg"], order, layout, export));
         }
 
         private static string TopologyChoiceGlyph(string value) => value switch
@@ -189,7 +195,7 @@ namespace KillerScan.Controls
             // On the pane, not only the canvas: a fitted or panned map leaves pane showing past the canvas's edge.
             while (source != null && source != TopologyScrollViewer)
             {
-                if (source is Border { Tag: NetworkDevice } or System.Windows.Controls.Primitives.ScrollBar) return;
+                if (source is Border { Tag: NetworkDevice } or ScrollBar) return;
                 source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
             }
             ResultsGrid.UnselectAll();
@@ -197,7 +203,7 @@ namespace KillerScan.Controls
             TopologyCanvas.Focus();
             UpdateTopologyOrderUi();
             PrepareTopologyCard();
-            var menu = TopologyOrderButton.ContextMenu;
+            var menu = (ContextMenu)TopologyOrderButton.ContextMenu;
             menu.PlacementTarget = TopologyScrollViewer;
             menu.PlacementRectangle = new Rect(e.GetPosition(TopologyScrollViewer), new Size());
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.RelativePoint;

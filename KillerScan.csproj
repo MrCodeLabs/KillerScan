@@ -13,15 +13,15 @@
     <ApplicationIcon>Resources\ks-icon.ico</ApplicationIcon>
     <!-- Per-monitor DPI awareness (PerMonitorV2) and the Windows 10/11 compatibility block, as in the family. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.9.9</Version>
-    <FileVersion>1.9.9.0</FileVersion>
-    <AssemblyVersion>1.9.9.0</AssemblyVersion>
+    <Version>2.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <Authors>Steve the Killer</Authors>
     <Copyright>Copyright (c) 2026 Steve the Killer</Copyright>
     <!-- Shown in the About card beside the version so a user can tell how old their build
          is. Keep the prior release date while development is Unreleased. Set the new date
          immediately before release so it matches the dated CHANGELOG section. -->
-    <ReleaseDate>2026-11-30</ReleaseDate>
+    <ReleaseDate>2026-12-17</ReleaseDate>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
@@ -58,7 +58,7 @@
          and output entirely. Same fix as KillerNotes. -->
     <PackageReference Include="System.Net.Http" Version="4.3.4" ExcludeAssets="all" />
     <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" ExcludeAssets="all" />
-    <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="PolySharp" Version="1.17.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -113,7 +113,9 @@
     <Compile Remove="tests\**\*.cs" />
     <Compile Remove="Engine\**" />
     <Compile Remove="samples\**" />
-    <None Remove="Engine\**;samples\**" />
+    <Compile Remove="Linux\**" />
+    <!-- tests too: a Linux build of the engine tests leaves .NET 10 DLLs there, which this build would take as references. -->
+    <None Remove="Engine\**;samples\**;tests\**;Linux\**" />
   </ItemGroup>
 
   <!-- Every build input, including each complete theme dictionary, lives in this repository. -->

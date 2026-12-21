@@ -1,3 +1,6 @@
+#if NET48
+using System.Text.Json;
+#endif
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -103,9 +106,9 @@ namespace KillerScan.Services
             [device.IpAddress, device.Hostname, device.MacAddress, device.Vendor, device.DeviceType, device.OpenPortsDisplay,
                 device.Recognition?.Confidence.ToString(), RecognitionText.Csv(device.Recognition), AccessWording.Csv(device),
                 device.Identification?.EffectiveConfidence, device.Identification?.ReportedModel,
-                device.Identification == null ? "" : System.Text.Json.JsonSerializer.Serialize(device.Identification),
-                device.Access == null ? "" : System.Text.Json.JsonSerializer.Serialize(device.Access),
-                device.HomeAssistant == null ? "" : System.Text.Json.JsonSerializer.Serialize(device.HomeAssistant), device.LocationId, device.LocationName];
+                device.Identification == null ? "" : JsonSerializer.Serialize(device.Identification),
+                device.Access == null ? "" : JsonSerializer.Serialize(device.Access),
+                device.HomeAssistant == null ? "" : JsonSerializer.Serialize(device.HomeAssistant), device.LocationId, device.LocationName];
 
         internal static string BuildCsv(IEnumerable<NetworkDevice> devices)
         {
@@ -139,7 +142,9 @@ namespace KillerScan.Services
             sb.AppendLine("<!DOCTYPE html>");
             // The report is written in the app's language, so it says so for screen readers,
             // spell checkers and translation tools.
-            sb.AppendLine($"<html lang='{Esc(LocaleManager.LanguageTag)}' class='theme-{current}'><head><meta charset='utf-8'/>");
+            // Arabic, Hebrew, Persian and Urdu reports read right to left, like the window that wrote them.
+            string dir = LayoutDirection.Current == System.Windows.FlowDirection.RightToLeft ? "rtl" : "ltr";
+            sb.AppendLine($"<html lang='{Esc(LocaleManager.LanguageTag)}' dir='{dir}' class='theme-{current}'><head><meta charset='utf-8'/>");
             sb.AppendLine("<meta name='viewport' content='width=device-width, initial-scale=1'/>");
             sb.AppendLine($"<title>{Esc(L("Str_Rep_Title", "KillerScan Report"))}</title>");
             sb.AppendLine("<style>");
@@ -190,7 +195,9 @@ namespace KillerScan.Services
             sb.AppendLine(".sortbtn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}");
             sb.AppendLine("td{border-top:1px solid var(--border);padding:9px 14px;font-size:13px;white-space:nowrap}");
             sb.AppendLine("td.vendor{white-space:normal}tbody tr:hover td{background:var(--hover)}");
-            sb.AppendLine(".mono{font-family:Consolas,monospace}");
+            // Addresses and port lists keep their left-to-right order inside a right-to-left table.
+            sb.AppendLine(".mono{font-family:Consolas,monospace;direction:ltr;unicode-bidi:isolate}");
+            sb.AppendLine("[dir=rtl] th,[dir=rtl] .sortbtn,[dir=rtl] .mono{text-align:right}");
             sb.AppendLine(".type{font-weight:600;color:var(--accent)}");
             foreach (var slug in TypeSlugs)
                 sb.AppendLine($".type.t-{slug}{{color:var(--t-{slug})}}");

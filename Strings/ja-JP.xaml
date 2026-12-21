@@ -424,6 +424,9 @@
     <sys:String x:Key="Str_QA_Downloads">ダウンロード</sys:String>
     <sys:String x:Key="Str_QA_Home">ホーム</sys:String>
     <sys:String x:Key="Str_QA_Pictures">ピクチャ</sys:String>
+    <sys:String x:Key="Str_QA_Music">ミュージック</sys:String>
+    <sys:String x:Key="Str_QA_Videos">ビデオ</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">ローカル ディスク</sys:String>
     <sys:String x:Key="Str_Sum_Counts">フォルダー {0} 個、ファイル {1} 個</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">最近使った場所</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">隠しファイルとシステム項目を表示</sys:String>
@@ -752,6 +755,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">フォルダー名の末尾にピリオドまたはスペースは使用できません。</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">名前が長すぎます。255 文字以内にしてください。</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">同じ名前のフォルダーまたはファイルが既にあります。</sys:String>
+    <sys:String x:Key="Str_FD_Sort">並べ替え</sys:String>
+    <sys:String x:Key="Str_FD_Location">場所</sys:String>
+    <sys:String x:Key="Str_FD_Files">ファイル</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">フォルダーを作成できませんでした:</sys:String>
     <sys:String x:Key="Str_Card_Quick">クイックアクション</sys:String>
     <sys:String x:Key="Str_Card_Customize">このカードをカスタマイズ</sys:String>
@@ -775,6 +781,12 @@
     <sys:String x:Key="Str_Settings_Startup">スタートアップ</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">動作</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">ベンダーデータベース</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">スイッチの検出</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP コミュニティ</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">フルスキャンはこの読み取り専用コミュニティでスイッチのポート表を読み取り、トポロジーマップに各デバイスの接続先スイッチを表示します。</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">接続先: {0}、{1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} がインストールされていません。</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">ターミナル プログラムがインストールされていません。</sys:String>
     <sys:String x:Key="Str_Evidence_Title">識別の根拠</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">確度</sys:String>
     <sys:String x:Key="Str_Evidence_None">情報なし</sys:String>

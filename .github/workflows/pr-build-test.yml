@@ -116,3 +116,28 @@ jobs:
           path: ci-results/
           if-no-files-found: warn
           retention-days: 7
+
+  linux-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Linux application and check saved scan compatibility
+        shell: bash
+        run: |
+          python3 Linux/translate.py
+          dotnet build Linux/KillerScan.Linux.csproj --configuration Release
+          export KILLERSCAN_DATA_ROOT="$RUNNER_TEMP/KillerScan-linux-data"
+          dotnet Linux/bin/Release/net10.0/KillerScan.dll version
+          dotnet Linux/bin/Release/net10.0/KillerScan.dll locations --json
+          mkdir -p "$KILLERSCAN_DATA_ROOT"
+          cat > "$KILLERSCAN_DATA_ROOT/history.json" <<'JSON'
+          [{"ScannedAt":"2026-10-20T12:00:00Z","Target":"192.0.2.10","Devices":[{"Identity":"ip:192.0.2.10","IpAddress":"192.0.2.10","Hostname":"Fixture","Recognition":{"Confidence":"High"},"Identification":{"Evidence":[]},"HomeAssistant":{"RecommendedDomain":"tasmota"},"Access":[{"Protocol":"https","Port":8443,"Verification":"HttpResponse","Authentication":"Challenge"}]}]}]
+          JSON
+          dotnet Linux/bin/Release/net10.0/KillerScan.dll history --json |
+            python3 -c 'import json, sys; runs = json.load(sys.stdin); assert len(runs) == 1 and runs[0]["devices"] == 1, runs'

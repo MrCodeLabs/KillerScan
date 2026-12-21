@@ -455,6 +455,9 @@ Suas configurações não serão removidas.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Downloads</sys:String>
     <sys:String x:Key="Str_QA_Home">Início</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Imagens</sys:String>
+    <sys:String x:Key="Str_QA_Music">Música</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Vídeos</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Disco Local</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} pasta(s), {1} arquivo(s)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Locais recentes</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Mostrar itens ocultos e de sistema</sys:String>
@@ -783,6 +786,9 @@ Suas configurações não serão removidas.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">O nome de uma pasta não pode terminar com ponto ou espaço.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Esse nome é muito longo. Use no máximo 255 caracteres.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Já existe uma pasta ou um arquivo com esse nome aqui.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Classificar</sys:String>
+    <sys:String x:Key="Str_FD_Location">Local</sys:String>
+    <sys:String x:Key="Str_FD_Files">Arquivos</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Não foi possível criar a pasta:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Ações rápidas</sys:String>
     <sys:String x:Key="Str_Card_Customize">Personalizar este cartão</sys:String>
@@ -806,6 +812,12 @@ Suas configurações não serão removidas.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Inicialização</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Comportamento</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Banco de dados de fabricantes</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Descoberta de switches</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Comunidade SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">As verificações completas leem as tabelas de portas dos switches com esta comunidade somente leitura, para que o mapa de topologia mostre a qual switch cada dispositivo está conectado.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Conectado a {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} não está instalado.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Nenhum programa de terminal está instalado.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Evidências de identificação</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Confiança</sys:String>
     <sys:String x:Key="Str_Evidence_None">Não disponível</sys:String>

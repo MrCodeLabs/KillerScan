@@ -413,6 +413,9 @@ Ayarlarınız silinmeyecek.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">İndirilenler</sys:String>
     <sys:String x:Key="Str_QA_Home">Ana klasör</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Resimler</sys:String>
+    <sys:String x:Key="Str_QA_Music">Müzik</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videolar</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Yerel Disk</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} klasör, {1} dosya</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Son konumlar</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Gizli ve sistem öğelerini göster</sys:String>
@@ -741,6 +744,9 @@ Ayarlarınız silinmeyecek.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Klasör adı nokta veya boşlukla bitemez.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Bu ad çok uzun. En fazla 255 karakter kullanın.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Burada bu adda bir klasör veya dosya zaten var.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Sırala</sys:String>
+    <sys:String x:Key="Str_FD_Location">Konum</sys:String>
+    <sys:String x:Key="Str_FD_Files">Dosyalar</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Klasör oluşturulamadı:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Hızlı eylemler</sys:String>
     <sys:String x:Key="Str_Card_Customize">Bu kartı özelleştir</sys:String>
@@ -764,6 +770,12 @@ Ayarlarınız silinmeyecek.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Başlangıç</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Davranış</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Üretici veritabanı</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Anahtar keşfi</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP topluluğu</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Tam taramalar, anahtarların port tablolarını bu salt okunur toplulukla okur; böylece topoloji haritası her cihazın hangi anahtara bağlı olduğunu gösterir.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Bağlı: {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} yüklü değil.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Yüklü bir terminal programı yok.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Tanıma kanıtları</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Güven düzeyi</sys:String>
     <sys:String x:Key="Str_Evidence_None">Kullanılamıyor</sys:String>
