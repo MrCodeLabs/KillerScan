@@ -2,7 +2,7 @@ using System.IO;
 namespace KillerScan.Services;
 internal static class DevelopmentData
 {
-    internal static string Root => Environment.GetEnvironmentVariable("KILLERSCAN_DATA_ROOT") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KillerScan");
+    internal static string Root => Environment.GetEnvironmentVariable("KILLERSCAN_DATA_ROOT") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "KillerScan");
     internal static void WriteAtomic(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

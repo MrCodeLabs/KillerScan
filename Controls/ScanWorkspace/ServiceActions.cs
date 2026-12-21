@@ -84,7 +84,9 @@ namespace KillerScan.Controls
                 Tile("Ssh", "", Loc("Str_Ctx_Ssh"), "Ctrl+S", Offered("Ssh")),
                 Tile("Rdp", "", Loc("Str_Ctx_Rdp"), "Ctrl+D", Offered("Rdp")),
                 Tile("SshAs", "", Loc("Str_Ctx_SshAs"), "Ctrl+Shift+S", Offered("SshAs")),
+#if NET48
                 Tile("HomeAssistant", "\uE80F", Loc("Str_HA_Title"), null, single),
+#endif
             };
             var copy = new[]
             {
@@ -99,8 +101,10 @@ namespace KillerScan.Controls
                 Tile("SelectAll", "", Loc("Str_Ctx_SelectAll"), "Ctrl+A", Allowed("SelectAll")),
                 Tile("Export", "", Loc("Str_Export_ServicesCsv"), "Ctrl+E", Allowed("Export")),
             };
-            // Customizable: SSH as and Copy service name start in the drawer, so the default card is three full rows.
-            card.Items.Add(ScanCards.Editable(card, "Service", ["Browser", "SelectAll"], ["SshAs", "CopyService"], open, copy, list));
+            // Customizable: Browser, SSH, RDP, Copy endpoint, Copy IP and Select all show, two full rows; SSH as, the other
+            // copies and Export start in the drawer.
+            card.Items.Add(ScanCards.Editable(card, "Service", ["Browser", "SelectAll"],
+                ["SshAs", "CopyService", "CopyPort", "CopyHost", "Export"], open, copy, list));
         }
 
         private string ServiceCopyText(string action) => string.Join(Environment.NewLine,
@@ -120,12 +124,14 @@ namespace KillerScan.Controls
         private void RunServiceMenuAction(string action, object sender, RoutedEventArgs e)
         {
             if (action.StartsWith("Copy", StringComparison.Ordinal)) CopyServiceText(action);
+#if NET48
             else if (action == "HomeAssistant")
             {
                 var row = ServicesGrid.CurrentItem as ServiceRow ?? ServicesGrid.SelectedItem as ServiceRow;
                 var device = row == null ? null : ActiveDevices.FirstOrDefault(item => item.IpAddress == row.IpAddress);
                 if (device != null) { var dialog = CreateHomeAssistantAdvice(device); dialog.Owner = Window.GetWindow(this); dialog.ShowDialog(); }
             }
+#endif
             else if (action == "SelectAll") ServicesGrid.SelectAll();
             else if (action == "Export") ExportServicesCsv_Click(sender, e);
             else RaiseServiceAction(action);

@@ -455,6 +455,9 @@
     <sys:String x:Key="Str_QA_Downloads">다운로드</sys:String>
     <sys:String x:Key="Str_QA_Home">홈</sys:String>
     <sys:String x:Key="Str_QA_Pictures">사진</sys:String>
+    <sys:String x:Key="Str_QA_Music">음악</sys:String>
+    <sys:String x:Key="Str_QA_Videos">비디오</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">로컬 디스크</sys:String>
     <sys:String x:Key="Str_Sum_Counts">폴더 {0}개, 파일 {1}개</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">최근 위치</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">숨김 항목 및 시스템 항목 표시</sys:String>
@@ -783,6 +786,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">폴더 이름은 마침표나 공백으로 끝날 수 없습니다.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">이름이 너무 깁니다. 255자 이하로 입력하세요.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">이 위치에 같은 이름의 폴더나 파일이 이미 있습니다.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">정렬</sys:String>
+    <sys:String x:Key="Str_FD_Location">위치</sys:String>
+    <sys:String x:Key="Str_FD_Files">파일</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">폴더를 만들 수 없습니다:</sys:String>
     <sys:String x:Key="Str_Card_Quick">빠른 작업</sys:String>
     <sys:String x:Key="Str_Card_Customize">이 카드 사용자 지정</sys:String>
@@ -806,4 +812,10 @@
     <sys:String x:Key="Str_Settings_Startup">시작</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">동작</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">제조업체 데이터베이스</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">스위치 검색</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP 커뮤니티</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">전체 스캔은 이 읽기 전용 커뮤니티로 스위치의 포트 표를 읽어, 토폴로지 맵에 각 장치가 연결된 스위치를 표시합니다.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">연결 위치: {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0}이(가) 설치되어 있지 않습니다.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">설치된 터미널 프로그램이 없습니다.</sys:String>
 </ResourceDictionary>

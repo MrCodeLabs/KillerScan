@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using KillerScan.Controls;
@@ -18,8 +19,9 @@ namespace KillerScan.Shell
             ("F6",              "Str_View_Devices",         "Views"),
             ("F7",              "Str_Services_Title",       "Views"),
             ("F8",              "Str_TT_Topology",          "Views"),
-            ("F9",              "Str_View_KeepAlive",       "Views"),
+            ("F11",             "Str_View_KeepAlive",       "Views"),
             ("F10",             "Str_Workspace_Terminal",   "Views"),
+            ("F9",              "Str_Sidebar_Title",        "Views"),
             ("Ctrl + T",        "Str_Sc_Devices",          "Views"),
             ("Ctrl + Shift + T", "Str_Sc_Terminal",        "Views"),
             ("Ctrl + H",        "Str_History_Title",        "Views"),
@@ -107,7 +109,6 @@ namespace KillerScan.Shell
             ("Scan",     "Str_KS_Scan",     false),
             ("Topology", "Str_KS_Topology", false),
             ("Device",   "Str_KS_Device",   true),
-            ("Toolbar",  "Str_KS_Toolbar",  true),
             ("App",      "Str_KS_App",      true),
         ];
 
@@ -138,7 +139,7 @@ namespace KillerScan.Shell
             // History's keys act on its selected run, but not on a focused button or list row
             // elsewhere (the rail, the Locations list): Enter there belongs to that control.
             bool focusOutsideHistory = _historyWorkspace?.IsKeyboardFocusWithin != true
-                && Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase or ListBoxItem;
+                && Keyboard.FocusedElement is ButtonBase or ListBoxItem;
             if (_workspaceView == "history" && !focusOutsideHistory && _historyWorkspace?.HandleShortcut(
                 key, modifiers, Keyboard.FocusedElement is TextBox) == true)
             { e.Handled = true; return; }
@@ -198,7 +199,8 @@ namespace KillerScan.Shell
             }
             if (alt && shift && !ctrl && key is Key.Left or Key.Right)
             {
-                if (!e.IsRepeat) SidebarSideShortcut(key == Key.Right);
+                // The arrow of the side you see: mirrored, the logical right column shows on the left.
+                if (!e.IsRepeat) SidebarSideShortcut(Services.MirroredKeys.Logical(key, FlowDirection) == Key.Right);
                 e.Handled = true; return;
             }
             if (alt && shift && !ctrl && key == Key.G)
@@ -229,11 +231,15 @@ namespace KillerScan.Shell
                     case Key.F1: ToggleShortcuts(); e.Handled = true; return;
                     case Key.F3: Diagnose_Click(this, new RoutedEventArgs()); e.Handled = true; return;
                     case Key.F4: SpeedTestButton_Click(this, new RoutedEventArgs()); e.Handled = true; return;
-                    // F6 to F10 in the order the view buttons sit on the toolbar.
+                    // F6, F7, F8, F10 and F11 open the views. F9 is the family's sidebar key, so
+                    // Keep Alive moved from it to F11.
                     case Key.F6: ShowScanView("devices"); e.Handled = true; return;
                     case Key.F7: ServicesButton_Click(this, new RoutedEventArgs()); e.Handled = true; return;
                     case Key.F8: TopologyButton_Click(this, new RoutedEventArgs()); e.Handled = true; return;
                     case Key.F9:
+                        if (!e.IsRepeat) ToggleSidebar();
+                        e.Handled = true; return;
+                    case Key.F11:
                         if (ActiveScan?.SelectedDevice != null) ActiveScan.WatchSelected(); else Watch_Click(this, new RoutedEventArgs());
                         e.Handled = true; return;
                     case Key.F10: NewTerminal(); e.Handled = true; return;
@@ -398,6 +404,10 @@ namespace KillerScan.Shell
 
         private string ShortcutDescription(string keys, string descriptionKey)
         {
+            // Mirrored, Alt+Shift+Left puts the sidebar in the logical right column, which shows on the
+            // left; the right-to-left strings files name that column by the side you see.
+            if (FlowDirection == FlowDirection.RightToLeft && descriptionKey is "Str_Sidebar_Left" or "Str_Sidebar_Right")
+                descriptionKey = descriptionKey == "Str_Sidebar_Left" ? "Str_Sidebar_Right" : "Str_Sidebar_Left";
             if (keys.StartsWith("Ctrl + ", StringComparison.Ordinal) &&
                 keys.Length == 8 && keys[^1] is >= '1' and <= '4')
                 return $"{Loc("Str_TT_TopologyOrder")} {Loc(descriptionKey)}";

@@ -47,7 +47,7 @@ internal static class ReleaseUiTests
         Section("services", Services);
         Section("devices", Devices);
         Section("topology", Topology);
-        Console.WriteLine("PASS: every theme and accent, Film Grain off, 22 locales, the language menu, scan options, service and device cards, and topology on the real app.");
+        Console.WriteLine("PASS: every theme and accent, Film Grain off, 28 locales, the language menu, scan options, service and device cards, and topology on the real app.");
         Console.WriteLine("Release UI shots: " + _output);
     }
 
@@ -67,7 +67,7 @@ internal static class ReleaseUiTests
         });
         Section("locales", () =>
         {
-            foreach (Locale locale in Enum.GetValues(typeof(Locale)))
+            foreach (Locale locale in ShippedLocales())
             {
                 AppDoors.Language(_window, locale);
                 Require(AutomationProperties.GetName(chevron) == Loc("Str_Btn_ScanMenu"),
@@ -222,10 +222,14 @@ internal static class ReleaseUiTests
         "Radial", "Ring", "Grid", "Vertical", "VerticalUp", "Horizontal", "HorizontalLeft", "Default", "Links", "LinkStyle", "Straight", "Curved", "Reset",
         "ByRole", "ByType", "ByIp", "ByVendor"];
 
+    // The kit's enum can name a language before KillerScan has its strings file; the menu lists only shipped ones.
+    private static IEnumerable<Locale> ShippedLocales() =>
+        Enum.GetValues(typeof(Locale)).Cast<Locale>().Where(l => ShippedLanguages.Ships(LocaleManager.FileFor(l)));
+
     private static void Locales()
     {
         var chevron = (Button)_workspace.FindName("ScanMenuButton");
-        foreach (Locale locale in Enum.GetValues(typeof(Locale)))
+        foreach (Locale locale in ShippedLocales())
         {
             AppDoors.Language(_window, locale);
             Require(LocaleManager.Current == locale, "The language menu switched to " + locale + ".");
@@ -233,7 +237,7 @@ internal static class ReleaseUiTests
             Require(AutomationProperties.GetName(chevron) == Loc("Str_Btn_ScanMenu"), locale + ": the scan chevron's accessible label follows the language.");
             foreach (string key in TopologyKeys)
                 Require(Application.Current.TryFindResource("Str_Topology_" + key) is string { Length: > 0 }, locale + ": topology label " + key + " resolves.");
-            if (locale is Locale.UkUA or Locale.NbNO or Locale.PtBR or Locale.SlSI)
+            if (locale is Locale.UkUA or Locale.NbNO or Locale.PtBR or Locale.SlSI or Locale.HiIN or Locale.IdID)
                 foreach (double scale in new[] { 1.0, 1.5 })
                 {
                     AppDoors.AppSize(_window, scale);
@@ -249,9 +253,9 @@ internal static class ReleaseUiTests
         var menu = AppDoors.LanguageMenu(_window);
         var radios = AppDoors.Descendants(menu).OfType<RadioButton>().ToList();
         var columns = radios.GroupBy(radio => radio.Parent ?? VisualTreeHelper.GetParent(radio)).ToList();
-        Require(columns.Count == 2 && columns.All(column => column.Count() == 11),
-            "The language menu has two balanced columns of 11: " + string.Join(", ", columns.Select(c => c.Count())) + ".");
-        foreach (string locale in new[] { "UkUA", "NbNO", "PtBR", "SlSI", "SvSE", "KoKR" })
+        Require(columns.Count == 2 && columns.All(column => column.Count() == 14),
+            "The language menu has two balanced columns of 14: " + string.Join(", ", columns.Select(c => c.Count())) + ".");
+        foreach (string locale in new[] { "UkUA", "NbNO", "PtBR", "SlSI", "SvSE", "KoKR", "Ar", "HeIL", "FaIR", "UrPK", "HiIN", "IdID" })
             Require(radios.Any(radio => Equals(radio.Tag, locale)), locale + ": the language is selectable in the menu.");
         Require(radios.Count(radio => radio.IsChecked == true) == 1 && Equals(radios.Single(r => r.IsChecked == true).Tag, LocaleManager.Current.ToString()),
             "The language menu marks exactly the current language.");
@@ -290,10 +294,14 @@ internal static class ReleaseUiTests
                 + ", selection mode " + grid.SelectionMode + "/" + grid.SelectionUnit + ".");
             var card = OpenCard();
             var shown = VisibleTiles(card);
-            Require(shown.Keys.OrderBy(id => id).SequenceEqual(new[] { "Browser", "CopyEndpoint", "CopyHost", "CopyIp", "CopyPort",
-                "Export", "Rdp", "SelectAll", "Ssh" }.OrderBy(id => id)),
-                "The service card shows its default tiles (SSH as and Copy service name start in the drawer): " + string.Join(", ", shown.Keys) + ".");
+            Require(shown.Keys.OrderBy(id => id).SequenceEqual(new[] { "Browser", "CopyEndpoint", "CopyIp", "Rdp", "SelectAll", "Ssh" }.OrderBy(id => id)),
+                "The service card opens on two full rows (SSH as, Copy service name, Copy port, Copy hostname and Export start in the drawer): "
+                    + string.Join(", ", shown.Keys) + ".");
             Require(new[] { "Browser", "Ssh", "Rdp" }.All(id => !shown[id].IsEnabled), "DNS services dim the web, SSH and RDP tiles.");
+            // The hostname and port copies come out of the drawer the way a person brings them out, for the checks below.
+            string L(string key) => _window.TryFindResource(key) as string ?? key;
+            AppDoors.TileFromDrawer(card, "CopyPort", L("Str_Services_CopyPort"), L("Str_Card_EditDone"), L("Str_Card_Customize"));
+            AppDoors.TileFromDrawer(card, "CopyHost", L("Str_Ctx_CopyHost"), L("Str_Card_EditDone"), L("Str_Card_Customize"));
             AppDoors.Close(card);
             Require(grid.SelectedItems.Count == 1 && ReferenceEquals(grid.SelectedItem, dns), "Right-clicking the DNS service selects only it: " + grid.SelectedItems.Count + " selected, "
                 + string.Join(", ", grid.SelectedItems.Cast<object>().Select(r => Ip(r) + ":" + Port(r))) + ", wanted " + Ip(dns!) + ":53, "
@@ -380,6 +388,19 @@ internal static class ReleaseUiTests
             AppDoors.ClearSelection(grid);
             var card = OpenCard();
             var tiles = VisibleTiles(card);
+            // The card opens on two full rows; the other device actions start in its drawer and come out the way a
+            // person brings them out, so the rest of this check finds them on the card.
+            string[] shown = ["Browser", "Ping", "Diagnose", "Rdp", "Ssh", "Copy"];
+            Require(tiles.Count == shown.Length && shown.All(tiles.ContainsKey),
+                "The device card opens on Browser, Ping, Diagnose, RDP, SSH and Copy: " + string.Join(", ", tiles.Keys) + ".");
+            string L(string key) => _window.TryFindResource(key) as string ?? key;
+            foreach (var (id, caption) in new[]
+            {
+                ("Watch", L("Str_View_KeepAlive")), ("SshAs", L("Str_Ctx_SshAs")), ("Rename", L("Str_Rename_Title")),
+                ("Trust", L("Str_Trust_Device")), ("WhyType", L("Str_Rec_Menu")), ("SetType", L("Str_Ctx_SetType")),
+            })
+                AppDoors.TileFromDrawer(card, id, caption, L("Str_Card_EditDone"), L("Str_Card_Customize"));
+            tiles = VisibleTiles(card);
             Require(keyed.All(id => tiles.TryGetValue(id, out var b) && !string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(b))),
                 "The device card has a tile with its shortcut for every device action: " + string.Join(", ", tiles.Keys) + ".");
             Require(!tiles.Keys.Any(id => id is "CopyIp" or "CopyMac" or "CopyHost") && tiles.ContainsKey("Copy"),
@@ -486,8 +507,14 @@ internal static class ReleaseUiTests
             typeof(ScanWorkspace).GetMethod("WriteTopologyRaster", Any)!.Invoke(_workspace, new object[] { path, Enum.Parse(format, kind) });
             using var stream = File.OpenRead(path);
             var image = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-            Require(image.PixelWidth == (int)Math.Ceiling(canvas.Width) && image.PixelHeight == (int)Math.Ceiling(canvas.Height),
-                kind + ": the export covers the entire topology canvas.");
+            // The export draws the whole laid-out map. A map that fits the pane has its canvas trimmed a pixel short
+            // of the pane, so the picture can be a little larger than the canvas, never smaller, and holds every card.
+            double right = canvas.Children.OfType<TopologyNode>().Max(n => Canvas.GetLeft(n) + n.Width);
+            double bottom = canvas.Children.OfType<TopologyNode>().Max(n => Canvas.GetTop(n) + n.Height);
+            Require(image.PixelWidth >= Math.Floor(canvas.Width) && image.PixelHeight >= Math.Floor(canvas.Height)
+                    && image.PixelWidth >= right && image.PixelHeight >= bottom,
+                kind + ": the export covers the entire topology canvas: " + image.PixelWidth + "x" + image.PixelHeight
+                + " for a " + canvas.Width + "x" + canvas.Height + " canvas with cards to " + right + "," + bottom + ".");
         }
         var node = canvas.Children.OfType<TopologyNode>().First(n => n.Tag is NetworkDevice);
         AppDoors.Focus(node);

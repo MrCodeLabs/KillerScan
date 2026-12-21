@@ -414,6 +414,9 @@ Ihre Einstellungen bleiben erhalten.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Downloads</sys:String>
     <sys:String x:Key="Str_QA_Home">Benutzerordner</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Bilder</sys:String>
+    <sys:String x:Key="Str_QA_Music">Musik</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videos</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Lokaler Datenträger</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} Ordner, {1} Datei(en)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Zuletzt verwendete Orte</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Versteckte und Systemelemente anzeigen</sys:String>
@@ -742,6 +745,9 @@ Ihre Einstellungen bleiben erhalten.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Ein Ordnername darf nicht mit einem Punkt oder einem Leerzeichen enden.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Dieser Name ist zu lang. Verwenden Sie höchstens 255 Zeichen.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Hier gibt es bereits einen Ordner oder eine Datei mit diesem Namen.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Sortieren</sys:String>
+    <sys:String x:Key="Str_FD_Location">Speicherort</sys:String>
+    <sys:String x:Key="Str_FD_Files">Dateien</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Der Ordner konnte nicht erstellt werden:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Schnellaktionen</sys:String>
     <sys:String x:Key="Str_Card_Customize">Diese Karte anpassen</sys:String>
@@ -765,6 +771,12 @@ Ihre Einstellungen bleiben erhalten.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Start</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Verhalten</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Herstellerdatenbank</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Switch-Erkennung</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP-Community</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Vollständige Scans lesen mit dieser schreibgeschützten Community die Porttabellen der Switches, damit die Topologiekarte zeigt, an welchem Switch jedes Gerät hängt.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Angeschlossen an {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} ist nicht installiert.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Es ist kein Terminalprogramm installiert.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Erkennungsgrundlagen</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Zuverlässigkeit</sys:String>
     <sys:String x:Key="Str_Evidence_None">Nicht verfügbar</sys:String>

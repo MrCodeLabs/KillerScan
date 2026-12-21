@@ -4,6 +4,60 @@ All notable changes to KillerScan are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-17
+
+2.0.0 brings KillerScan to Linux as a .deb, an .rpm and a .tar.gz, and the scanning engine now runs there without root. Speed tests that ran their full time are no longer reported as limited, and History shows a new scan right away.
+
+### Security
+- Updated the app and engine JSON dependency to 10.0.16, which fixes two published high-severity vulnerabilities.
+
+### Fixed
+- A speed test that ran its full time is no longer reported as limited when the system timer fires a fraction of a millisecond early.
+- History left open and empty shows the first scan as soon as it finishes, and a saved scan's Open Ports column widens with the window instead of cutting off a long port list.
+- Trace shows a destination's own reply time, so one that answers in under a millisecond no longer reads higher.
+- A selected device's Type text is readable in every theme and accent. In Dark and Black with the Orange, Yellow or Magenta accent it was nearly invisible.
+- The file picker shows image thumbnails again, its places list fills its pane when it opens larger than last time, and it names Music, Videos and local disks in KillerScan's language.
+- In Arabic, Hebrew, Persian and Urdu, right-click menus open 5px from the pointer instead of about 40px to its left, even when they flip at a screen edge, arrows on the sidebar, submenus, menu tiles and calendar point the way they go, and file names read in the right order. Picking one of these languages turns the open language menu with the window and keeps it open beside the rail.
+- The window's 1px edge goes when it is maximized or snapped to fill the whole screen, and stays on a half or quarter snap.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 59,111 assignments.
+- Pointing at a view tab that isn't open draws a faded gray line where the open tab's accent line goes.
+- In the Black theme, panes are lighter than the window behind them and menus are lighter than the panes, so each one stands out.
+- On a right-click menu with five tiles, the last two spread across the card instead of leaving a blank spot, and a menu of one or two tiles is only as wide as they are.
+- In 98SE, buttons that show only an icon are flat and raise their edge under the pointer, like Explorer's toolbar.
+
+### Added
+- KillerScan for Linux, as a 64-bit .deb for Ubuntu 22.04, Debian 12 and newer, an .rpm for Fedora, openSUSE Leap 16 and Tumbleweed, and a .tar.gz that runs from any folder. Both packages install in /opt/KillerScan.
+- The KillerScan.Engine library scans on Linux without root, with MAC addresses, TTLs, routes and scans tied to one adapter.
+
+## [1.9.10] - 2026-12-08
+
+1.9.10 adds six languages, four of them right to left, and draws the topology map the way the network is wired, down to the switch port where managed switches answer SNMP. F9 now toggles the sidebar as in the other apps, and Keep Alive moves to F11.
+
+### Fixed
+- In the file dialog, a folder that a slow network share makes after New folder times out now opens, and the name box is freed when the folder list changes under it.
+- The file dialog's path box, sort button and file list have screen reader names, and the path box stays left to right in right-to-left languages.
+- In 98SE the file dialog's path row sits under the caption band instead of climbing into it.
+- A picture the file dialog cannot preview is no longer kept locked, so it can be renamed or deleted.
+- A card tile that opens one or two tiles, such as Line style, opens a card just as wide as those tiles.
+- With the tabs on top and the device or service table scrolled down, the active tab keeps the column header's color instead of going dark.
+- The language menu shows Brazil's flag for Português (Brasil) instead of Portugal's.
+- The shortcut list no longer shows an empty Toolbar heading.
+- History lists a run's devices in address order, so .22 comes before .130 and .6 is no longer last.
+
+### Changed
+- Refreshed the bundled MAC vendor database to 59,042 assignments.
+- F9 opens and closes the sidebar, as in KillerPDF and the other apps. Keep Alive moves from F9 to F11.
+- The device, service, topology settings, history row and location cards open on six tiles. The pencil in each card's corner opens a drawer for the rest, so tiles can be added, hidden and rearranged.
+
+### Added
+- Arabic, Hebrew, Persian and Urdu. In these languages the window, menus, cards, dialogs, tooltips and HTML reports read right to left, while IP and MAC addresses, host names, ports, the terminal and the topology map keep their left-to-right order. The resize grip moves to the bottom-left corner, and Alt+Shift+Left and Right move the sidebar to the side the arrow points at.
+- Hindi and Indonesian, bringing KillerScan to 28 languages.
+- The file dialog lists OneDrive below Pictures with Explorer's icon, while Explorer shows the account.
+- In the file dialog, F4 or Alt+Down opens the recent locations and the arrow keys walk them.
+- The topology map draws the network as it is wired. The network card sits on top with the router under it, and every device hangs off the router. A full scan also reads managed switches' port tables over SNMP, so Hierarchy puts the switches under the router and each device under the switch it is plugged into, with the port in the card's tooltip. The read-only community is set under App Settings, Switch discovery, and defaults to "public".
+
 ## [1.9.9] - 2026-11-30
 
 1.9.9 fixes the machine-wide silent install that winget runs, and lines the scan bar's address box up with the buttons beside it.

@@ -57,7 +57,9 @@ namespace KillerScan.Services
         public DeviceLoginStore Logins => _logins();
         public SavedScanStore SavedScans => _savedScans();
         public HistoryStore History => _history();
+#if NET48
         internal SurveyStore? Survey { get; }
+#endif
 
         private LocationData(LocationInfo? info, string directory, bool memoryOnly)
         {
@@ -67,7 +69,9 @@ namespace KillerScan.Services
             var logins = new DeviceLoginStore(Path.Combine(directory, "logins.json"), memoryOnly);
             var savedScans = new SavedScanStore(Path.Combine(directory, "profiles.json"), memoryOnly);
             var history = new HistoryStore(Path.Combine(directory, "history.json"), memoryOnly);
+#if NET48
             if (info != null) Survey = new SurveyStore(Path.Combine(directory, "survey.json"), info.Id, memoryOnly);
+#endif
             _devices = () => devices; _overrides = () => overrides; _logins = () => logins;
             _savedScans = () => savedScans; _history = () => history;
         }
@@ -424,7 +428,7 @@ namespace KillerScan.Services
             return saved && found;
         }
 
-        private sealed class CatalogFile
+        internal sealed class CatalogFile
         {
             public string? SelectedId { get; set; }
             public int Version { get; set; } = 1;

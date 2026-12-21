@@ -413,6 +413,9 @@
     <sys:String x:Key="Str_QA_Downloads">ডাউনলোড</sys:String>
     <sys:String x:Key="Str_QA_Home">হোম</sys:String>
     <sys:String x:Key="Str_QA_Pictures">ছবি</sys:String>
+    <sys:String x:Key="Str_QA_Music">সঙ্গীত</sys:String>
+    <sys:String x:Key="Str_QA_Videos">ভিডিও</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">স্থানীয় ডিস্ক</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0}টি ফোল্ডার, {1}টি ফাইল</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">সাম্প্রতিক জায়গা</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">লুকানো ও সিস্টেম আইটেম দেখান</sys:String>
@@ -741,6 +744,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">ফোল্ডারের নাম দাঁড়ি বা স্পেস দিয়ে শেষ হতে পারবে না।</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">নামটি অনেক দীর্ঘ। সর্বোচ্চ ২৫৫টি অক্ষর ব্যবহার করুন।</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">এখানে এই নামে আগে থেকেই একটি ফোল্ডার বা ফাইল আছে।</sys:String>
+    <sys:String x:Key="Str_FD_Sort">সাজান</sys:String>
+    <sys:String x:Key="Str_FD_Location">অবস্থান</sys:String>
+    <sys:String x:Key="Str_FD_Files">ফাইল</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">ফোল্ডারটি তৈরি করা যায়নি:</sys:String>
     <sys:String x:Key="Str_Card_Quick">দ্রুত কাজ</sys:String>
     <sys:String x:Key="Str_Card_Customize">এই কার্ড কাস্টমাইজ করুন</sys:String>
@@ -764,6 +770,12 @@
     <sys:String x:Key="Str_Settings_Startup">স্টার্টআপ</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">আচরণ</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">প্রস্তুতকারক ডেটাবেস</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">সুইচ শনাক্তকরণ</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP কমিউনিটি</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">পূর্ণ স্ক্যান এই রিড-অনলি কমিউনিটি দিয়ে সুইচের পোর্ট টেবিল পড়ে, তাই টপোলজি মানচিত্রে দেখা যায় প্রতিটি ডিভাইস কোন সুইচে যুক্ত।</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">{0}-এ যুক্ত, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} ইনস্টল করা নেই।</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">কোনো টার্মিনাল প্রোগ্রাম ইনস্টল করা নেই।</sys:String>
     <sys:String x:Key="Str_Evidence_Title">শনাক্তকরণের প্রমাণ</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">নির্ভরযোগ্যতা</sys:String>
     <sys:String x:Key="Str_Evidence_None">পাওয়া যায়নি</sys:String>

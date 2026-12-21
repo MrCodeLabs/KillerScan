@@ -248,6 +248,23 @@ internal static partial class HistoryUiTests
         Render(root, 1200, 780);
         Require((bool)Field(window, "_sidebarCollapsed")! && history.Visibility == Visibility.Visible && header.ActualHeight > 0, "Closing the sidebar preserves the compact history title and snapshot.");
         Require(title.ToolTip is StackPanel tooltip && tooltip.Children.Contains(metadata) && tooltip.Children.Contains(comparison), "Scan metadata belongs to the outer toolbar tooltip.");
+
+        // A saved run's port list grows with the window like the device list's, instead of clipping a printer's "9100".
+        Call(history, "SetView", true);
+        var ports = all.Columns.Single(column => Equals(column.Header, Application.Current.FindResource("Str_Col_Ports")));
+        // The DataGrid shares out star widths in a posted pass, so let it run before reading a column.
+        void Settle(int width)
+        {
+            Render(root, width, 780);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            Render(root, width, 780);
+        }
+        Settle(1200);
+        double narrowPorts = ports.ActualWidth;
+        Settle(1800);
+        Require(ports.ActualWidth > narrowPorts + 40, $"The History Open Ports column grows with the window ({narrowPorts:F0} to {ports.ActualWidth:F0}).");
+        Call(history, "SetView", false);
+        Render(root, 1200, 780);
         CheckStandardTables(window, history, root, output, Theme);
         if (tableOnly) { Console.WriteLine("RENDERED: " + output); return; }
         Require((string)Field(window, "_workspaceView")! == "history", "The selected snapshot remains active.");
@@ -883,7 +900,8 @@ internal static partial class HistoryUiTests
         }
         var menu = grid.ContextMenu;
         workspace.PrepareServiceCard();
-        var copies = CardMenuTestHelpers.Actions(menu).Where(pair => new[] { "CopyEndpoint", "CopyPort" }.Contains(pair.Key)).ToList();
+        // Copy port starts in the card's drawer; Copy endpoint and Copy IP are on the card as it opens.
+        var copies = CardMenuTestHelpers.Actions(menu).Where(pair => new[] { "CopyEndpoint", "CopyIp" }.Contains(pair.Key)).ToList();
         Require(copies.Count == 2 && copies.All(pair => !string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetAcceleratorKey(pair.Value))),
             "Service copy actions have menu hints.");
     }

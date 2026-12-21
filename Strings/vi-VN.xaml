@@ -393,6 +393,9 @@ Cài đặt của bạn sẽ không bị xóa.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Tải xuống</sys:String>
     <sys:String x:Key="Str_QA_Home">Trang chủ</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Hình ảnh</sys:String>
+    <sys:String x:Key="Str_QA_Music">Nhạc</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Video</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Ổ đĩa cục bộ</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} thư mục, {1} tệp</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Vị trí gần đây</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Hiện mục ẩn và mục hệ thống</sys:String>
@@ -722,6 +725,9 @@ Cài đặt của bạn sẽ không bị xóa.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Tên thư mục không được kết thúc bằng dấu chấm hoặc dấu cách.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Tên này quá dài. Hãy dùng tối đa 255 ký tự.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Ở đây đã có thư mục hoặc tệp với tên này.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Sắp xếp</sys:String>
+    <sys:String x:Key="Str_FD_Location">Vị trí</sys:String>
+    <sys:String x:Key="Str_FD_Files">Tệp</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Không thể tạo thư mục:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Thao tác nhanh</sys:String>
     <sys:String x:Key="Str_Card_Customize">Tùy chỉnh thẻ này</sys:String>
@@ -745,6 +751,12 @@ Cài đặt của bạn sẽ không bị xóa.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Khởi động</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Hành vi</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Cơ sở dữ liệu nhà sản xuất</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Phát hiện bộ chuyển mạch</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Cộng đồng SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Quét đầy đủ đọc bảng cổng của các bộ chuyển mạch bằng cộng đồng chỉ đọc này, để bản đồ cấu trúc mạng cho thấy mỗi thiết bị cắm vào bộ chuyển mạch nào.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Cắm vào {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} chưa được cài đặt.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Chưa cài đặt chương trình terminal nào.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Bằng chứng nhận dạng</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Độ tin cậy</sys:String>
     <sys:String x:Key="Str_Evidence_None">Không có</sys:String>

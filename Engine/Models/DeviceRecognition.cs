@@ -6,7 +6,11 @@ namespace KillerScan.Engine
     /// How sure the classifier is of a device's type. A grade, not a probability, and never a
     /// claim that the device is authentic: every protocol string it reads is self-reported.
     /// </summary>
+#if NET
+    [JsonConverter(typeof(JsonStringEnumConverter<RecognitionConfidence>))]
+#else
     [JsonConverter(typeof(JsonStringEnumConverter))]
+#endif
     public enum RecognitionConfidence
     {
         /// <summary>Only weak hints: a name, a MAC vendor, a port pattern, or a fallback guess.</summary>

@@ -17,7 +17,9 @@ namespace KillerScan.Controls
 
         /// <summary>The history the shown entry belongs to, which picks its baseline. Set by the shell.</summary>
         internal Func<HistoryStore> HistorySource { get; set; } = () => ScanHistory.Store;
+#if NET48
         internal Func<HistoryStore, SurveyStore?> SurveySource { get; set; } = _ => null;
+#endif
 
         private HistoryStore StoreFor(ScanHistoryEntry? entry) => entry?.Owner ?? HistorySource();
         private string Loc(string key) => TryFindResource(key) as string ?? key;
@@ -38,6 +40,9 @@ namespace KillerScan.Controls
             ApplyView();
             ConfigureActions();
         }
+
+        /// <summary>True while there is no saved scan to show.</summary>
+        internal bool IsEmpty => _entry == null;
 
         internal void ShowEntry(ScanHistoryEntry? entry)
         {
@@ -114,7 +119,7 @@ namespace KillerScan.Controls
             }
             if (_showAll)
             {
-                foreach (var device in _entry.Devices)
+                foreach (var device in ScanHistory.InAddressOrder(_entry.Devices))
                     _devices.Add(HistoryDeviceRow.From(device));
                 HistorySummary.Text = string.Format(Loc("Str_History_AllSummary"), _entry.Devices.Count);
                 return;

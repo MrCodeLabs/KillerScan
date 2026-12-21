@@ -411,6 +411,9 @@ Vaše nastavení nebude odstraněno.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Stažené soubory</sys:String>
     <sys:String x:Key="Str_QA_Home">Domů</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Obrázky</sys:String>
+    <sys:String x:Key="Str_QA_Music">Hudba</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videa</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Místní disk</sys:String>
     <sys:String x:Key="Str_Sum_Counts">složek: {0}, souborů: {1}</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Nedávná umístění</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Zobrazit skryté a systémové položky</sys:String>
@@ -739,6 +742,9 @@ Vaše nastavení nebude odstraněno.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Název složky nesmí končit tečkou ani mezerou.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Tento název je příliš dlouhý. Použijte nejvýše 255 znaků.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Složka nebo soubor s tímto názvem už tady existuje.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Seřadit</sys:String>
+    <sys:String x:Key="Str_FD_Location">Umístění</sys:String>
+    <sys:String x:Key="Str_FD_Files">Soubory</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Složku se nepodařilo vytvořit:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Rychlé akce</sys:String>
     <sys:String x:Key="Str_Card_Customize">Přizpůsobit tuto kartu</sys:String>
@@ -762,6 +768,12 @@ Vaše nastavení nebude odstraněno.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Spuštění</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Chování</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Databáze výrobců</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Zjišťování switchů</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Komunita SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Úplné skenování čte touto komunitou jen pro čtení tabulky portů switchů, takže mapa topologie ukazuje, ke kterému switchi je každé zařízení připojeno.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Připojeno k {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} není nainstalován.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Není nainstalován žádný terminál.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Podklady rozpoznání</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Spolehlivost</sys:String>
     <sys:String x:Key="Str_Evidence_None">Není k dispozici</sys:String>

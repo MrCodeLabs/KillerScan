@@ -75,6 +75,9 @@ internal static class CardEditTests
             Require(Spot(card) == "Copy" && CardBuilder.KeyboardCursor(card) is not null, $"The keyboard follows Copy into the drawer, not {Spot(card)}.");
             Require(Open(card), "The keyboard in the drawer keeps the card open, editing and focused.");
             var tile = Face(CardBuilder.KeyboardCursor(card)!);
+            // The tile slides into the drawer (up to 180 ms). Read it once it rests: mid-slide it sits on a fraction of a
+            // pixel, and its 1px accent edge smears across two pixels, matching neither.
+            Require(Settle(tile), "The tile comes to rest in the drawer within a second.");
             var accent = ((SolidColorBrush)Application.Current.FindResource("PrimaryBrush")).Color;
             string tileShot = Shoot(tile, "drawer-tile");
             Require(tile.Template.FindName("Bd", tile) is Border { BorderBrush: SolidColorBrush edge } && Near(edge.Color, accent),
@@ -218,6 +221,20 @@ internal static class CardEditTests
         int n = root is Visual ? VisualTreeHelper.GetChildrenCount(root) : 0;
         if (n == 0) foreach (var c in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()) foreach (var d in Descendants(c)) yield return d;
         else for (int i = 0; i < n; i++) foreach (var d in Descendants(VisualTreeHelper.GetChild(root, i))) yield return d;
+    }
+
+    // Waits until the element's place on its surface holds still across two reads, a second at most.
+    private static bool Settle(FrameworkElement el)
+    {
+        Rect last = Rect.Empty;
+        for (int i = 0; i < 20; i++)
+        {
+            Pump(50);
+            var now = el.TransformToAncestor(Top(el)).TransformBounds(new Rect(el.RenderSize));
+            if (now == last) return true;
+            last = now;
+        }
+        return false;
     }
 
     private static void Pump(int ms = 200)

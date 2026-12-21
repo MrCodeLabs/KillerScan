@@ -7,6 +7,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using KillerScan.Models;
+#if !NET48
+using Border = KillerFamily.Compat.DrawnBorder;   // the cards draw themselves, which Avalonia's own Border is sealed against
+#endif
 
 namespace KillerScan.Controls
 {
@@ -77,14 +80,14 @@ namespace KillerScan.Controls
 
         private void TopologyOrderButton_Click(object sender, RoutedEventArgs e)
         {
-            if (TopologyOrderButton.ContextMenu == null) return;
+            if (TopologyOrderButton.ContextMenu is not ContextMenu menu) return;
             PrepareTopologyCard();
             UpdateTopologyOrderUi();
-            TopologyOrderButton.ContextMenu.PlacementTarget = TopologyOrderButton;
-            TopologyOrderButton.ContextMenu.ClearValue(ContextMenu.PlacementRectangleProperty);
-            TopologyOrderButton.ContextMenu.Placement =
+            menu.PlacementTarget = TopologyOrderButton;
+            menu.ClearValue(ContextMenu.PlacementRectangleProperty);
+            menu.Placement =
                 System.Windows.Controls.Primitives.PlacementMode.Top;
-            TopologyOrderButton.ContextMenu.IsOpen = true;
+            menu.IsOpen = true;
         }
 
         private void SetTopologyOrder(TopologyOrder order)
@@ -154,6 +157,10 @@ namespace KillerScan.Controls
             string localIp = LocalIpLabel?.Text ?? string.Empty;
             string gatewayIp = GatewayLabel?.Text ?? string.Empty;
             string dnsIp = DnsLabel?.Text ?? string.Empty;
+
+            // With switch data, Hierarchy is the wired tree (TopologyTree.cs).
+            if (_topologyOptions["Pattern"] == "Hierarchy"
+                && BuildSwitchTree(visible, localIp, gatewayIp, dnsIp, viewportWidth, viewportHeight)) return;
 
             var regular = visible.Where(d => !SameIp(d.IpAddress, localIp)
                                           && !SameIp(d.IpAddress, gatewayIp)
@@ -235,7 +242,7 @@ namespace KillerScan.Controls
                         [.. roles.Select(Box)], viewportWidth, viewportHeight, 12 * scale, horizontal);
                 radialPoints = [.. radialPoints.Select(Mirror)];
                 var bounds = Box(roles[0]);
-                foreach (var box in roles.Skip(1).Select(Mirror).Concat(radialPoints).Select(Box)) bounds.Union(box);
+                foreach (var box in roles.Skip(1).Select(Mirror).Concat(radialPoints).Select(Box)) bounds = Rect.Union(bounds, box);
                 width = Math.Max(viewportWidth, bounds.Width + 44 * scale);
                 height = Math.Max(viewportHeight, bounds.Height + 44 * scale);
                 center = new Point((width - bounds.Width) / 2 - bounds.Left, (height - bounds.Height) / 2 - bounds.Top);
@@ -247,6 +254,7 @@ namespace KillerScan.Controls
             TopologyCanvas.Children.Clear();
             _topologyLinks.Clear();
             _topologyTrails.Clear();
+            _topologyChildLinks.Clear();
 
             Point RolePoint(double across, double relativeDepth) => radial
                 ? (Point)(center + (Vector)Mirror(Relative(across, relativeDepth)))
@@ -257,15 +265,26 @@ namespace KillerScan.Controls
                         Math.Max(TopologyNodeHeight / 2, Math.Min(height - TopologyNodeHeight / 2, saved.Y)))
                     : point;
 
-            var gateway = RolePoint(0, -(nodeDepth + 56 * scale));
-            var local = RolePoint(-(nodeCross + 64 * scale), 0);
+            // The network card sits on top and the gateway in the middle slot under it, so every device, Local and
+            // DNS hang off the router (Steve 2026-12-08: the two swap). The gateway card is the hub every link
+            // starts from, so dragging it carries all of their near ends (_topologyChildLinks).
             var gatewayDevice = visible.FirstOrDefault(d => SameIp(d.IpAddress, gatewayIp));
             var localDevice = visible.FirstOrDefault(d => SameIp(d.IpAddress, localIp));
-            gateway = Positioned(gatewayDevice, gateway);
-            local = Positioned(localDevice, local);
-            var gatewayLink = DrawInferredLink(center, gateway);
-            var localLink = DrawInferredLink(center, local);
-            AddRoleNode(gateway.X, gateway.Y, Loc("Str_Lbl_Gateway"), gatewayIp, "TypeRouter", gatewayDevice, gatewayLink);
+            var network = RolePoint(0, -(nodeDepth + 56 * scale));
+            // A gateway moved by hand keeps its place; the links start wherever it is.
+            var hub = Positioned(gatewayDevice, center);
+            var local = Positioned(localDevice, RolePoint(-(nodeCross + 64 * scale), 0));
+            var hubLinks = _topologyChildLinks[gatewayIp] = [];
+            Line FromHub(Point to)
+            {
+                var line = DrawInferredLink(hub, to);
+                hubLinks.Add(line);
+                return line;
+            }
+            FromHub(network);
+            var localLink = FromHub(local);
+            AddNetworkNode(network.X, network.Y);
+            AddRoleNode(hub.X, hub.Y, Loc("Str_Lbl_Gateway"), gatewayIp, "TypeRouter", gatewayDevice, new Line());
             AddRoleNode(local.X, local.Y, Loc("Str_Lbl_Local"), localIp, "PrimaryBrush", localDevice, localLink);
 
             if (!string.IsNullOrWhiteSpace(dnsIp) && dnsIp != "--" && !SameIp(dnsIp, gatewayIp))
@@ -273,11 +292,9 @@ namespace KillerScan.Controls
                 var dns = RolePoint(nodeCross + 64 * scale, 0);
                 var dnsDevice = visible.FirstOrDefault(d => SameIp(d.IpAddress, dnsIp));
                 dns = Positioned(dnsDevice, dns);
-                var dnsLink = DrawInferredLink(center, dns);
+                var dnsLink = FromHub(dns);
                 AddRoleNode(dns.X, dns.Y, Loc("Str_Lbl_Dns"), dnsIp, "TypeDns", dnsDevice, dnsLink);
             }
-
-            AddNetworkNode(center.X, center.Y);
 
             if (regular.Count == 0)
             {
@@ -297,12 +314,20 @@ namespace KillerScan.Controls
 
             if (radial)
             {
+                // A device whose switch is known links to that switch instead of the gateway in the middle.
+                var spots = new Dictionary<string, Point>(StringComparer.OrdinalIgnoreCase) { [gatewayIp] = hub };
+                var points = new Point[ordered.Count];
+                for (int index = 0; index < ordered.Count; index++)
+                    spots[ordered[index].IpAddress] = points[index] =
+                        Positioned(ordered[index], new Point(center.X + radialPoints[index].X, center.Y + radialPoints[index].Y));
                 for (int index = 0; index < ordered.Count; index++)
                 {
                     var device = ordered[index];
-                    var point = Positioned(device, new Point(center.X + radialPoints[index].X, center.Y + radialPoints[index].Y));
-                    var link = DrawInferredLink(center, point);
-                    AddDeviceNode(point.X, point.Y, device, link);
+                    string parent = device.SwitchIp.Length > 0 && spots.ContainsKey(device.SwitchIp) ? device.SwitchIp : gatewayIp;
+                    var link = DrawInferredLink(spots[parent], points[index]);
+                    if (!_topologyChildLinks.TryGetValue(parent, out var list)) _topologyChildLinks[parent] = list = [];
+                    list.Add(link);
+                    AddDeviceNode(points[index].X, points[index].Y, device, link);
                 }
                 return;
             }
@@ -317,7 +342,7 @@ namespace KillerScan.Controls
             {
                 double first = Math.Min(cross / 2, layered.Min(entry => entry.Across));
                 double last = Math.Max(cross / 2, layered.Max(entry => entry.Across));
-                DrawInferredLink(center, Orient(cross / 2, rail));
+                FromHub(Orient(cross / 2, rail));
                 DrawInferredLink(Orient(first, rail), Orient(last, rail));
             }
             var laneEnds = new Dictionary<double, (NetworkDevice Device, Point Point)>();
@@ -326,7 +351,7 @@ namespace KillerScan.Controls
                 var point = Positioned(device, Orient(across, along));
                 var link = chain && laneEnds.TryGetValue(across, out var previous)
                     ? _topologyTrails[previous.Device.IpAddress] = DrawInferredLink(previous.Point, point)
-                    : DrawInferredLink(chain ? Orient(across, rail) : center, point);
+                    : chain ? DrawInferredLink(Orient(across, rail), point) : FromHub(point);
                 if (chain) laneEnds[across] = (device, point);
                 AddDeviceNode(point.X, point.Y, device, link);
             }
@@ -570,6 +595,7 @@ namespace KillerScan.Controls
                     trail.X1 = center.X;
                     trail.Y1 = center.Y;
                 }
+                MoveTopologyChildLinks(device.IpAddress, center);
             }
             if (TopologyCurved) RouteTopologyLinks();
             FitTopologyCanvas();

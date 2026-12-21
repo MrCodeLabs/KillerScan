@@ -7,9 +7,9 @@ namespace KillerScan.Terminal
 {
     internal sealed partial class TerminalControl
     {
-        private static readonly string FontPreferencePath = Path.Combine(global::KillerScan.Services.DevelopmentData.Root, "terminal-font.json");
+        private static string FontPreferencePath => global::KillerScan.Services.AppDataFolder.File("terminal-font.json");
 
-        private sealed class FontPreference
+        internal sealed class FontPreference
         {
             public string Family { get; set; } = string.Empty;
             public double Size { get; set; } = 11;

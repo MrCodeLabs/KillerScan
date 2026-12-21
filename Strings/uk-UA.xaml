@@ -455,6 +455,9 @@
     <sys:String x:Key="Str_QA_Downloads">Завантаження</sys:String>
     <sys:String x:Key="Str_QA_Home">Домівка</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Зображення</sys:String>
+    <sys:String x:Key="Str_QA_Music">Музика</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Відео</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Локальний диск</sys:String>
     <sys:String x:Key="Str_Sum_Counts">Папок: {0}, файлів: {1}</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Нещодавні розташування</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Показувати приховані та системні елементи</sys:String>
@@ -783,6 +786,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">Назва папки не може закінчуватися крапкою або пробілом.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Ця назва задовга. Використовуйте не більше 255 символів.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Тут уже є папка або файл із такою назвою.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Сортування</sys:String>
+    <sys:String x:Key="Str_FD_Location">Розташування</sys:String>
+    <sys:String x:Key="Str_FD_Files">Файли</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Не вдалося створити папку:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Швидкі дії</sys:String>
     <sys:String x:Key="Str_Card_Customize">Налаштувати цю картку</sys:String>
@@ -806,6 +812,12 @@
     <sys:String x:Key="Str_Settings_Startup">Запуск</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Поведінка</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">База виробників</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Виявлення комутаторів</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Спільнота SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Повне сканування читає таблиці портів комутаторів із цією спільнотою лише для читання, щоб карта топології показувала, до якого комутатора під’єднано кожен пристрій.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Під’єднано до {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} не встановлено.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Не встановлено жодної програми термінала.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Підстави розпізнавання</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Достовірність</sys:String>
     <sys:String x:Key="Str_Evidence_None">Недоступно</sys:String>

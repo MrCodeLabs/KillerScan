@@ -20,6 +20,7 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--arp-sweep" })) { await ArpSweepTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--discovery-recovery" })) { await DiscoveryRecoveryTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--snmp" })) { await SnmpTests.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--switch-map" })) { await SwitchMapTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--upload-accounting" })) { await UploadAccountingTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--scan-options" })) { await ScanOptionsTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--safe-probes" })) { await SafeProbeTests.Run(); return 0; }
@@ -31,6 +32,10 @@ internal static class Program
             if (args.SequenceEqual(new[] { "--binding" })) { await BindingTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--recognition" })) { await RecognitionTests.Run(); return 0; }
             if (args.SequenceEqual(new[] { "--access" })) { await AccessTests.Run(); return 0; }
+#if NET
+            // Needs the network linux-lan.sh builds.
+            if (args.SequenceEqual(new[] { "--linux-lan" })) { await LinuxLanTests.Run(); return 0; }
+#endif
             if (args.SequenceEqual(new[] { "--home-assistant" })) { await ForkIntegrationTests.Run(); return 0; }
             await Run("Fork HA advice, old JSON and captured provenance", ForkIntegrationTests.Run);
             await Run("Scan options preserve defaults and validate feature choices", ScanOptionsTests.Run);
@@ -42,8 +47,10 @@ internal static class Program
             await Run("Classifier honors manual types, the gateway, DNS and hostname rules", Classifier);
             await Run("Recognition grades a labeled corpus and records its evidence", RecognitionTests.Run);
             await Run("Access records what each endpoint answered", AccessTests.Run);
+            await Run("Switch discovery walks SNMP tables and places each device on its switch port", SwitchMapTests.Run);
             await Run("Bundled vendor database loads from the engine assembly", Vendors);
             await Run("Status text is English, numeric and free of double hyphens", StatusText);
+            await Run("A trace shows the reply's own time, and a measured one only where there is none", TraceTimes);
             await Run("Quick scan reports stages, devices and host hooks through a fake platform", QuickScan);
             await Run("On-link hosts that answer only ARP are discovered; off-link addresses are not", ArpSweepTests.Run);
             await Run("Discovery recovery retains late responders", DiscoveryRecoveryTests.Run);
@@ -243,6 +250,17 @@ internal static class Program
         }
         Require(all[0].ToString().Contains("192.168.1.0/24"), "Discovering names the target");
         Require(all[4].ToString() == "Scan complete - 12 devices found", "Complete text was " + all[4]);
+        return Task.CompletedTask;
+    }
+
+    private static Task TraceTimes()
+    {
+        Require(ConnectionChecks.HopLatency(arrived: true, reported: 0, measured: 9) == 0,
+            "A destination that answers in under a millisecond reads 0 ms, not the 9 ms the whole call took");
+        Require(ConnectionChecks.HopLatency(arrived: false, reported: 0, measured: 9) == 9,
+            "A router's expiry notice carries no time of its own, so the measured one stands in");
+        Require(ConnectionChecks.HopLatency(arrived: true, reported: 4, measured: 9) == 4
+            && ConnectionChecks.HopLatency(arrived: false, reported: 4, measured: 9) == 4, "A time the reply does carry is used");
         return Task.CompletedTask;
     }
 

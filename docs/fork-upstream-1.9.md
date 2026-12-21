@@ -1,5 +1,18 @@
 # Fork synchronization with upstream 1.9.0
 
+## Update to upstream 2.0.0 (21 December 2026)
+
+The fork includes upstream through `07c3598e`. On Windows, the Home Assistant
+advisor and per-Location inventory open from the existing HA entry points.
+Inventory files still use survey schema 1. The Linux app builds from the
+upstream Avalonia interface. It can read the fork's scan and history metadata
+through its source-generated JSON types. The interactive advisor and inventory
+currently require Windows.
+
+The app's 28 language settings include 20 translations for the fork's HA and
+inventory features. Arabic, Persian, Hebrew, Hindi, Indonesian, Korean, Swedish
+and Urdu use the English text for these features.
+
 ## Update to upstream 1.9.9 (30 November 2026)
 
 This sync brings in upstream commit `3fdb6c8` and retains the fork's Home Assistant

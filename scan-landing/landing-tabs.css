@@ -1,0 +1,251 @@
+/* App-style tabs and the screenshot hero for the Killer Tools landing sites (family copy, keep every
+   site's file identical). Load after the site's own stylesheet and page styles.
+   Document tabs match the app (PdfViewer tab template + RetroTabBorder). Inactive: bare muted UI font
+   with a faded 1px divider. Active: the pane's own fill, a 1px outline in the lighter pane-border
+   tone, 6px top corners, and a foot that is the top corner turned inside out on both sides, except a
+   side standing on the stage's edge, which runs straight down. The accent is a 2px line inside the
+   foot, fading at both ends. No accent ring on the tab or the stage. */
+html.kp-tabs-pending .content-inner { visibility: hidden; }
+.features2 { --tab-line: color-mix(in srgb, var(--text) 26%, var(--modal)); --card-line: color-mix(in srgb, var(--text) 18%, var(--modal)); }
+.features2 .tabs { display: flex; flex-wrap: wrap; position: relative; z-index: 2; }
+.features2 .tab { position: relative; min-width: 160px; text-align: left; padding: 8px 14px 10px 12px; font: 13px var(--kt-font-ui); color: var(--muted); background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; cursor: pointer; }
+.features2 .tab:hover { color: var(--text); }
+.features2 .tab:not(.on):not(.before-on):not(:last-child)::after { content: ""; position: absolute; right: 0; top: 24%; bottom: 24%; width: 1px; background: linear-gradient(180deg, transparent, var(--tab-line) 30%, var(--tab-line) 70%, transparent); }
+.features2 .tab.on { color: var(--text); border-color: var(--tab-line); margin-bottom: -1px; padding-bottom: 11px; z-index: 3;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent) 12px calc(100% - 3px) / calc(100% - 24px) 2px no-repeat scroll,
+              var(--modal) var(--grain-img) repeat fixed; background-size: calc(100% - 24px) 2px, 256px 256px; }
+.features2 .tab.on::before, .features2 .tab.on::after { content: ""; position: absolute; bottom: 0; width: 7px; height: 7px; }
+.features2 .tab.on::after { right: -7px; background: radial-gradient(circle at 100% 0, transparent 6px, var(--tab-line) 6px, var(--tab-line) 7px, var(--modal) 7px); }
+.features2 .tab.on::before { left: -7px; background: radial-gradient(circle at 0 0, transparent 6px, var(--tab-line) 6px, var(--tab-line) 7px, var(--modal) 7px); }
+.features2 .tab.on:first-child::before, .features2 .tab.on:last-child::after { content: none; }
+.features2 .feature-stage { background-attachment: fixed; min-height: 0; }
+/* The first tab stands on a square corner; the tabbed pages' 7px stage radius must not win over it. */
+.features2 .feature-stage.first-on, .kp-tabbed .features2 .feature-stage.first-on { border-top-left-radius: 0; }
+/* So does the last tab when it reaches the stage's right edge (landing-tabs.js sets last-on). */
+.features2 .feature-stage.last-on, .kp-tabbed .features2 .feature-stage.last-on { border-top-right-radius: 0; }
+html[data-theme] body .content .features2 .feature-stage,
+html[data-theme] body .content .features2 .feature-stage:hover { box-shadow: 0 12px 26px rgba(0,0,0,.26); transform: none; border-color: var(--tab-line); }
+.features2 .tab:focus-visible, .shotfade:focus-visible, .fx-shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Full-width pane (the outline became the strip), tabs sized to their labels on one row that scrolls
+   sideways like the app's own strip instead of wrapping. */
+html body.kp-tabbed .shell { grid-template-columns: minmax(0, 1fr) !important; }
+html body.kp-tabbed .content { margin: 8px 8px 0 8px !important; }
+.kp-tabbed .features2 { margin-top: 22px; }
+.kp-tabbed .features2 .tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-bottom: -1px; }
+.kp-tabbed .features2 .tabs::-webkit-scrollbar { display: none; }
+/* A strip wider than the page fades at whichever edge has more tabs past it (landing-tabs.js sets the classes). */
+.features2 .tabs.more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.features2 .tabs.more-left { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+.features2 .tabs.more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+.kp-tabbed .features2 .tab { flex: 0 0 auto; min-width: 0; white-space: nowrap; padding: 8px 15px 10px 13px; }
+.kp-tabbed .features2 .tab.on { margin-bottom: 0; padding-bottom: 10px; }
+.kp-tabbed .features2 .feature-stage { background: var(--modal) var(--grain-img) repeat fixed; background-size: 256px 256px; border: 1px solid var(--tab-line); border-radius: 7px; }
+html[data-theme] body.kp-tabbed .content .feature-stage > [data-panel] { display: none; margin: 0; padding: 24px 28px 28px; min-width: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+html[data-theme] body.kp-tabbed .content .feature-stage > [data-panel].on { display: block; }
+.kp-tabbed .feature-stage > [data-panel] > :last-child { margin-bottom: 0; }
+
+/* Front page hero: the pitch on the left, the app crossfading on the right. */
+body.kp-tabbed[data-tabs="home"] .content-inner { max-width: 1180px; }
+.hero2 { --hero-icon-h: clamp(112px, 11.5vw, 156px); display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr); gap: 10px 44px; align-items: start; padding: 40px 0 30px; text-align: left; }
+/* The logo runs centered across the top of the hero, and the pitch and the screenshot start together
+   under it, the screenshot level with the tagline. */
+.hero2 > .hero-lockup { grid-column: 1 / -1; }
+.hero2 .hero2-shots { margin-top: 18px; }
+.hero2 .hero-lockup { display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: nowrap; }
+.hero2 .hero-icon { height: var(--hero-icon-h); width: auto; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5)); }
+.hero2 .hero-lockup > * { min-width: 0; }
+/* A wide wordmark shrinks to its column instead of running into the screenshots. */
+.hero2 .wm-logo { height: clamp(76px, 7.8vw, 108px); width: auto; max-width: 100%; object-fit: contain; object-position: left center; margin: 0; filter: drop-shadow(0 4px 7px rgba(0,0,0,0.5)); }
+.hero2 .tagline { margin: 18px 0 24px; max-width: 520px; font-size: 16.5px; color: var(--text2); text-align: left; }
+/* The pitch column below the tagline is one width: buttons, package commands, links and facts all
+   start and end on the same edges. The first button takes the full row; the rest pair up, and a lone
+   second button takes the full row too. */
+.hero2 { --cta-w: 400px; }
+.hero2 .cta-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 10px; width: 100%; max-width: var(--cta-w); }
+.hero2 .cta-row > :first-child, .hero2 .cta-row > :nth-child(2):last-child { grid-column: 1 / -1; }
+/* Flat buttons: no shadow and no lift. */
+.hero2 .cta-row .download-btn, .hero2 .cta-row .gh-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; max-width: none; min-width: 0; min-height: 48px; margin: 0; padding: 10px 14px; text-align: center; box-shadow: none; transform: none; }
+.hero2 .download-btn { border: 0; transition: filter .15s; }
+.hero2 .download-btn:hover, .hero2 .download-btn:active { filter: brightness(1.25); box-shadow: none; transform: none; }
+.hero2 .gh-btn { font-size: 15px; }
+.hero2 .gh-btn:hover { box-shadow: none; transform: none; }
+.hero2 .package-commands { display: grid; grid-template-columns: 56px minmax(0, 1fr); justify-content: stretch; align-items: center; gap: 4px 12px; width: 100%; max-width: var(--cta-w); margin: 16px 0 0; text-align: left; }
+.hero2 .package-commands .terminal-icon { grid-row: 1 / span 2; }
+.hero2 .package-commands pre { box-sizing: border-box; width: 100%; margin: 0; }
+/* Two columns of facts, each as wide as its longest value, with a clear gap so a value never runs
+   into the next key. */
+.hero2 .b-facts { width: 100%; max-width: var(--cta-w); grid-template-columns: repeat(2, max-content); column-gap: 28px; }
+.b-links { display: flex; flex-wrap: wrap; margin-top: 16px; font-size: 13px; }
+.b-links a { display: inline; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; width: auto; max-width: none; box-shadow: none; transform: none; }
+.b-links a svg, .b-links a img { display: none; }
+/* The dot trails each link but the last, so a wrapped row still starts flush left. */
+.b-links a:not(:last-child)::after { content: "\00B7"; display: inline-block; margin: 0 9px; color: var(--muted); }
+.b-facts { display: grid; grid-template-columns: repeat(2, max-content); gap: 0 30px; margin-top: 14px; font: 12.5px/1.75 Consolas, monospace; }
+.b-facts .row { display: flex; gap: 8px; white-space: nowrap; }
+/* Every key takes the width of the longest one, so the values start on one line in each column. */
+.b-facts .k { flex: 0 0 8ch; color: var(--accent); }
+.b-facts .v { color: var(--text); }
+.b-facts .row:last-child { grid-column: 1 / -1; white-space: normal; }
+.b-facts .hash { color: var(--muted); word-break: break-all; }
+/* The hash breaks at its middle, two even halves under each other. */
+.b-facts .hash br { display: inline; }
+.b-facts .hash span { display: block; }
+/* Screenshots crossfade; the pills are the site's existing .feature-rail/.feature-tab look. */
+.shotfade { position: relative; display: block; width: 100%; aspect-ratio: var(--shot-ratio, 1250 / 940); padding: 0; border: 0; background: none; cursor: zoom-in; }
+.shotfade img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 0; opacity: 0; transition: opacity .9s ease; }
+.shotfade img.on { opacity: 1; }
+/* The shadow follows the drawn picture, not the letterboxed box around it. */
+.shotfade img { filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .38)); }
+.hero2 .feature-rail { display: flex; justify-content: center; gap: 8px; padding: 12px 8px 2px; }
+.hero2 .feature-tab { width: 24px; height: 5px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--muted) 36%, transparent); font-size: 0; cursor: pointer; transition: width .16s, background .16s; }
+.hero2 .feature-tab:hover { background: color-mix(in srgb, var(--accent) 62%, transparent); }
+.hero2 .feature-tab[aria-selected="true"] { width: 42px; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .shotfade img { transition: none; } }
+
+/* Front page features: one group per tab. The screenshot floats left and the cards run beside it,
+   then wrap underneath, so a long group leaves no empty column under the picture. Each card is its
+   own block formatting context, so a card sits wholly beside the picture or wholly under it and a
+   paragraph never changes width halfway through. */
+.sec-h { margin: 30px 0 14px; font: 24px var(--kt-font-card-title); letter-spacing: .5px; color: var(--text); font-weight: normal; }
+html[data-theme] body.kp-tabbed .content .feature-stage > .tabpanel.on { display: flow-root; padding: 28px; }
+.fx-shot { float: left; display: block; width: 54%; margin: 0 30px 16px 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.fx-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--pane-border); border-radius: 6px; }
+.fx-list { display: block; }
+html .features2 .fx-list .feature-card,
+html .features2 .fx-list .feature-card:hover { display: flow-root; min-height: 0; padding: 0; margin: 0; animation: none; background: none; border: 0; border-radius: 0; box-shadow: none; transform: none; }
+html .features2 .fx-list .feature-card + .feature-card { margin-top: 16px; }
+.fx-list .feature-card h3 { margin: 0 0 4px; font-family: var(--kt-font-card-title); font-weight: normal; font-size: 17px; letter-spacing: .4px; color: var(--accent); text-shadow: none; }
+.fx-list .feature-card p { max-width: none; font-size: 13.5px; line-height: 1.6; color: var(--text2); }
+.fx-list .feature-card p + p { margin-top: 6px; }
+.fx-list .feature-card code { display: inline-block; margin-top: 6px; padding: 1px 6px; border-radius: 3px; background: var(--panel); font: 12px Consolas, monospace; color: var(--text); white-space: nowrap; }
+/* Intro paragraphs (.blurb) can sit among the cards, as on KillerNotes' site. */
+.fx-list > .blurb { display: flow-root; }
+html .features2 .fx-list > .blurb + .feature-card,
+html .features2 .fx-list > * + .blurb { margin-top: 16px; }
+.fx-list .blurb p { max-width: none; margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text2); }
+.fx-list .blurb code { padding: 1px 6px; border-radius: 3px; background: var(--panel); font: 12px Consolas, monospace; color: var(--text); white-space: nowrap; }
+.getit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 28px; align-items: center; margin-top: 18px; }
+.getit .note { font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+/* Help: one category per tab. Its topics are listed down the left (the Technical list below) and the
+   picked one reads in full beside the list, flat on the stage, with nothing to click open. */
+body.kp-tabbed[data-tabs="help"] .content-inner { max-width: 1320px; }
+.kp-tabbed .help-pane > .help-cat { display: none; }
+.kp-tabbed .acc-grid { display: block; }
+html[data-theme] body.kp-tabbed .content .acc-grid .acc-item { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.kp-tabbed .acc-grid .acc-head { padding: 0 0 10px; align-items: baseline; font-size: 16px; color: var(--accent); cursor: default; pointer-events: none; }
+.kp-tabbed .acc-grid .acc-head .chev, .kp-tabbed .t-nav .kbd, .kp-tabbed .t-nav .chev { display: none; }
+.kp-tabbed .acc-grid .acc-body { max-height: none !important; overflow: visible; font-size: 14.5px; line-height: 1.68; color: var(--text2); }
+.kp-tabbed .acc-grid .acc-body-inner { padding: 0; }
+.kp-tabbed .t-split .acc-item:not(.on) { display: none; }
+
+/* Technical: one chapter per tab, read top to bottom. The intro and every subsection sit flat on the
+   stage, each subsection under its heading and a thin rule, with nothing to click open. */
+body.kp-tabbed[data-tabs="technical"] .content-inner { max-width: 1320px; }
+.kp-tabbed[data-tabs="technical"] .features2 .tab { padding: 8px 8px 10px 7px; }
+.kp-tabbed .tech-sec > h2 { display: none; }
+.kp-tabbed :is(.t-lead, .t-body) { font-size: 14.5px; line-height: 1.68; color: var(--text2); }
+.kp-tabbed .t-lead { margin-bottom: 24px; }
+.kp-tabbed :is(.t-lead, .t-body) p { margin: 0 0 10px; }
+.kp-tabbed :is(.t-lead, .t-body) table { margin: 6px 0 12px; }
+.kp-tabbed :is(.t-lead, .t-body) > :first-child { margin-top: 0; }
+.kp-tabbed :is(.t-lead, .t-body) > :last-child { margin-bottom: 0; }
+.kp-tabbed .t-grid { display: block; }
+.kp-tabbed .t-card { min-width: 0; padding-top: 20px; border-top: 1px solid var(--card-line); scroll-margin-top: 84px; }
+.kp-tabbed .t-card + .t-card { margin-top: 24px; }
+.kp-tabbed .tech-sec > h2 + .t-grid > .t-card:first-child { padding-top: 0; border-top: 0; }
+.kp-tabbed .t-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--accent); font-family: inherit; letter-spacing: 0; }
+/* With JavaScript, a chapter of several parts lists them down the left and shows the picked one. */
+.kp-tabbed .t-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
+.kp-tabbed .t-nav { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 2px; padding-right: 14px; border-right: 1px solid var(--card-line); }
+.kp-tabbed .t-nav button { padding: 7px 10px; border: 0; border-left: 2px solid transparent; border-radius: 0 4px 4px 0; background: none; color: var(--muted); font: 13.5px/1.35 var(--kt-font-ui); text-align: left; cursor: pointer; }
+.kp-tabbed .t-nav button:hover { color: var(--text); }
+.kp-tabbed .t-nav button.on { border-left-color: var(--accent); background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+.kp-tabbed .t-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kp-tabbed .t-split .t-lead:not(.on), .kp-tabbed .t-split .t-card:not(.on) { display: none; }
+.kp-tabbed .t-split .t-lead { margin-bottom: 0; }
+.kp-tabbed .t-split .t-card { margin: 0; padding-top: 0; border-top: 0; }
+.kp-tabbed .tech-sec table { width: 100%; }
+.kp-tabbed .tech-sec .diagram { max-width: 860px; margin-left: auto; margin-right: auto; }
+.kp-tabbed .tech-sec code { overflow-wrap: anywhere; }
+
+/* About: the sections as tabs; the maker's photo beside the text. */
+body.kp-tabbed[data-tabs="about"] .content-inner { max-width: 1180px; }
+.kp-tabbed .about-card > h2 { display: none; }
+.kp-tabbed .about-card p { max-width: 900px; margin: 0 0 12px; font-size: 15px; line-height: 1.7; color: var(--text2); }
+.kp-tabbed .about-card p:last-child { margin-bottom: 0; }
+.kp-tabbed #contact .contact-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kp-tabbed #also .also-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+.about-portrait { display: block; width: 240px; height: 280px; object-fit: cover; object-position: 44% 38%; border-radius: 8px; border: 1px solid var(--pane-border); margin: 0 0 16px; }
+/* The maker tab floats the photo right and lets the story wrap around it. */
+html[data-theme] body.kp-tabbed .content #maker.on { display: flow-root; }
+.kp-tabbed #maker > p { max-width: none; }
+.kp-tabbed .about-portrait { grid-column: 1; grid-row: 1 / span 6; margin: 0; border-color: var(--card-line); box-shadow: 0 10px 22px rgba(0,0,0,.22); }
+.kp-tabbed #maker .about-portrait { float: right; margin: 4px 0 14px 28px; }
+
+/* KillerMCP: the Install card runs across the page above the tabs, the download on the left and the
+   steps on the right, and the tabs below hold one card each, the example and tool grids three
+   across. */
+body.kp-tabbed[data-tabs="mcp"] .content-inner { max-width: 1180px; }
+.kp-tabbed .mcp-body { --card-line: color-mix(in srgb, var(--text) 18%, var(--modal)); margin-top: 22px; }
+.kp-tabbed .mcp-body > .features2 { margin-top: 22px; }
+html[data-theme] body.kp-tabbed .content .mcp-body > #install { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 44px; align-items: start; }
+.kp-tabbed .mcp-body > #install > .mcp-title-row { grid-column: 1 / -1; }
+/* How it works sits above the tabs as the page's introduction, and the notes in Install read under
+   thin rules instead of as cards of their own. */
+.kp-tabbed .mcp-lead { max-width: 940px; margin: 0 auto 4px; }
+html[data-theme] body.kp-tabbed .content :is(.mcp-lead, .mcp-install-side) > .about-card,
+html[data-theme] body.kp-tabbed .content :is(.mcp-lead, .mcp-install-side) > .about-card:hover { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+html[data-theme] body.kp-tabbed .content .mcp-lead > .about-card + .about-card { margin-top: 12px; }
+html[data-theme] body.kp-tabbed .content .mcp-install-side > .about-card { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--card-line); }
+html[data-theme] body.kp-tabbed .content .mcp-install-side > .about-card:first-child { margin: 0 0 18px; padding: 0 0 16px; border-top: 0; border-bottom: 1px solid var(--card-line); }
+.kp-tabbed .mcp-install-side > .about-card > h2 { display: block; margin: 0 0 6px; font-size: 16px; color: var(--accent); }
+.kp-tabbed[data-tabs="mcp"] :is(.example-grid, .mcp-facts) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  html[data-theme] body.kp-tabbed .content .mcp-body > #install { display: block; }
+  .kp-tabbed .mcp-install-side { margin-top: 20px; }
+  .kp-tabbed[data-tabs="mcp"] :is(.example-grid, .mcp-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .kp-tabbed[data-tabs="mcp"] :is(.example-grid, .mcp-facts) { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+  .hero2 { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 26px; }
+  .hero2 .hero2-shots { margin-top: 0; }
+  html[data-theme] body.kp-tabbed .content .feature-stage > .tabpanel.on { padding: 20px; }
+  .fx-shot { float: none; width: 100%; margin: 0 0 20px; }
+  .kp-tabbed .t-split { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .kp-tabbed .t-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--card-line); }
+  .kp-tabbed .t-nav button { padding: 5px 11px; border: 1px solid var(--card-line); border-radius: 999px; }
+  .kp-tabbed .t-nav button.on { border-color: var(--accent); }
+  .getit { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .kp-tabbed .acc-grid, .kp-tabbed .t-grid, .kp-tabbed #contact .contact-grid, .kp-tabbed #also .also-grid { grid-template-columns: 1fr; }
+  .kp-tabbed .about-portrait { grid-row: auto; width: 240px; max-width: 100%; height: 280px; margin-bottom: 16px; }
+  html[data-theme] body.kp-tabbed .content .feature-stage > [data-panel] { padding: 18px 16px 20px; }
+}
+@media (max-width: 560px) {
+  .hero2 .cta-row, .hero2 .b-facts { grid-template-columns: minmax(0, 1fr); }
+  .kp-tabbed #maker .about-portrait { float: none; margin: 0 0 16px; }
+  /* Two-column tables stack: each row becomes its label over its detail. Wider tables scroll sideways. */
+  .kp-tabbed .tech-sec table:not(:has(tr > :nth-child(3))) :is(thead, tr:not(:has(> td))) { display: none; }
+  .kp-tabbed .tech-sec table:not(:has(tr > :nth-child(3))),
+  .kp-tabbed .tech-sec table:not(:has(tr > :nth-child(3))) :is(tbody, tr, td, th) { display: block; width: auto; }
+  .kp-tabbed .tech-sec table:not(:has(tr > :nth-child(3))) :is(td, th):first-child { padding-bottom: 2px; border-bottom: 0; }
+  .kp-tabbed .tech-sec table:not(:has(tr > :nth-child(3))) :is(td, th) + td { padding-top: 0; }
+  .kp-tabbed .tech-sec table:has(tr > :nth-child(3)) { display: block; overflow-x: auto; }
+  .kp-tabbed .tech-sec table:has(tr > :nth-child(3)) :is(th, td) { min-width: 130px; }
+  .hero2 .hero-lockup { gap: 10px; min-width: 0; }
+  /* Both shrink with the screen. The wordmark's width is in vw: a percentage of its own flex item
+     resolved to zero in Firefox and the wordmark vanished. */
+  .hero2 .hero-icon { height: min(76px, 18vw); }
+  .hero2 .wm-logo { width: min(240px, 58vw); height: auto; max-width: none; }
+  .hero2 .tagline { font-size: 15px; }
+  .b-facts { grid-template-columns: minmax(0, 1fr); }
+  .hero2 .package-commands { grid-template-columns: 56px minmax(0, 1fr); }
+  .sec-h { font-size: 20px; }
+  .hero2 .feature-rail { gap: 5px; padding-inline: 0; }
+  .hero2 .feature-tab { width: 14px; }
+  .hero2 .feature-tab[aria-selected="true"] { width: 28px; }
+}

@@ -5,7 +5,11 @@ using System.Text.Json.Serialization;
 namespace KillerScan.Engine
 {
     /// <summary>What a scan actually saw at an endpoint. None of these means a login would work.</summary>
+#if NET
+    [JsonConverter(typeof(JsonStringEnumConverter<AccessEvidence>))]
+#else
     [JsonConverter(typeof(JsonStringEnumConverter))]
+#endif
     public enum AccessEvidence
     {
         /// <summary>The port accepted a connection. The protocol is a guess from the port number.</summary>
@@ -17,7 +21,11 @@ namespace KillerScan.Engine
     }
 
     /// <summary>What the endpoint said about signing in, for the root address only.</summary>
+#if NET
+    [JsonConverter(typeof(JsonStringEnumConverter<AccessLogin>))]
+#else
     [JsonConverter(typeof(JsonStringEnumConverter))]
+#endif
     public enum AccessLogin
     {
         /// <summary>Nothing either way. A 200 page or an open port does not mean no login is needed.</summary>

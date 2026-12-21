@@ -413,6 +413,9 @@ Vos paramètres ne seront pas supprimés.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Téléchargements</sys:String>
     <sys:String x:Key="Str_QA_Home">Dossier personnel</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Images</sys:String>
+    <sys:String x:Key="Str_QA_Music">Musique</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Vidéos</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Disque local</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} dossier(s), {1} fichier(s)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Emplacements récents</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Afficher les éléments masqués et système</sys:String>
@@ -741,6 +744,9 @@ Vos paramètres ne seront pas supprimés.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Un nom de dossier ne peut pas se terminer par un point ou un espace.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Ce nom est trop long. Utilisez 255 caractères au maximum.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Un dossier ou un fichier portant ce nom existe déjà ici.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Trier</sys:String>
+    <sys:String x:Key="Str_FD_Location">Emplacement</sys:String>
+    <sys:String x:Key="Str_FD_Files">Fichiers</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Le dossier n'a pas pu être créé :</sys:String>
     <sys:String x:Key="Str_Card_Quick">Actions rapides</sys:String>
     <sys:String x:Key="Str_Card_Customize">Personnaliser cette carte</sys:String>
@@ -764,6 +770,12 @@ Vos paramètres ne seront pas supprimés.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Démarrage</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Comportement</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Base de données des fabricants</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Détection des commutateurs</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Communauté SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Les analyses complètes lisent les tables de ports des commutateurs avec cette communauté en lecture seule, pour que la carte de topologie montre à quel commutateur chaque appareil est branché.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Branché sur {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} n'est pas installé.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Aucun programme de terminal n'est installé.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Éléments d&apos;identification</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Fiabilité</sys:String>
     <sys:String x:Key="Str_Evidence_None">Indisponible</sys:String>

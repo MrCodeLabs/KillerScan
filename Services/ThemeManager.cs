@@ -26,6 +26,26 @@ namespace KillerScan.Services
     /// </summary>
     public static class ThemeManager
     {
+        private static Brush SelectedRowText(ResourceDictionary theme)
+        {
+            var preferred = (SolidColorBrush)theme["SelectionFg"];
+            var under = (theme["SurfaceBrush"] as SolidColorBrush)?.Color ?? Colors.Black;
+            // A see-through fill is judged as it lands on the surface, and a gradient at each of its stops.
+            Color[] fills = theme["RowSelectedBrush"] switch
+            {
+                SolidColorBrush solid => [Over(solid.Color, under)],
+                GradientBrush gradient => [.. gradient.GradientStops.Select(stop => Over(stop.Color, under))],
+                _ => [under]
+            };
+            return fills.All(fill => ColorContrast.Contrast(preferred.Color, fill) >= 4.5) ? preferred : (Brush)theme["GridSelectedTextBrush"];
+        }
+
+        private static Color Over(Color top, Color under)
+        {
+            byte Blend(byte a, byte b) => (byte)Math.Round((a * top.A + b * (255 - top.A)) / 255.0);
+            return Color.FromRgb(Blend(top.R, under.R), Blend(top.G, under.G), Blend(top.B, under.B));
+        }
+
         private static SolidColorBrush Frozen(Color color)
         {
             var brush = new SolidColorBrush(color);
@@ -41,7 +61,7 @@ namespace KillerScan.Services
         /// <summary>The interface language the font stacks are built for, a culture name such as "zh-CN".</summary>
         internal static string UiLanguage { get; private set; } = "en-US";
         internal static FontFamily KillerSansUiStack { get; private set; } = UiStack(UiLanguage);
-        internal static readonly FontFamily KillerSansFont = new(FontBase, "./Fonts/#Killer Sans");
+        internal static readonly FontFamily KillerSansFont = UiFontStack.Family(FontBase, "./Fonts/#Killer Sans");
         internal static FontFamily LacquerHeadingStack { get; private set; } = HeadingStack(UiLanguage);
         // The title bar's file name: Killer Sans over the language's fallbacks, so a CJK name is not left to the
         // system default face.
@@ -50,11 +70,11 @@ namespace KillerScan.Services
         // The title and heading stacks draw CJK characters at UiFontStack.CjkScale against their Latin text (#490).
         // The UI stack keeps CJK at full size: menus, dialogs and buttons draw at 10 to 13, where 90% clogs the strokes.
         private static FontFamily UiStack(string language) =>
-            new(FontBase, UiFontStack.For(language));
+            UiFontStack.Family(FontBase, UiFontStack.For(language));
         private static FontFamily TitleStack(string language) =>
-            new(FontBase, UiFontStack.ScaledTitle(language));
+            UiFontStack.Family(FontBase, UiFontStack.ScaledTitle(language));
         private static FontFamily HeadingStack(string language) =>
-            new(FontBase, UiFontStack.ScaledHeading(language));
+            UiFontStack.Family(FontBase, UiFontStack.ScaledHeading(language));
 
         /// <summary>
         /// Builds the font stacks for an interface language and republishes the theme when they
@@ -81,7 +101,7 @@ namespace KillerScan.Services
         public static double Radius(string key, double fallback)
         {
             var v = System.Windows.Application.Current?.TryFindResource(key);
-            if (v is System.Windows.CornerRadius cr) return cr.TopLeft;
+            if (v is CornerRadius cr) return cr.TopLeft;
             if (v is double d) return d;
             return fallback;
         }
@@ -717,8 +737,8 @@ namespace KillerScan.Services
             // 'FontFamily'", the Mourning theme-switch crash.
             if (!combined.Contains("DetailsNameFont"))
                 combined["DetailsNameFont"] =
-                    Application.Current?.TryFindResource("BrandSansFont") as System.Windows.Media.FontFamily
-                    ?? new System.Windows.Media.FontFamily("Consolas");
+                    Application.Current?.TryFindResource("BrandSansFont") as FontFamily
+                    ?? new FontFamily("Consolas");
             // The About card's content inset - 0 like the old AboutCaptionMargin the wrapper
             // borrowed; 98SE adds top room under the caption band.
             SetIfAbsent("AboutContentMargin", new Thickness(0));
@@ -831,7 +851,7 @@ namespace KillerScan.Services
                 var c = solid.Color;
                 var top = c;
                 var bottom = Color.FromArgb(c.A, (byte)(c.R * 0.84), (byte)(c.G * 0.84), (byte)(c.B * 0.84));
-                var gradient = new LinearGradientBrush(top, bottom, 90);
+                var gradient = GradientPoint.Down(top, bottom);
                 gradient.Freeze();
                 return gradient;
             }
@@ -858,6 +878,12 @@ namespace KillerScan.Services
             SetIfAbsent("PaneBevelLight2Brush", Transparent);
             SetIfAbsent("PaneBevelLightBrush", Transparent);
             SetIfAbsent("PaneBevelLightThickness", new Thickness(0));
+            // The text field's sunken bevel (Controls.xaml TextBox) follows the theme's pane bevel but
+            // has its own keys, so a host that zeroes PaneBevel* to stand its wells down keeps its fields sunken.
+            SetIfAbsent("InputBevelLightThickness", combined["PaneBevelLightThickness"]);
+            SetIfAbsent("InputBevelDarkThickness", combined["PaneBevelDarkThickness"]);
+            SetIfAbsent("InputBevel2LightThickness", combined["PaneBevel2LightThickness"]);
+            SetIfAbsent("InputBevel2DarkThickness", combined["PaneBevel2DarkThickness"]);
             Mirror("PaneEdgeBrush", "PaneBorderBrush");
             SetIfAbsent("PaneShadowOpacity", 0.6);
             // The well inside a checkbox's box and a radio's ring: a dark see-through fill over whatever
@@ -962,7 +988,7 @@ namespace KillerScan.Services
             SetIfAbsent("ComboChevMargin", new Thickness(5, 0, 0, 0));
             SetIfAbsent("ComboChevGlyphMargin", new Thickness(0, 1, 0, 0));
             SetIfAbsent("ComboChevGlyph", "\uE70D");
-            SetIfAbsent("ComboChevFont", new System.Windows.Media.FontFamily("Segoe MDL2 Assets"));
+            SetIfAbsent("ComboChevFont", new FontFamily("Segoe MDL2 Assets"));
             // The footer STATUS cell's inner inset. Deliberately its own key rather than reusing
             // FooterCellPadding, which belongs to the version cell and carries a different number.
             // Default is the literal MainWindow.xaml had, so the twelve rounded themes do not move.
@@ -1053,6 +1079,18 @@ namespace KillerScan.Services
             // The toolbar buttons' hovered face (Controls.xaml ViewToggleBtn). Mirrors the wash
             // above so it reads its source AFTER it exists; 98SE states the flat button face.
             Mirror("ToolHoverFaceBrush", "SurfaceHoverBrush");
+            // An icon-only SurfaceButton's faces (Controls.xaml): the chip face, hover and pressed fills
+            // every SurfaceButton already had. On 98SE it is a Win98 toolbar button with no face of its own,
+            // only its 1px edge, so it takes the white of a list or the gray of a bar.
+            if (combined.Contains("UseDialogCaption") && combined["UseDialogCaption"] is true)
+            {
+                SetIfAbsent("IconButtonFaceBrush", Transparent);
+                SetIfAbsent("IconButtonHoverFaceBrush", Transparent);
+                SetIfAbsent("IconButtonPressedFaceBrush", Transparent);
+            }
+            Mirror("IconButtonFaceBrush", "ChipFaceBrush");
+            Mirror("IconButtonHoverFaceBrush", "ToolHoverFaceBrush");
+            Mirror("IconButtonPressedFaceBrush", "SurfaceBrush");
             // The selection's EXISTING values, moved into the contract rather than replaced by
             // it: DarkTextBox drew a PrimaryBrush selection at 0.3. TextFieldBrush itself is
             // computed further up (before SearchFieldBrush mirrors it), where the gradient
@@ -1225,8 +1263,8 @@ namespace KillerScan.Services
                 // fill - and 98SE gets the black bold E8BB on the gray caption-button face with
                 // no hover change at all.
                 combined["AboutCloseGlyph"] = flat ? "\uE8BB" : "\u2715";
-                combined["AboutCloseFont"]  = flat ? new System.Windows.Media.FontFamily("Segoe MDL2 Assets")
-                                                   : new System.Windows.Media.FontFamily("Segoe UI");
+                combined["AboutCloseFont"]  = flat ? new FontFamily("Segoe MDL2 Assets")
+                                                   : new FontFamily("Segoe UI");
                 // 8 on 98SE: the 16x14 caption button has a 2 px bevel all round, and at the old
                 // 11 the bold X filled the whole face, jammed against the left highlight and the
                 // bottom shadow. 8 draws it centered with the bevel clear, the Win98 proportion.
@@ -1474,7 +1512,7 @@ namespace KillerScan.Services
                 if (combined["TabActiveRingBrush"] is SolidColorBrush ring)
                 {
                     var c = ring.Color;
-                    var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+                    var fade = new LinearGradientBrush { StartPoint = GradientPoint.At(0, 0), EndPoint = GradientPoint.At(0, 1) };
                     fade.GradientStops.Add(new GradientStop(c, 0));
                     fade.GradientStops.Add(new GradientStop(c, 0.3));
                     fade.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
@@ -1499,6 +1537,28 @@ namespace KillerScan.Services
                 else combined["TabAccentDimBrush"] = combined["TabActiveRingBrush"];
             }
 
+            // The hover line on a tab that isn't open: the accent line's place and fade, with the accent drained
+            // to gray and dimmed, so a hover shows the mark a click will give without looking like a second open
+            // tab. HSL lightness, not luminance: luminance turns a strong red into near black, which vanishes on
+            // the dark themes. 98SE's ring is transparent, so its tabs get no line.
+            if (!combined.Contains("TabHoverLineBrush"))
+            {
+                if (combined["TabActiveRingBrush"] is SolidColorBrush ring)
+                {
+                    var c = ring.Color;
+                    byte gray = (byte)Math.Round((Math.Max(c.R, Math.Max(c.G, c.B)) + Math.Min(c.R, Math.Min(c.G, c.B))) / 2.0);
+                    // A dark accent (Trash Polka's red) drains to a gray that barely shows on a dark theme, so a dark
+                    // surface lifts it to at least 150, as bright as Dark's own line. A light surface keeps the darker gray.
+                    var face = (combined.Contains("SurfaceBrush") ? combined["SurfaceBrush"] : null) as SolidColorBrush;
+                    bool lightFace = face != null && 0.299 * face.Color.R + 0.587 * face.Color.G + 0.114 * face.Color.B > 140;
+                    if (!lightFace && gray < 150) gray = 150;
+                    var hover = new SolidColorBrush(Color.FromArgb(c.A, gray, gray, gray)) { Opacity = 0.75 };
+                    hover.Freeze();
+                    combined["TabHoverLineBrush"] = hover;
+                }
+                else combined["TabHoverLineBrush"] = Brushes.Transparent;
+            }
+
             // The divider between inactive tabs fades out toward the top, so the tabs read as one
             // strip that only splits near the card (#528). 98SE keeps its solid frame.
             if (!combined.Contains("TabDividerFadeBrush"))
@@ -1507,7 +1567,7 @@ namespace KillerScan.Services
                 if (!flatDivider && combined.Contains("PaneEdgeBrush") && combined["PaneEdgeBrush"] is SolidColorBrush divider)
                 {
                     var c = divider.Color;
-                    var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+                    var fade = new LinearGradientBrush { StartPoint = GradientPoint.At(0, 0), EndPoint = GradientPoint.At(0, 1) };
                     fade.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0));
                     fade.GradientStops.Add(new GradientStop(c, 0.6));
                     fade.GradientStops.Add(new GradientStop(c, 1));
@@ -1536,10 +1596,11 @@ namespace KillerScan.Services
                 combined["PrimaryButtonFaceBrush"] = combined["PrimaryFillBrush"];
             if (!combined.Contains("PrimaryButtonTextBrush"))
                 combined["PrimaryButtonTextBrush"] = combined["OnPrimaryBrush"];
-            // The Devices table's Type cell on a selected row: the SelectionFg it always used, unless the theme states
-            // its own (Trash Polka, whose SelectionFg is dark for the bright SelectionBg).
+            // The Devices table's Type cell on a selected row, unless the theme states its own (Trash Polka): SelectionFg
+            // where it reads on the row's fill, else the color of the row's other cells. SelectionFg is picked for the
+            // bright SelectionBg, so a dark one can vanish on RowSelectedBrush.
             if (!combined.Contains("GridSelectedTypeTextBrush"))
-                combined["GridSelectedTypeTextBrush"] = combined["SelectionFg"];
+                combined["GridSelectedTypeTextBrush"] = SelectedRowText(combined);
 
             // Highlighted ComboBox item text - same shape: the PrimaryBrush the trigger always
             // set, white on 98SE where the highlight bar is the solid navy MenuHoverBrush.

@@ -455,6 +455,9 @@
     <sys:String x:Key="Str_QA_Downloads">Жүктеулер</sys:String>
     <sys:String x:Key="Str_QA_Home">Басты қалта</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Суреттер</sys:String>
+    <sys:String x:Key="Str_QA_Music">Музыка</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Бейнелер</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Жергілікті диск</sys:String>
     <sys:String x:Key="Str_Sum_Counts">қалталар: {0}, файлдар: {1}</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Соңғы орындар</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Жасырын және жүйелік элементтерді көрсету</sys:String>
@@ -783,6 +786,9 @@
     <sys:String x:Key="Str_FD_FolderTrailing">Қалта атауы нүктемен немесе бос орынмен аяқталмауы керек.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Бұл атау тым ұзын. Ең көбі 255 таңба пайдаланыңыз.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Мұнда мұндай атаумен қалта немесе файл бұрыннан бар.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Сұрыптау</sys:String>
+    <sys:String x:Key="Str_FD_Location">Орны</sys:String>
+    <sys:String x:Key="Str_FD_Files">Файлдар</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Қалтаны жасау мүмкін болмады:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Жылдам әрекеттер</sys:String>
     <sys:String x:Key="Str_Card_Customize">Бұл картаны баптау</sys:String>
@@ -806,6 +812,12 @@
     <sys:String x:Key="Str_Settings_Startup">Іске қосу</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Әрекет</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Өндірушілер дерекқоры</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Коммутаторларды анықтау</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP қауымдастығы</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Толық сканерлеу коммутаторлардың порт кестелерін осы тек оқуға арналған қауымдастықпен оқиды, сондықтан топология картасы әр құрылғының қай коммутаторға қосылғанын көрсетеді.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Қосылған: {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} орнатылмаған.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Ешбір терминал бағдарламасы орнатылмаған.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Тану негіздері</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Сенімділік</sys:String>
     <sys:String x:Key="Str_Evidence_None">Қолжетімсіз</sys:String>

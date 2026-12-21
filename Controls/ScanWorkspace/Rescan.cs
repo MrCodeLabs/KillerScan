@@ -18,9 +18,11 @@ namespace KillerScan.Controls
             // The chevron stays live through a manual deep scan, whose Stop lives in its card.
             ScanMenuButton.IsEnabled = _active.Cts == null;
             LocationButton.IsEnabled = !IsScanning;
+#if NET48
             if (IsScanning && LocationButton.ContextMenu != null) LocationButton.ContextMenu.IsOpen = false;
             // A scan starting or a deep scan ending closes the card, so it never shows a stale tile.
             if (ScanMenuButton.ContextMenu is { IsOpen: true } open && ScanMenuState != _scanMenuBuiltFor) open.IsOpen = false;
+#endif
         }
 
         private async void RescanSelected_Click(object sender, RoutedEventArgs e)
@@ -37,8 +39,10 @@ namespace KillerScan.Controls
 
             var s = _active;
             var scanner = s.Scanner;
+#if NET48
             var location = _location;
             var surveyObservations = new List<NetworkDevice>();
+#endif
             _rescanCts = new CancellationTokenSource();
             var ct = _rescanCts.Token;
             UpdateDeepScanButton();
@@ -72,7 +76,9 @@ namespace KillerScan.Controls
                     if (idx >= 0)
                     {
                         s.Devices[idx] = fresh;
+#if NET48
                         surveyObservations.Add(fresh);
+#endif
                         refreshed++;
                     }
 
@@ -87,7 +93,10 @@ namespace KillerScan.Controls
                 NoteRefresh(s, refreshed, targets.Count - refreshed, canceled);
                 _rescanCts.Dispose();
                 _rescanCts = null;
-                if (!LeaveDeletedLocation()) RefreshSurvey(location, surveyObservations);
+                bool left = LeaveDeletedLocation();
+#if NET48
+                if (!left) RefreshSurvey(location, surveyObservations);
+#endif
                 FinishRescanUi();
             }
         }
@@ -123,8 +132,10 @@ namespace KillerScan.Controls
 
             var s = _active;
             var scanner = s.Scanner;
+#if NET48
             var location = _location;
             var surveyObservations = new List<NetworkDevice>();
+#endif
             var targets = s.Devices.OrderBy(d => d.IpSortKey).ToList();
             // The automatic deep phase belongs to the run that already validated its adapter.
             if (!recordProfile)
@@ -160,7 +171,9 @@ namespace KillerScan.Controls
                         if (idx >= 0)
                         {
                             s.Devices[idx] = fresh;
+#if NET48
                             surveyObservations.Add(fresh);
+#endif
                             refreshed++;
                         }
                     }
@@ -197,7 +210,9 @@ namespace KillerScan.Controls
                 try
                 {
                     bool left = LeaveDeletedLocation();
+#if NET48
                     if (!left) RefreshSurvey(location, surveyObservations);
+#endif
                     if (recordProfile)
                     {
                         _scanCompleted = completion == ScanCompletion.Complete;

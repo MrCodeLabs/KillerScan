@@ -2,7 +2,7 @@
   <a href="https://killerscan.net"><img src="docs/wordmark.png" height="180" alt="KillerScan - Free Network Scanner"></a>
 </p>
 
-One-click, fast network scanner built for field techs. Single portable EXE, free and open source under GPLv3.
+One-click, fast network scanner built for field techs, for Windows and Linux. A single portable EXE on Windows and a native .deb, .rpm or .tar.gz on Linux, free and open source under GPLv3.
 
 Part of [killertools.net](https://killertools.net).
 
@@ -18,24 +18,26 @@ describe its differences from upstream. Upstream downloads do not contain these 
 - **Views:** Devices, Services, Topology, Keep Alive and Terminal sit in tabs on top, on the bottom or in the title bar. Topology exports as PNG, JPG or HTML with SVG, and Keep Alive watches up to 16 devices.
 - **Deep Scan** rescans every host or the selection across ports 1-1024 and more.
 - **Scan history** compares earlier scans of the same network, and known-device baselines flag anything new.
-- **Tools:** built-in PowerShell, ping and SSH terminals, device diagnostics and a native speed test.
+- **Tools:** built-in terminals (PowerShell on Windows, bash on Linux) with ping and SSH, device diagnostics and a native speed test.
 - **Command line** for scripts, RMM and KillerMCP, with JSON output and distinct exit codes.
-- **Looks:** fourteen themes, 22 languages and app sizing from 70% to 250%. Press F1 for every shortcut.
+- **Looks:** fourteen themes, 28 languages (Arabic, Hebrew, Persian and Urdu right to left) and app sizing from 70% to 250%. Press F1 for every shortcut.
 
 The [help page](https://killerscan.net/help.html) covers every view, tool and shortcut.
 
 ## Screenshots
 
-KillerScan 1.9.8.
+KillerScan 2.0.
 
 <table>
 <tr>
-<td width="50%"><img src="scan-landing/screenshots/1.9.8-01-trash-polka-devices.png" alt="KillerScan's device list in the Trash Polka theme, with the view tabs in the title bar"><br><sub>The device list in Trash Polka, with the view tabs up in the title bar.</sub></td>
-<td width="50%"><img src="scan-landing/screenshots/1.9.8-02-cyanotic-topology.png" alt="KillerScan network topology in the Cyanotic theme with curved links"><br><sub>Topology in the Cyanotic theme, with curved links that bend around the cards.</sub></td>
+<td width="50%"><img src="scan-landing/screenshots/2.0-01-black-devices.png" alt="KillerScan's device list on Windows in the Black theme with an Orange accent and a printer selected"><br><sub>The device list on Windows in the Black theme, with a printer selected.</sub></td>
+<td width="50%"><img src="scan-landing/screenshots/2.0-linux-01-delirium-topology.png" alt="KillerScan network topology on Linux in the Delirium theme"><br><sub>Topology on Linux in the Delirium theme, with larger boxes and the tabs along the bottom.</sub></td>
 </tr>
 </table>
 
 ## Install
+
+### Windows
 
 Windows 10 or 11 (x64) with .NET Framework 4.8, which Windows 10 version 1903 and later already include.
 
@@ -47,7 +49,40 @@ winget install --id SteveTheKiller.KillerScan --exact
 choco install killerscan
 ```
 
-Or download [KillerScan.exe](https://github.com/SteveTheKiller/KillerScan/releases/latest/download/KillerScan.exe) and run it. It offers to install for you, for all users, or not at all. The GPL source for this release is [the release's source zip](https://github.com/SteveTheKiller/KillerScan/releases/download/v1.9.9/KillerScan-1.9.9-src.zip). For managed removal and exit codes, see [deployment](docs/deployment.md).
+Or download [KillerScan.exe](https://github.com/SteveTheKiller/KillerScan/releases/latest/download/KillerScan.exe) and run it. It offers to install for you, for all users, or not at all. The GPL source for this release is [the release's source zip](https://github.com/SteveTheKiller/KillerScan/releases/download/v2.0.0/KillerScan-2.0.0-src.zip). For managed removal and exit codes, see [deployment](docs/deployment.md).
+
+### Linux
+
+64-bit only. Add the Killer Tools repository once, and KillerScan installs and updates with the rest of your system.
+
+On Ubuntu and Debian, with apt:
+
+```bash
+curl -fsSL https://packages.killertools.net/killertools.gpg | sudo tee /usr/share/keyrings/killertools.gpg > /dev/null
+curl -fsSL https://packages.killertools.net/killertools.sources | sudo tee /etc/apt/sources.list.d/killertools.sources > /dev/null
+sudo apt update
+sudo apt install killerscan
+```
+
+On Fedora, with dnf:
+
+```bash
+sudo curl -fsSL -o /etc/yum.repos.d/killertools.repo https://packages.killertools.net/killertools.repo
+sudo dnf install killerscan
+```
+
+On openSUSE Leap 16 or Tumbleweed, with zypper:
+
+```bash
+sudo zypper addrepo https://packages.killertools.net/killertools.repo
+sudo zypper install killerscan
+```
+
+You can also download a package from the [latest release](https://github.com/SteveTheKiller/KillerScan/releases/latest) and install it from the folder you saved it in. Use [KillerScan-linux-amd64.deb](https://github.com/SteveTheKiller/KillerScan/releases/latest/download/KillerScan-linux-amd64.deb) on Ubuntu 22.04, Debian 12 or newer with `sudo apt install ./KillerScan-linux-amd64.deb`, or [KillerScan-linux-x86_64.rpm](https://github.com/SteveTheKiller/KillerScan/releases/latest/download/KillerScan-linux-x86_64.rpm) on Fedora and openSUSE Leap 16 with `sudo dnf install ./KillerScan-linux-x86_64.rpm`. On any other distribution, unpack [KillerScan-linux-x86_64.tar.gz](https://github.com/SteveTheKiller/KillerScan/releases/latest/download/KillerScan-linux-x86_64.tar.gz) and run `KillerScan` from its folder.
+
+The packages install in `/opt/KillerScan`, add the `killerscan` command and a menu entry, and need no .NET install or root to scan. Remove one with `sudo apt remove killerscan`, `sudo dnf remove killerscan` or `sudo zypper remove killerscan`.
+
+Installed from the Killer Tools repository, KillerScan updates with the rest of the system. A .deb or .rpm installed by hand and the tarball are updated by hand: install a newer package over the old one, or unpack a newer tarball over the old folder. The app itself never checks GitHub for updates on Linux.
 
 ## Build from source
 

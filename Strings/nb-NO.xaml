@@ -455,6 +455,9 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Nedlastinger</sys:String>
     <sys:String x:Key="Str_QA_Home">Hjem</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Bilder</sys:String>
+    <sys:String x:Key="Str_QA_Music">Musikk</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videoer</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Lokal disk</sys:String>
     <sys:String x:Key="Str_Sum_Counts">{0} mappe(r), {1} fil(er)</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Nylige plasseringer</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Vis skjulte elementer og systemelementer</sys:String>
@@ -783,6 +786,9 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Et mappenavn kan ikke slutte med punktum eller mellomrom.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">Dette navnet er for langt. Bruk maksimalt 255 tegn.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Det finnes allerede en mappe eller fil med dette navnet her.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Sorter</sys:String>
+    <sys:String x:Key="Str_FD_Location">Plassering</sys:String>
+    <sys:String x:Key="Str_FD_Files">Filer</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Mappen kunne ikke opprettes:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Hurtighandlinger</sys:String>
     <sys:String x:Key="Str_Card_Customize">Tilpass dette kortet</sys:String>
@@ -806,6 +812,12 @@ Innstillingene dine fjernes ikke.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Oppstart</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Virkemåte</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Produsentdatabase</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Svitsjoppdagelse</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">SNMP-community</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Fullstendige skanninger leser svitsjenes porttabeller med denne skrivebeskyttede communityen, slik at topologikartet viser hvilken svitsj hver enhet er koblet til.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Koblet til {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} er ikke installert.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Ingen terminalprogram er installert.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Grunnlag for gjenkjenning</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Sikkerhet i vurderingen</sys:String>
     <sys:String x:Key="Str_Evidence_None">Ikke tilgjengelig</sys:String>

@@ -388,6 +388,9 @@ Tvoje nastavitve bodo ohranjene.</sys:String>
     <sys:String x:Key="Str_QA_Downloads">Prenosi</sys:String>
     <sys:String x:Key="Str_QA_Home">Domov</sys:String>
     <sys:String x:Key="Str_QA_Pictures">Slike</sys:String>
+    <sys:String x:Key="Str_QA_Music">Glasba</sys:String>
+    <sys:String x:Key="Str_QA_Videos">Videoposnetki</sys:String>
+    <sys:String x:Key="Str_QA_LocalDisk">Lokalni disk</sys:String>
     <sys:String x:Key="Str_Sum_Counts">Mape: {0}; datoteke: {1}</sys:String>
     <sys:String x:Key="Str_TT_RecentLocations">Nedavna mesta</sys:String>
     <sys:String x:Key="Str_TT_ShowHidden">Prikaži skrite in sistemske elemente</sys:String>
@@ -718,6 +721,9 @@ Tvoje nastavitve bodo ohranjene.</sys:String>
     <sys:String x:Key="Str_FD_FolderTrailing">Ime mape se ne sme končati s piko ali presledkom.</sys:String>
     <sys:String x:Key="Str_FD_FolderTooLong">To ime je predolgo. Uporabite največ 255 znakov.</sys:String>
     <sys:String x:Key="Str_FD_FolderExists">Mapa ali datoteka s tem imenom tu že obstaja.</sys:String>
+    <sys:String x:Key="Str_FD_Sort">Razvrsti</sys:String>
+    <sys:String x:Key="Str_FD_Location">Mesto</sys:String>
+    <sys:String x:Key="Str_FD_Files">Datoteke</sys:String>
     <sys:String x:Key="Str_FD_FolderFailed">Mape ni bilo mogoče ustvariti:</sys:String>
     <sys:String x:Key="Str_Card_Quick">Hitra dejanja</sys:String>
     <sys:String x:Key="Str_Card_Customize">Prilagodi to kartico</sys:String>
@@ -741,6 +747,12 @@ Tvoje nastavitve bodo ohranjene.</sys:String>
     <sys:String x:Key="Str_Settings_Startup">Zagon</sys:String>
     <sys:String x:Key="Str_Settings_Behavior">Vedenje</sys:String>
     <sys:String x:Key="Str_Settings_VendorDb">Zbirka proizvajalcev</sys:String>
+    <sys:String x:Key="Str_Settings_Switches">Odkrivanje stikal</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunity">Skupnost SNMP</sys:String>
+    <sys:String x:Key="Str_Settings_SnmpCommunityHint">Popolni pregledi s to skupnostjo samo za branje berejo tabele vrat stikal, zato zemljevid topologije pokaže, na katero stikalo je priključena vsaka naprava.</sys:String>
+    <sys:String x:Key="Str_Topology_PluggedInto">Priključeno na {0}, {1}</sys:String>
+    <sys:String x:Key="Str_Linux_ToolMissing">{0} ni nameščen.</sys:String>
+    <sys:String x:Key="Str_Linux_NoTerminal">Noben terminalski program ni nameščen.</sys:String>
     <sys:String x:Key="Str_Evidence_Title">Dokazi prepoznavanja</sys:String>
     <sys:String x:Key="Str_Evidence_Confidence">Zanesljivost</sys:String>
     <sys:String x:Key="Str_Evidence_None">Ni na voljo</sys:String>

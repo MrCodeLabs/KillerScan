@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using KillerFamily.Controls;
 using KillerScan.Models;
 using KillerScan.Services;
@@ -72,7 +73,7 @@ namespace KillerScan.Controls
                 Tile("Browser", "", Loc("Str_Ctx_OpenBrowser"), "Enter", () => Run(OpenBrowser_Click), one, Loc("Str_Card_Browser")),
                 Tile("Ping", "", Loc("Str_Ctx_Ping"), "Ctrl+P", () => Run(PingDevice_Click), one),
                 Tile("Diagnose", "", Loc("Str_Sc_Diagnostics"), "F3", () => Run(Diagnose_Click), one, Loc("Str_Card_Diagnose")),
-                Tile("Watch", "", Loc("Str_View_KeepAlive"), "F9", () => Run(Watch_Click), one),
+                Tile("Watch", "", Loc("Str_View_KeepAlive"), "F11", () => Run(Watch_Click), one),
                 Tile("Rdp", "", Loc("Str_Ctx_Rdp"), "Ctrl+D", () => Run(RdpDevice_Click), one),
                 Tile("Ssh", "", Loc("Str_Ctx_Ssh"), "Ctrl+S", () => Run(SshDevice_Click), one),
             };
@@ -104,11 +105,18 @@ namespace KillerScan.Controls
                 Tile("ClearOverride", "", Loc("Str_Ctx_ClearOverride"), "Ctrl+Alt+T", () => Run(ClearOverride_Click), overridden) with { Mirror = true },
             };
             var why = new List<CardTile> { Tile("WhyType", "", Loc("Str_Rec_Menu"), "Ctrl+I", () => Run(WhyType_Click), one) };
+#if NET48
             why.Add(Tile("HomeAssistant", "\uE80F", Loc("Str_HA_Title"), null, () => Run(HomeAssistant_Click), one));
+#endif
             // A clear tile with nothing to clear is left off the card, not shown faded (Steve 2026-11-29).
             if (!named) name.RemoveAll(tile => tile.Id == "ClearName");
             if (!overridden) type.RemoveAll(tile => tile.Id == "ClearOverride");
-            card.Items.Add(ScanCards.Editable(card, "Device", ["Browser", "Ping"], ["External"], connect, reach, name, type, why));
+            // Customizable: Browser, Ping, Diagnose, RDP, SSH and Copy show, two full rows; the other actions start in
+            // the drawer and keep their shortcuts. The two clear tiles stay off the drawer: they only appear when
+            // there is a name or type to clear, and that is when they belong on the card.
+            card.Items.Add(ScanCards.Editable(card, "Device", ["Browser", "Ping"],
+                ["Watch", "SshAs", "Access", "External", "Rescan", "Rename", "Trust", "SetType", "WhyType"],
+                connect, reach, name, type, why));
         }
 
         /// <summary>The card's title: the device's shown name over its address and MAC, with the vendor on a
@@ -139,12 +147,12 @@ namespace KillerScan.Controls
         }
 
         // The Approved tile's light: the device row gutter's green, and a true yellow for not approved yet.
-        private static readonly System.Windows.Media.Brush ApprovedLight = FrozenBrush(0x3F, 0xA9, 0x5F);
-        private static readonly System.Windows.Media.Brush UnapprovedLight = FrozenBrush(0xFF, 0xD6, 0x00);
+        private static readonly Brush ApprovedLight = FrozenBrush(0x3F, 0xA9, 0x5F);
+        private static readonly Brush UnapprovedLight = FrozenBrush(0xFF, 0xD6, 0x00);
 
-        private static System.Windows.Media.Brush FrozenBrush(byte r, byte g, byte b)
+        private static Brush FrozenBrush(byte r, byte g, byte b)
         {
-            var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
             brush.Freeze();
             return brush;
         }

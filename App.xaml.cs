@@ -65,6 +65,10 @@ namespace KillerScan
             Controls.AltDrag.Register();   // Alt+drag moves any window (Controls/AltDrag.cs)
             Services.AppTheme.Configure();
             base.OnStartup(e);
+            // Right-to-left languages turn every window, menu and tooltip around (LayoutDirection.cs).
+            // Before the helpers below, so the uninstall and install prompts turn too.
+            Services.LayoutDirection.Install();
+            Controls.ContextMenuFlip.Register();   // a card that flips at a screen edge keeps the 5px gap
             // The motif cache builder: a windowless child the main window starts at idle priority
             // (Controls/ThemeMotif.cs). It runs first, so the child never opens a window or a prompt.
             if (Controls.ThemeMotif.TryRunCacheBuilder(e.Args, Services.AppInfo.DisplayName) is int builderExit)

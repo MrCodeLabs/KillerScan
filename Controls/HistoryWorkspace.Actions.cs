@@ -68,7 +68,9 @@ namespace KillerScan.Controls
                     Tile("ip", "\uE8C8", "Str_Ctx_CopyIp", "Ctrl+C", "ip", CopyValue("ip").Length > 0),
                     Tile("mac", "\uE8C8", "Str_Ctx_CopyMac", "Ctrl+Shift+C", "mac", CopyValue("mac").Length > 0),
                     Tile("host", "\uE8C8", "Str_Ctx_CopyHost", "Ctrl+Alt+C", "host", CopyValue("host").Length > 0),
+#if NET48
                     Tile("ha", "\uE80F", "Str_HA_Title", null, "ha", device != null),
+#endif
                     Tile("details", "\uE8C8", "Str_History_CopyDetails", "Ctrl+Shift+Y", "details", CopyValue("details").Length > 0),
                 ]);
             groups.Add(
@@ -83,11 +85,12 @@ namespace KillerScan.Controls
                 Tile("sidebar", "\uE81C", "Str_History_Title", "Ctrl+H", "sidebar", true),
                 Tile("current", "\uE772", "Str_View_Devices", "F6", "current", true),
             ]);
-            // A row's card is customizable: Copy details, History and Devices start in the drawer. The pane
-            // background's smaller card, without the copy tiles, stays fixed so the two layouts never mix.
+            // A row's card is customizable: Copy details, HTML export, History and Devices start in the drawer, so it
+            // opens on two full rows. The pane background's smaller card, without the copy tiles, keeps its own
+            // layout so the two never mix.
             card.Items.Add(grid != null
-                ? ScanCards.Editable(card, "HistoryRow", ["ip"], ["details", "sidebar", "current"], groups.ToArray())
-                : ScanCards.Grid(card, groups.ToArray()));
+                ? ScanCards.Editable(card, "HistoryRow", ["ip"], ["details", "export-html", "sidebar", "current"], groups.ToArray())
+                : ScanCards.Editable(card, "HistoryPane", [], [], groups.ToArray()));
         }
 
         private HistoricalDevice? SelectedHistoryDevice => VisibleGrid.SelectedItem switch
@@ -115,6 +118,7 @@ namespace KillerScan.Controls
         private async void ExecuteAction(string action)
         {
             if (action == "changes" || action == "all") { SetView(action == "all"); VisibleGrid.Focus(); return; }
+#if NET48
             if (action == "ha")
             {
                 if (SelectedHistoryDevice is { } saved)
@@ -125,6 +129,7 @@ namespace KillerScan.Controls
                 }
                 return;
             }
+#endif
             if (action == "current") { CurrentScanRequested?.Invoke(); return; }
             if (action == "sidebar") { SidebarRequested?.Invoke(); return; }
             if (action == "export") { ExportCsv(); return; }
